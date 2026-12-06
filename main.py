@@ -46,6 +46,7 @@ from services.api_common import (
     _lang,
     _llm_view,
 )
+from services.llm_options import norm_context_length, norm_temperature
 from services.logging_setup import setup_logging
 
 setup_logging()  # 统一日志（LOG_LEVEL 控制；重复调用无副作用）
@@ -299,6 +300,14 @@ async def config_create(request: Request, db: Session = Depends(get_db)):
             status_code=400, detail=L(lang, "思考参数选项无效", "Invalid thinking parameter option")
         )
     cs = ConfigStore(db)
+    if config_type == "llm":
+        try:
+            temperature = norm_temperature(body.get("temperature"), lang)
+            context_length = norm_context_length(body.get("context_length"), lang)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    else:
+        temperature, context_length = None, 0
     limit = CFG_LIMITS.get(config_type)
     if limit is not None:
         cur = len(cs.list_llm()) if config_type == "llm" else len(cs.list_drawthing())
@@ -331,6 +340,8 @@ async def config_create(request: Request, db: Session = Depends(get_db)):
                 supports_vision="yes" if body.get("supports_vision") else "no",
                 thinking=thinking,
                 thinking_param=thinking_param,
+                temperature=temperature,
+                context_length=context_length,
             )
         elif config_type == "drawthings":
             cs.create_drawthing(name, base_url, **_dt_gen_fields(body, lang))
@@ -374,6 +385,14 @@ async def config_update(request: Request, config_type: str, config_id: str, db: 
                     status_code=400, detail=L(lang, "思考参数选项无效", "Invalid thinking parameter option")
                 )
             raw_key = body.get("api_key")
+            extra = {}
+            try:
+                if "temperature" in body:
+                    extra["temperature"] = norm_temperature(body.get("temperature"), lang)
+                if "context_length" in body:
+                    extra["context_length"] = norm_context_length(body.get("context_length"), lang)
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=str(e))
             updated = cs.update_llm(
                 config_id,
                 name=name,
@@ -383,6 +402,7 @@ async def config_update(request: Request, config_type: str, config_id: str, db: 
                 supports_vision="yes" if body.get("supports_vision") else "no",
                 thinking=thinking,
                 thinking_param=thinking_param,
+                **extra,
             )
         elif config_type == "drawthings":
             updated = cs.update_drawthing(

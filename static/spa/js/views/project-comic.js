@@ -1007,6 +1007,7 @@ Views.projectComic = {
       cfg.dt = data.value.project.drawthings_config_id;
       const c = data.value.drawthing_configs.find(x => x.id === cfg.dt);
       const p = data.value.project;
+      cfg.loras_i = p.dt_loras_image == null ? null : p.dt_loras_image.map(x => ({ ...x }));
       cfg.dt_model = p.dt_model_image || (c ? (c.model_image || '') : '');
       cfg.dt_ref = (p.dt_ref_image === '1') || (p.dt_ref_image === '' && !!c && !!c.ref_image);
       cfg.dt_steps_i = p.dt_max_steps_image || 0;
@@ -1024,6 +1025,7 @@ Views.projectComic = {
       try {
         await API.post(`/api/comics/${props.id}/config`, {
           llm_config_id: cfg.llm, drawthings_config_id: cfg.dt,
+          dt_loras_image: cfg.loras_i,
           dt_model_image: cfg.dt_model,
           dt_ref_image: cfg.dt_ref ? 1 : 0,
           dt_max_steps_image: cfg.dt_steps_i,

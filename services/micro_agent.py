@@ -39,6 +39,7 @@ from services.api_common import _media_url
 from services.capabilities import caps, dt_client, prompt_language
 from services.drawthings import MAX_VIDEO_SECONDS, MODEL_NONE, extract_last_frame
 from services.drawthings_options import SAMPLERS, validate_generation_options
+from services.llm_options import DEFAULT_IMAGE_TOKENS, estimate_tokens, trim_history
 from services.media_files import media_path_from_url
 from services.micro_parts import dump_parts, load_parts
 from services.pipeline import _now, run_sync
@@ -769,8 +770,15 @@ async def run_micro_chat(
                             negative_prompt=negative_prompt,
                         )
 
+            # 上下文长度：为系统提示、当前消息和附图预留 token，超出预算时丢弃较早历史。
+            reserved = (
+                estimate_tokens(instructions)
+                + estimate_tokens(user_message)
+                + DEFAULT_IMAGE_TOKENS * len(img_paths or [])
+            )
+            trimmed = trim_history(history, int(getattr(llm_cfg, "context_length", 0) or 0), reserved)
             async with agent.run_stream(
-                user_prompt(user_message, img_paths), message_history=to_message_history(history)
+                user_prompt(user_message, img_paths), message_history=to_message_history(trimmed)
             ) as result:
                 async for text in result.stream_text(delta=True, debounce_by=None):
                     _add_text(text)

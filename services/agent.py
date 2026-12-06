@@ -62,7 +62,7 @@ def _model_signature(cfg: LLMConfig) -> str:
     """模型配置签名：任一字段变化即视为需要重建。"""
     return "|".join(
         str(getattr(cfg, k, None) or "")
-        for k in ("base_url", "api_key", "model", "thinking", "thinking_param")
+        for k in ("base_url", "api_key", "model", "thinking", "thinking_param", "temperature")
     )
 
 
@@ -102,6 +102,15 @@ def make_httpx_client(base_url: str, timeout: float = 120.0) -> httpx.Client:
     return httpx.Client(timeout=timeout, trust_env=host not in _LOOPBACK_HOSTS)
 
 
+def llm_model_settings(cfg: LLMConfig) -> ModelSettings | None:
+    """把配置里的温度与深度思考合并为模型默认设置（None = 全部沿用服务端默认）。"""
+    settings = dict(_thinking_settings(cfg) or {})
+    temperature = getattr(cfg, "temperature", None)
+    if temperature is not None:
+        settings["temperature"] = float(temperature)
+    return ModelSettings(**settings) if settings else None
+
+
 def build_model(cfg: LLMConfig) -> OpenAIChatModel:
     """由 LLMConfig 构造 Pydantic AI 模型（OpenAI 兼容协议）。
 
@@ -131,7 +140,7 @@ def build_model(cfg: LLMConfig) -> OpenAIChatModel:
         # 这里传 httpx2.AsyncClient 以使用官方推荐客户端（不再有迁移告警）。
         http_client=httpx2.AsyncClient(timeout=600.0, trust_env=host not in _LOOPBACK_HOSTS),
     )
-    model = OpenAIChatModel(cfg.model, provider=provider, settings=_thinking_settings(cfg))
+    model = OpenAIChatModel(cfg.model, provider=provider, settings=llm_model_settings(cfg))
     if cid:
         with _model_cache_lock:
             if len(_model_cache) >= _MODEL_CACHE_MAX:

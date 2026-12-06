@@ -36,4 +36,4 @@ jobs:
       - name: JS syntax and flow tests
         run: |
           for f in $(git ls-files 'static/spa/**/*.js'); do node --check "$f"; done
-          node --test tests/test_project_flow.js tests/test_creation_flow.js tests/test_config_flow.js tests/test_micro_flow.js
+          node --test tests/test_project_flow.js tests/test_creation_flow.js tests/test_config_flow.js tests/test_config_tabs.js tests/test_project_cfg_tabs.js tests/test_micro_cfg_tabs.js tests/test_work_loras.js tests/test_i18n_keys.js

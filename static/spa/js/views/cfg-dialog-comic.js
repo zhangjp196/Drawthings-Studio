@@ -2,6 +2,7 @@
 window.Views = window.Views || {};
 
 Views.comicCfgDialog = {
+  components: { WorkLoras: Views.workLoras },
   props: {
     modelValue: { type: Boolean, default: false },
     cfg: { type: Object, required: true },       // {llm,dt,dt_model,dt_ref,score,score_min,redo,stop_low}
@@ -11,11 +12,18 @@ Views.comicCfgDialog = {
     busy: { type: Boolean, default: false },
   },
   emits: ['update:modelValue', 'save', 'new-config'],
+  data() { return { activeTab: 'general' }; },
+  watch: {
+    modelValue(open) { if (open) this.activeTab = 'general'; },
+    'cfg.dt'(value) { if (!value && this.activeTab !== 'general') this.activeTab = 'general'; },
+  },
   template: `
-    <el-dialog :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)"
+    <el-dialog class="ds-tabbed-dialog" :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)"
                :title="I18N.t('p.cfgTitle')" width="540px">
       <p class="hint">{{ I18N.t('p.cfgHint') }}</p>
       <el-form label-position="top">
+        <el-tabs v-model="activeTab">
+          <el-tab-pane name="general" :label="I18N.t('cfg.tabGeneral')">
         <el-form-item :label="I18N.t('cf.llm')">
           <el-select v-model="cfg.llm" style="width: 100%">
             <el-option v-for="c in llmConfigs" :key="c.id" :value="c.id"
@@ -28,18 +36,6 @@ Views.comicCfgDialog = {
             <el-option v-if="!dtConfigs.length" value="" :label="I18N.t('cf.dtNone')" />
           </el-select>
           <div class="hint">{{ I18N.t('cf.dtHint') }}<el-link :underline="false" type="primary" @click="$emit('new-config')">{{ I18N.t('cf.newCfg') }}</el-link></div>
-        </el-form-item>
-        <el-form-item v-if="cfg.dt" :label="I18N.t('cf.dtModelImage')">
-          <el-select v-model="cfg.dt_model" filterable allow-create clearable style="width: 100%"
-                     :placeholder="I18N.t('cf.dtModelPh')">
-            <el-option :value="''" :label="I18N.t('cf.dtModelFollow')" />
-            <el-option v-for="m in modelChoices" :key="m.file" :value="m.file" :label="m.label" />
-          </el-select>
-          <el-checkbox v-model="cfg.dt_ref" style="margin-top:4px;">{{ I18N.t('cfg.refImage') }}</el-checkbox>
-        </el-form-item>
-        <el-form-item v-if="cfg.dt" :label="I18N.t('cfg.maxStepsImage')">
-          <el-input-number v-model="cfg.dt_steps_i" :min="0" :max="200" :step="1" controls-position="right" style="width: 110px;" />
-          <div class="hint">{{ I18N.t('cfg.maxStepsHint') }}</div>
         </el-form-item>
         <el-form-item v-if="cfg.dt" :label="I18N.t('cfg.maxSide')">
           <el-select v-model="cfg.dt_side" style="width: 220px;">
@@ -66,6 +62,23 @@ Views.comicCfgDialog = {
             <div class="hint" style="margin: 2px 0 0;">{{ I18N.t('p.scoreAutoHint') }}</div>
           </div>
         </el-form-item>
+          </el-tab-pane>
+          <el-tab-pane name="image" :label="I18N.t('cfg.tabImage')" :disabled="!cfg.dt">
+        <el-form-item v-if="cfg.dt" :label="I18N.t('cf.dtModelImage')">
+          <el-select v-model="cfg.dt_model" filterable allow-create clearable style="width: 100%"
+                     :placeholder="I18N.t('cf.dtModelPh')">
+            <el-option :value="''" :label="I18N.t('cf.dtModelFollow')" />
+            <el-option v-for="m in modelChoices" :key="m.file" :value="m.file" :label="m.label" />
+          </el-select>
+          <el-checkbox v-model="cfg.dt_ref" style="margin-top:4px;">{{ I18N.t('cfg.refImage') }}</el-checkbox>
+        </el-form-item>
+        <work-loras v-if="cfg.dt" v-model="cfg.loras_i" :config-id="cfg.dt" :label="I18N.t('cfg.genLorasImage')" />
+        <el-form-item v-if="cfg.dt" :label="I18N.t('cfg.maxStepsImage')">
+          <el-input-number v-model="cfg.dt_steps_i" :min="0" :max="200" :step="1" controls-position="right" style="width: 110px;" />
+          <div class="hint">{{ I18N.t('cfg.maxStepsHint') }}</div>
+        </el-form-item>
+          </el-tab-pane>
+        </el-tabs>
       </el-form>
       <template #footer>
         <el-button @click="$emit('update:modelValue', false)">{{ I18N.t('common.cancel') }}</el-button>

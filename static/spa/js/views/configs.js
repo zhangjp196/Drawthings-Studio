@@ -173,8 +173,10 @@ Views.configs = {
         </div>
       </div>
 
-      <el-dialog v-model="dlg" :title="editId ? I18N.t('cfg.dlgEdit') : I18N.t('cfg.dlgNew')" class="cfg-dialog" width="760px">
+      <el-dialog v-model="dlg" :title="editId ? I18N.t('cfg.dlgEdit') : I18N.t('cfg.dlgNew')" class="cfg-dialog ds-tabbed-dialog" width="760px">
         <el-form label-position="top">
+          <el-tabs v-model="configTab">
+          <el-tab-pane :label="I18N.t('cfg.tabGeneral')" name="general">
           <el-form-item :label="I18N.t('cfg.name')">
             <el-input v-model="f.name" :placeholder="I18N.t('cfg.namePh')" />
           </el-form-item>
@@ -195,6 +197,9 @@ Views.configs = {
                 <el-button :loading="loadingModels" @click="fetchModels">{{ I18N.t('cfg.fetchModels') }}</el-button>
               </div>
             </el-form-item>
+          </template>
+          </el-tab-pane>
+          <el-tab-pane v-if="f.config_type === 'llm'" :label="I18N.t('cfg.tabAdvanced')" name="advanced">
             <el-form-item :label="I18N.t('cfg.visionLabel')">
               <el-switch v-model="f.supports_vision" />
               <div class="hint">{{ I18N.t('cfg.visionHint') }}</div>
@@ -215,39 +220,21 @@ Views.configs = {
               </el-select>
               <div class="hint">{{ I18N.t('cfg.thinkingParamHint') }}</div>
             </el-form-item>
-          </template>
-          <template v-if="f.config_type === 'drawthings'">
-            <el-form-item v-for="kind in ['image', 'video']" :key="kind" :label="I18N.t(kind === 'image' ? 'cfg.defaultModelImage' : 'cfg.defaultModelVideo')">
-              <el-select v-model="f['model_' + kind]" filterable allow-create default-first-option clearable :loading="loadingDtModels" :placeholder="I18N.t('cfg.modelPh')" style="width:100%">
-                <el-option v-for="model in dtModelChoices(kind)" :key="model.file" :value="model.file" :label="model.label" />
-              </el-select>
+            <el-form-item :label="I18N.t('cfg.temperature')">
+              <el-input v-model="f.temperature" :placeholder="I18N.t('cfg.temperaturePh')" style="width: 220px;" />
+              <div class="hint">{{ I18N.t('cfg.temperatureHint') }}</div>
             </el-form-item>
-            <div class="hint">{{ I18N.t('cfg.defaultModelHint') }}</div>
-            <el-button :loading="loadingDtModels" @click="fetchDtModels">{{ I18N.t('cfg.fetchDtModels') }}</el-button>
-            <div class="cfg-lora-groups">
-            <div v-for="kind in ['image', 'video']" :key="kind" class="cfg-lora-group">
-              <el-form-item :label="I18N.t(kind === 'image' ? 'cfg.genLorasImage' : 'cfg.genLorasVideo')">
-                <div v-for="(lora, index) in generation[kind].loras" :key="index" class="cfg-lora-row">
-                  <el-select v-model="lora.file" filterable allow-create default-first-option :placeholder="I18N.t('cfg.genLoraFile')" :aria-label="I18N.t('cfg.genLoraFile')">
-                    <el-option v-for="item in loraChoices" :key="item.file" :value="item.file" :label="item.label" />
-                  </el-select>
-                  <el-input v-model="lora.weight" :placeholder="I18N.t('cfg.genLoraWeight')" :aria-label="I18N.t('cfg.genLoraWeight')" />
-                  <el-button @click="generation[kind].loras.splice(index, 1)">{{ I18N.t('cfg.genRemove') }}</el-button>
-                </div>
-                <el-button @click="generation[kind].loras.push({ file: '', weight: '1' })">{{ I18N.t('cfg.genAdd') }}</el-button>
-                <div class="hint">{{ I18N.t('cfg.genLoraHint') }}</div>
-              </el-form-item>
-            </div>
-            </div>
-            <div class="cfg-lora-fetch">
-              <el-button :loading="loadingLoras" @click="fetchLoras">{{ I18N.t('cfg.genFetchLoras') }}</el-button>
-              <div class="hint">{{ I18N.t('cfg.genLoraFetchHint') }}</div>
-            </div>
-            <el-collapse v-model="generationAdvanced" class="cfg-advanced">
-              <el-collapse-item name="advanced" :title="I18N.t('cfg.genAdvanced')">
+            <el-form-item :label="I18N.t('cfg.contextLength')">
+              <el-input v-model="f.context_length" :placeholder="I18N.t('cfg.contextLengthPh')" style="width: 220px;" />
+              <div class="hint">{{ I18N.t('cfg.contextLengthHint') }}</div>
+            </el-form-item>
+          </el-tab-pane>
+          <el-tab-pane v-for="kind in f.config_type === 'drawthings' ? ['image', 'video'] : []" :key="kind"
+                       :label="I18N.t(kind === 'image' ? 'cfg.genImage' : 'cfg.genVideo')" :name="kind">
                 <div class="hint">{{ I18N.t('cfg.genHint') }}</div>
-                <div v-for="kind in ['image', 'video']" :key="kind" class="cfg-generation-group">
-                <strong class="cfg-generation-title">{{ I18N.t(kind === 'image' ? 'cfg.genImage' : 'cfg.genVideo') }}</strong>
+                <div class="cfg-generation-group">
+                <el-collapse v-model="generationAdvanced[kind]" class="cfg-advanced">
+                <el-collapse-item name="advanced" :title="I18N.t('cfg.genAdvanced')">
                 <div class="cfg-fields-grid">
                 <el-form-item :label="I18N.t('cfg.genSeed')">
                   <el-input v-model="generation[kind].seed" :placeholder="I18N.t('cfg.genDefault')" />
@@ -263,6 +250,8 @@ Views.configs = {
                   <div class="hint">{{ I18N.t('cfg.genSamplerHint') }}</div>
                 </el-form-item>
                 </div>
+                </el-collapse-item>
+                </el-collapse>
                 <div class="hint cfg-group-hint">{{ I18N.t('cfg.perfHint') }}</div>
                 <div class="cfg-fields-grid cfg-perf-grid">
                 <el-form-item v-for="field in ['tiled_decoding', 'tiled_diffusion', 'tea_cache']" :key="field" :label="I18N.t('cfg.perf_' + field)">
@@ -279,16 +268,14 @@ Views.configs = {
                 </div>
                 <div class="hint cfg-group-hint">{{ I18N.t('cfg.perfTileHint') }}</div>
                 </div>
-              </el-collapse-item>
-            </el-collapse>
-            <el-form-item :label="I18N.t('cfg.promptLangImage')">
+            <el-form-item v-if="kind === 'image'" :label="I18N.t('cfg.promptLangImage')">
               <el-select v-model="f.prompt_lang_image" style="width: 100%">
                 <el-option value="default" :label="I18N.t('cfg.promptLangDefault')" />
                 <el-option value="zh" :label="I18N.t('cfg.promptLangZh')" />
                 <el-option value="en" :label="I18N.t('cfg.promptLangEn')" />
               </el-select>
             </el-form-item>
-            <el-form-item :label="I18N.t('cfg.promptLangVideo')">
+            <el-form-item v-if="kind === 'video'" :label="I18N.t('cfg.promptLangVideo')">
               <el-select v-model="f.prompt_lang_video" style="width: 100%">
                 <el-option value="default" :label="I18N.t('cfg.promptLangDefault')" />
                 <el-option value="zh" :label="I18N.t('cfg.promptLangZh')" />
@@ -296,7 +283,8 @@ Views.configs = {
               </el-select>
               <div class="hint">{{ I18N.t('cfg.promptLangHint') }}</div>
             </el-form-item>
-          </template>
+          </el-tab-pane>
+          </el-tabs>
         </el-form>
         <template #footer>
           <el-button @click="dlg = false">{{ I18N.t('common.cancel') }}</el-button>
@@ -315,6 +303,7 @@ Views.configs = {
     const dtMax = ref(1);
 
     const dlg = ref(false);
+    const configTab = ref('general');
     const saving = ref(false);
     const editId = ref('');          // 非空 = 编辑模式（值为配置 id）
 
@@ -368,6 +357,7 @@ Views.configs = {
       config_type: 'llm', name: '', base_url: '', api_key: '', model: '',
       supports_vision: true,
       thinking: 'default', thinking_param: 'auto',
+      temperature: '', context_length: 0,
       model_image: '', model_video: '',
       ref_image: false, ref_video: false,   // 勾选后才图生图 / 图生视频（默认不勾选 = 文生图 / 文生视频）
       prompt_lang_image: 'default', prompt_lang_video: 'default',  // 提示词语言：default|zh|en（按模型分开）
@@ -378,7 +368,7 @@ Views.configs = {
     const emptyGeneration = () => ({ seed: '', guidance: '', strength: '', sampler: '', loras: [], ...Object.fromEntries([...perfFlags, ...perfTiles].map(key => [key, ''])) });
     const generationOriginal = { image: {}, video: {} };
     const generation = reactive({ image: emptyGeneration(), video: emptyGeneration() });
-    const generationAdvanced = ref([]);
+    const generationAdvanced = reactive({ image: [], video: [] });
     const loraChoices = ref([]);
     const loadingLoras = ref(false);
     const dtModels = ref([]);
@@ -457,7 +447,7 @@ Views.configs = {
     function generationPayload(kind) {
       const g = generation[kind];
       const result = { ...generationOriginal[kind] };
-      for (const key of ['seed', 'guidance', 'strength', 'sampler', 'loras', ...perfFlags, ...perfTiles]) delete result[key];
+      for (const key of ['seed', 'guidance', 'strength', 'sampler', ...perfFlags, ...perfTiles]) delete result[key];
       for (const key of perfFlags) {
         if (g[key] !== '') result[key] = g[key] === 'true';
       }
@@ -484,17 +474,6 @@ Views.configs = {
         result[key] = n;
       }
       if (g.sampler.trim()) result.sampler = g.sampler.trim();
-      if (g.loras.length) {
-        const names = new Set();
-        result.loras = g.loras.map(l => {
-          const file = String(l.file || '').trim();
-          const text = String(l.weight).trim();
-          const weight = Number(text);
-          if (!file || !text || !Number.isFinite(weight) || weight < -2 || weight > 2 || names.has(file)) throw new Error(I18N.t('cfg.genLoraInvalid'));
-          names.add(file);
-          return { file, weight };
-        });
-      }
       return result;
     }
 
@@ -629,13 +608,16 @@ Views.configs = {
         config_type: type, name: '', base_url: '', api_key: '', model: '',
         supports_vision: true,
         thinking: 'default', thinking_param: 'auto',
+        temperature: '', context_length: 0,
         model_image: '', model_video: '',
         ref_image: false, ref_video: false,
         prompt_lang_image: 'default', prompt_lang_video: 'default',
       });
       modelOpts.value = [];
       loraChoices.value = [];
-      generationAdvanced.value = [];
+      configTab.value = 'general';
+      generationAdvanced.image = [];
+      generationAdvanced.video = [];
       loadGeneration('image', {});
       loadGeneration('video', {});
       dlg.value = true;
@@ -651,19 +633,22 @@ Views.configs = {
       invalidateLoras();
       invalidateDtModels();
       editId.value = row.id;
+      configTab.value = 'general';
+      generationAdvanced.image = [];
+      generationAdvanced.video = [];
       // 先重置**全部**字段：否则上一个编辑的 LLM 的 api_key/model/thinking 会残留在 f 里，
       // save() 把整个 f POST 出去时，会把 LLM 的 api_key 写进 DrawThings 配置行。
       Object.assign(f, {
         config_type: type, name: '', base_url: '', api_key: '', model: '',
         supports_vision: false,
         thinking: 'default', thinking_param: 'auto',
+        temperature: '', context_length: 0,
         model_image: '', model_video: '',
         ref_image: false, ref_video: false,
         prompt_lang_image: 'default', prompt_lang_video: 'default',
       });
       if (type === 'drawthings') {
         loraChoices.value = [];
-        generationAdvanced.value = [];
         loadGeneration('image', row.generation_image);
         loadGeneration('video', row.generation_video);
         Object.assign(f, {
@@ -673,7 +658,6 @@ Views.configs = {
           prompt_lang_image: row.prompt_lang_image || 'default',
           prompt_lang_video: row.prompt_lang_video || 'default',
         });
-        if (f.base_url) fetchLoras();
       } else {
         Object.assign(f, {
           name: row.name, base_url: row.base_url,
@@ -681,11 +665,12 @@ Views.configs = {
           supports_vision: row.supports_vision === 'yes',
           thinking: row.thinking || 'default',
           thinking_param: row.thinking_param || 'auto',
+          temperature: row.temperature == null ? '' : row.temperature,
+          context_length: row.context_length || 0,
         });
         modelOpts.value = row.model ? [row.model] : [];
       }
       dlg.value = true;
-      if (type === 'drawthings' && f.base_url) fetchDtModels();
     }
 
     async function fetchModels() {
@@ -712,9 +697,35 @@ Views.configs = {
       saving.value = true;
       try {
         const payload = { ...f };
+        if (f.config_type === 'llm') {
+          const rawTemp = String(f.temperature ?? '').trim();
+          if (rawTemp === '') {
+            payload.temperature = null;  // 留空 = 服务端默认
+          } else {
+            const value = Number(rawTemp);
+            if (!Number.isFinite(value) || value < 0 || value > 2) {
+              configTab.value = 'advanced';
+              throw new Error(I18N.t('cfg.temperatureInvalid'));
+            }
+            payload.temperature = value;
+          }
+          const rawCtx = String(f.context_length ?? '').trim();
+          if (rawCtx === '') {
+            payload.context_length = 0;
+          } else {
+            const value = Number(rawCtx);
+            if (!Number.isInteger(value) || (value !== 0 && (value < 512 || value > 2000000))) {
+              configTab.value = 'advanced';
+              throw new Error(I18N.t('cfg.contextLengthInvalid'));
+            }
+            payload.context_length = value;
+          }
+        }
         if (f.config_type === 'drawthings') {
-          payload.generation_image = generationPayload('image');
-          payload.generation_video = generationPayload('video');
+          for (const kind of ['image', 'video']) {
+            try { payload['generation_' + kind] = generationPayload(kind); }
+            catch (e) { configTab.value = kind; generationAdvanced[kind] = ['advanced']; throw e; }
+          }
         }
         if (editId.value) {
           await API.put(`/api/configs/${f.config_type}/${editId.value}`, payload);
@@ -754,7 +765,7 @@ Views.configs = {
       if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
     });
     return {
-      llmItems, dtItems, llmCount, dtCount, llmMax, dtMax, dlg, saving, f, generation, generationAdvanced, loraChoices, loadingLoras, fetchLoras, editId, modelOpts, loadingModels,
+      llmItems, dtItems, llmCount, dtCount, llmMax, dtMax, dlg, saving, f, generation, generationAdvanced, configTab, loraChoices, loadingLoras, fetchLoras, editId, modelOpts, loadingModels,
       lang, theme, s, savingBasic, setLang, setTheme, saveBasic,
       urlPh, urlHint, load, openNew, openEdit, fetchModels, save, del, fmt, scrollSection, sections, activeSec,
       dtStatus, openFlowEdit, checkingStatus, checkAllStatus, checkStatusOne, statusText, statusClass, statusTip,

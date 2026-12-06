@@ -26,6 +26,7 @@ from services.api_common import (
     _clamp_page,
     _config_lists,
     _dt_limit_field,
+    _dt_loras_field,
     _dt_ref_field,
     _dt_steps_field,
     _json_body,
@@ -197,6 +198,8 @@ def project_view(request: Request, project_id: str, db: Session = Depends(get_db
             "updated_at": project.updated_at,
             "llm_config_id": project.llm_config_id,
             "drawthings_config_id": project.drawthings_config_id,
+            "dt_loras_image": project.dt_loras_image,
+            "dt_loras_video": project.dt_loras_video,
             "dt_model_image": project.dt_model_image or "",
             "dt_max_steps_image": project.dt_max_steps_image or 0,
             "dt_max_steps_video": project.dt_max_steps_video or 0,
@@ -259,9 +262,14 @@ async def project_config_update(request: Request, project_id: str, db: Session =
         )
     project.llm_config_id = llm_cfg.id
     project.drawthings_config_id = dt_cfg.id
-    # 功能级模型 / 参考图开关（可随时调整；留空 / 未传 = 跟随配置默认值）
-    project.dt_model_image = str(body.get("dt_model_image") or "").strip()[:200]
-    project.dt_model_video = str(body.get("dt_model_video") or "").strip()[:200]
+    # 功能级模型 / 参考图开关（模型留空 = 跟随配置，未传 = 不改）
+    if "dt_model_image" in body:
+        project.dt_model_image = str(body.get("dt_model_image") or "").strip()[:200]
+    if "dt_model_video" in body:
+        project.dt_model_video = str(body.get("dt_model_video") or "").strip()[:200]
+    for key in ("dt_loras_image", "dt_loras_video"):
+        if key in body:
+            setattr(project, key, _dt_loras_field(body, key))
     project.dt_ref_image = _dt_ref_field(body, "dt_ref_image")
     project.dt_ref_video = _dt_ref_field(body, "dt_ref_video")
     # 最大 Step 数（图像 / 视频分开，随所选模型一起配；未传 = 不改）

@@ -26,6 +26,7 @@ from services.api_common import (
     MEDIA_DIR,
     _clamp_page,
     _dt_limit_field,
+    _dt_loras_field,
     _dt_ref_field,
     _dt_steps_field,
     _dt_view,
@@ -134,6 +135,8 @@ def _micro_work_view(db: Session, work: MicroWork) -> dict:
             "title": work.title,
             "llm_config_id": work.llm_config_id,
             "drawthings_config_id": work.drawthings_config_id,
+            "dt_loras_image": work.dt_loras_image,
+            "dt_loras_video": work.dt_loras_video,
             "dt_model_image": work.dt_model_image or "",
             "dt_model_video": work.dt_model_video or "",
             "dt_ref_image": work.dt_ref_image or "",
@@ -253,6 +256,8 @@ async def micro_create(request: Request, db: Session = Depends(get_db)):
         title=title[:200],
         llm_config_id=llm_config_id,
         drawthings_config_id=str(body.get("drawthings_config_id") or "").strip(),
+        dt_loras_image=_dt_loras_field(body, "dt_loras_image") if "dt_loras_image" in body else [],
+        dt_loras_video=_dt_loras_field(body, "dt_loras_video") if "dt_loras_video" in body else [],
         dt_model_image=str(body.get("dt_model_image") or "").strip()[:200],
         dt_model_video=str(body.get("dt_model_video") or "").strip()[:200],
         dt_ref_image=_dt_ref_field(body, "dt_ref_image"),
@@ -540,8 +545,13 @@ async def micro_work_settings(request: Request, work_id: str, db: Session = Depe
     work.title = str(body.get("title") or "").strip()[:200]
     work.llm_config_id = llm_config_id
     work.drawthings_config_id = str(body.get("drawthings_config_id") or "").strip()
-    work.dt_model_image = str(body.get("dt_model_image") or "").strip()[:200]
-    work.dt_model_video = str(body.get("dt_model_video") or "").strip()[:200]
+    if "dt_model_image" in body:
+        work.dt_model_image = str(body.get("dt_model_image") or "").strip()[:200]
+    if "dt_model_video" in body:
+        work.dt_model_video = str(body.get("dt_model_video") or "").strip()[:200]
+    for key in ("dt_loras_image", "dt_loras_video"):
+        if key in body:
+            setattr(work, key, _dt_loras_field(body, key))
     work.dt_ref_image = _dt_ref_field(body, "dt_ref_image")
     work.dt_ref_video = _dt_ref_field(body, "dt_ref_video")
     work.dt_max_steps_image = _dt_steps_field(body, "dt_max_steps_image", lang)
@@ -755,6 +765,14 @@ async def micro_chat(request: Request, work_id: str, session_id: str, db: Sessio
     return {"job_id": job.id, "session_id": session_id, "assistant_id": assistant_id, "user_index": user_idx}
 
 
+def _history_limit(llm_cfg) -> int:
+    """上下文越长，一次多取一些历史；最终仍由 trim_history 按 token 预算裁剪。"""
+    context = int(getattr(llm_cfg, "context_length", 0) or 0)
+    if context <= 0:
+        return 20
+    return min(200, max(20, context // 100))
+
+
 def _history_for(db: Session, session_id: str, before_index: int, limit: int = 20) -> list[dict]:
     """取某条消息之前最近 N 条历史（附图转回磁盘路径，供多模态入图）。"""
     rows = (
@@ -862,7 +880,7 @@ async def _run_micro_chat_job(
             dt_cfg=dt_cfg,
             img_paths=image_paths,
             user_message=message,
-            history=_history_for(db, session_id, user_idx),
+            history=_history_for(db, session_id, user_idx, limit=_history_limit(llm_cfg)),
             assistant_idx=user_idx + 1,
             lang=lang,
             cancel_event=control.event,

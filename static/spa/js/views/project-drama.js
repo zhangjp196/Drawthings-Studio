@@ -1061,6 +1061,8 @@ Views.projectDrama = {
       cfg.dt = data.value.project.drawthings_config_id;
       const c = data.value.drawthing_configs.find(x => x.id === cfg.dt);
       const p = data.value.project;
+      cfg.loras_i = p.dt_loras_image == null ? null : p.dt_loras_image.map(x => ({ ...x }));
+      cfg.loras_v = p.dt_loras_video == null ? null : p.dt_loras_video.map(x => ({ ...x }));
       cfg.dt_model_i = p.dt_model_image || (c ? (c.model_image || '') : '');
       cfg.dt_model_v = p.dt_model_video || (c ? (c.model_video || '') : '');
       cfg.dt_ref_i = (p.dt_ref_image === '1') || (p.dt_ref_image === '' && !!c && !!c.ref_image);
@@ -1082,6 +1084,8 @@ Views.projectDrama = {
       try {
         await API.post(`/api/dramas/${props.id}/config`, {
           llm_config_id: cfg.llm, drawthings_config_id: cfg.dt,
+          dt_loras_image: cfg.loras_i,
+          dt_loras_video: cfg.loras_v,
           dt_model_image: cfg.dt_model_i,
           dt_model_video: cfg.dt_model_v,
           dt_ref_image: cfg.dt_ref_i ? 1 : 0,

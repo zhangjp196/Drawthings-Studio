@@ -1,10 +1,13 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_all
-from PyInstaller.utils.hooks import copy_metadata
+from PyInstaller.utils.hooks import copy_metadata, collect_data_files
 
 datas = [('static', 'static')]
 binaries = []
-hiddenimports = ['drawthings_py']
+# drawthings-py 通过 importlib.resources 动态读取命名空间目录中的证书、配置和预设。
+# 需要保留目录结构，供冻结后的命名空间包及其资源访问使用。
+hiddenimports = ['drawthings_py', 'drawthings_py.resources']
+datas += collect_data_files('drawthings_py', includes=['resources/**'])
 datas += copy_metadata('genai_prices')
 datas += copy_metadata('pydantic_ai_slim')
 datas += copy_metadata('pydantic_ai')
@@ -67,5 +70,5 @@ app = BUNDLE(
     name='Drawthings Studio.app',
     icon='assets/Drawthings.icns',
     bundle_identifier='com.drawthings.studio',
-    version='0.4.0',
+    version='0.4.4',
 )

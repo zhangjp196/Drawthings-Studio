@@ -90,7 +90,7 @@
           <div class="ds-status-right">
             <span class="optional">{{ I18N.t('status.local') }}</span>
             <span class="optional">{{ lang.toUpperCase() }}</span>
-            <span>v0.4.0</span>
+            <span>v0.4.4</span>
           </div>
         </footer>
       </div>

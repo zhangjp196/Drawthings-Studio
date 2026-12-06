@@ -36,6 +36,19 @@ async def _json_body(request: Request) -> dict:
         )
 
 
+def _dt_loras_field(body: dict, key: str):
+    """None inherits legacy connection settings; a list explicitly overrides them."""
+    value = body.get(key)
+    if value is None:
+        return None
+    from services.drawthings_options import validate_generation_options
+
+    try:
+        return validate_generation_options({"loras": value})["loras"]
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"{key}: {exc}") from exc
+
+
 # ---------------- 媒体 URL / 序列化 ----------------
 # _media_url 现由 config.media_url 提供（api_common 顶部已重导出，兼容既有 `_media_url` 引用）。
 
@@ -69,6 +82,8 @@ def _llm_view(c) -> dict:
         "supports_vision": (getattr(c, "supports_vision", None) or "no"),
         "thinking": getattr(c, "thinking", None) or "default",
         "thinking_param": getattr(c, "thinking_param", None) or "auto",
+        "temperature": getattr(c, "temperature", None),
+        "context_length": int(getattr(c, "context_length", 0) or 0),
         "created_at": c.created_at,
     }
 

@@ -1,9 +1,0 @@
-.micro-flow { margin: 16px 0; padding: 14px; border: 1px solid var(--el-border-color); border-radius: 8px; background: var(--el-bg-color); }
-.micro-flow-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.micro-flow-head button, .micro-flow-actions button { color: var(--el-color-primary); background: transparent; border: 0; cursor: pointer; font: inherit; }
-.micro-flow-head button:focus-visible, .micro-flow-actions button:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
-.micro-flow-canvas { height: 190px; margin-top: 8px; }
-.micro-flow .vue-flow__node-default { width: 205px; white-space: normal; overflow-wrap: anywhere; cursor: pointer; background: var(--el-bg-color); color: var(--el-text-color-primary); border-color: var(--el-border-color); }
-.micro-flow .vue-flow__edge-path { stroke: var(--el-text-color-secondary); }
-.micro-flow-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.micro-flow-actions button { padding: 5px 8px; border: 1px solid var(--el-border-color); border-radius: 5px; text-align: left; }

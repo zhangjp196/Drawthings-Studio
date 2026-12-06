@@ -34,6 +34,8 @@ class LLMConfig(Base):
     )  # yes|no：是否支持图片输入（视觉）；未勾选则前端禁用看图类功能
     thinking = Column(String(10), default="default")  # default|yes|no：深度思考（推理）开关
     thinking_param = Column(String(20), default="auto")  # auto|reasoning_effort|enable_thinking：发送方式
+    temperature = Column(Float, nullable=True)  # 采样温度 0~2；NULL = 使用服务端默认
+    context_length = Column(Integer, default=0)  # 上下文上限（tokens）；0 = 不限制/不裁剪
     created_at = Column(String(40), default=_now)
     updated_at = Column(String(40), default=_now)
 
@@ -96,6 +98,10 @@ class Project(Base):
     dt_model_video = Column(
         String(200), default=""
     )  # 功能级模型：本项目出视频模型（空=跟随 DrawThings 配置）
+    dt_loras_image = Column(
+        JSON(none_as_null=True), nullable=True
+    )  # None = 继承旧连接配置；[] = 不使用连接 LoRA
+    dt_loras_video = Column(JSON(none_as_null=True), nullable=True)
     dt_ref_image = Column(String(1), default="")  # 功能级参考图开关（''=跟随配置，0=关，1=开）
     dt_ref_video = Column(String(1), default="")  # 功能级参考图开关（''=跟随配置，0=关，1=开）
     dt_max_steps_image = Column(
@@ -211,6 +217,10 @@ class MicroWork(Base):
     dt_model_video = Column(
         String(200), default=""
     )  # 功能级模型：本作品出视频模型（空=跟随 DrawThings 配置）
+    dt_loras_image = Column(
+        JSON(none_as_null=True), nullable=True
+    )  # None = 继承旧连接配置；[] = 不使用连接 LoRA
+    dt_loras_video = Column(JSON(none_as_null=True), nullable=True)
     dt_ref_image = Column(String(1), default="")  # 功能级参考图开关（''=跟随配置，0=关，1=开）
     dt_ref_video = Column(String(1), default="")  # 功能级参考图开关（''=跟随配置，0=关，1=开）
     dt_max_steps_image = Column(

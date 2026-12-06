@@ -61,7 +61,7 @@ With it on, each chapter's prompt is auto-written as an **edit instruction based
 
 The project page is organized into **three tabs — Outline / Chapters / Complete** — you can switch between them at any time (the Chapters tab has a one-click "Back to outline").
 
-The project flow uses locally bundled Vue Flow to show season or episode progress and chapter or clip status. Select a season or episode to see its items, click a node to open it, and pan or zoom the canvas. Large lists are paginated; current project tasks appear above the canvas. The creation workflow provides direct access to covers, outlines, characters, chapters or clips, generation, previews and exports. Config Management visualizes connections, default models and LoRAs; micro-creation links to configuration, sessions and tasks.
+The project flow uses locally bundled Vue Flow to show season or episode progress and chapter or clip status. Select a season or episode to see its items, click a node to open it, and pan or zoom the canvas. Large lists are paginated; current project tasks appear above the canvas. The creation workflow provides direct access to covers, outlines, characters, chapters or clips, generation, previews and exports. Config Management visualizes connection status; models and LoRAs are selected within each work. Micro-creation keeps its conversations, works and configuration.
 
 - **First image**: the project page lets you **upload a first image** or **generate one from a prompt** (leave the prompt empty and the LLM writes one from the project name + global requirements).
   The first image is the reference for chapter 1 (comic = img2img reference; drama = the first video frame;
@@ -209,6 +209,7 @@ use structured output (Pydantic models), while Quick Create uses streaming + too
 ## Configuration fields
 
 - **LLM config**: `supports_vision` (image input) = supports image input (multimodal; can reference the previous frame/first image during scripting) / text-only (no reference images).
+  **Temperature** (0–2, blank = provider default) applies to every pipeline, scoring and micro-creation call; **context length** (tokens, 0 = unlimited) trims older conversation history and overly long recaps.
 - **Draw Things config** (gRPC only; set the app's API server to gRPC): endpoint + caps + the
   **reference image** capability. **Models are now picked per feature** (the project / micro-creation create form;
   "Fetch models" reads the downloaded models from the app). The model stored in the config

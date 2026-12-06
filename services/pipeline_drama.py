@@ -55,6 +55,7 @@ from .capabilities import _model_override, dt_client, prompt_language, ref_video
 from .drawthings import MAX_VIDEO_SECONDS, concat_videos, extract_last_frame
 from .drawthings_options import SAMPLERS, validate_generation_options
 from .jobs import JobCancelled
+from .llm_options import clip_for_context
 from .media_files import safe_file_base
 from .pipeline_common import (
     MAX_SCORE_REDO,
@@ -148,6 +149,8 @@ class DramaPipeline:
             origin=origin,
             llm_config_id=llm_config_id,
             drawthings_config_id=drawthings_config_id,
+            dt_loras_image=[],
+            dt_loras_video=[],
             created_at=_now(),
             updated_at=_now(),
             status="planning",
@@ -869,6 +872,7 @@ class DramaPipeline:
             "\n".join(f"第{k}章：{t}（{s}）" for k, (t, s, *_r) in enumerate(prior, 1))
             or "（本章为第一章，尚无前置章节）"
         )
+        prior_text = clip_for_context(prior_text, int(getattr(llm_cfg, "context_length", 0) or 0), 0.4)
         user = (
             (f"全局要求（风格 + 务必涵盖/遵循的要点）：{gprompt}\n" if gprompt else "")
             + (f"角色设定：{chars}\n" if chars else "")
@@ -1199,6 +1203,7 @@ class DramaPipeline:
         chapters 为该季的章节列表；i 为季内 0 起序号。model 复用调用方构建的模型（避免逐章重建客户端）。
         extra_prompt：人工「重新生成」时填写的补充修正要求，会作为额外指令交给 LLM 写进 prompt。"""
         llm_cfg, dt_cfg = self._script_agent_context(db, project, lang)
+        ctx_len = int(getattr(llm_cfg, "context_length", 0) or 0)
         plang = prompt_language(dt_cfg, "video", lang)  # 短剧片段固定出视频 → 用视频模型的提示词语言
         gprompt = (project.global_prompt or "").strip()
         agent = make_agent(
@@ -1208,7 +1213,9 @@ class DramaPipeline:
         context = ""
         ref_img = None
         if prev:
-            context = f"上一章：{prev.description}{self._ref_score_line(prev)}"
+            context = (
+                f"上一章：{clip_for_context(prev.description, ctx_len, 0.25)}{self._ref_score_line(prev)}"
+            )
             prev_media = (prev.media_path or "").strip()
             if prev_media:
                 ext = Path(prev_media).suffix.lower()
@@ -1227,7 +1234,7 @@ class DramaPipeline:
             elif season.number > 1:
                 prev_last = self._prev_episode_last_clip(db, project, season)
                 if prev_last and prev_last.media_path:
-                    context = f"上一季末章：{prev_last.description}{self._ref_score_line(prev_last)}"
+                    context = f"上一季末章：{clip_for_context(prev_last.description, ctx_len, 0.25)}{self._ref_score_line(prev_last)}"
                     pm = (prev_last.media_path or "").strip()
                     ext = Path(pm).suffix.lower()
                     if ext in (".mp4", ".mov", ".webm", ".gif"):

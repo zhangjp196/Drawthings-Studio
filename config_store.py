@@ -10,6 +10,9 @@ from sqlalchemy import or_
 
 from models import AppSettings, DrawThingConfig, LLMConfig, Project
 
+# 更新时区分「未提供」与「显式清空」的哨兵（temperature 的 None 是合法值）
+_UNSET = object()
+
 # 基础配置（单行 JSON）：新建创作的默认 LLM / DrawThings 配置
 SETTINGS_DEFAULTS = {
     "default_llm_config_id": "",
@@ -27,7 +30,16 @@ class ConfigStore:
 
     # ---------------- LLM 配置 ----------------
     def create_llm(
-        self, name, base_url, api_key, model, supports_vision="no", thinking="default", thinking_param="auto"
+        self,
+        name,
+        base_url,
+        api_key,
+        model,
+        supports_vision="no",
+        thinking="default",
+        thinking_param="auto",
+        temperature=None,
+        context_length=0,
     ) -> LLMConfig:
         cfg = LLMConfig(
             id=uuid.uuid4().hex[:12],
@@ -38,6 +50,8 @@ class ConfigStore:
             supports_vision=(supports_vision or "no").lower(),
             thinking=(thinking or "default").lower(),
             thinking_param=(thinking_param or "auto").lower(),
+            temperature=temperature,
+            context_length=int(context_length or 0),
             created_at=_now(),
             updated_at=_now(),
         )
@@ -56,8 +70,13 @@ class ConfigStore:
         supports_vision=None,
         thinking=None,
         thinking_param=None,
+        temperature=_UNSET,
+        context_length=_UNSET,
     ) -> LLMConfig | None:
-        """编辑 LLM 配置：传 None 的字段保持不变（api_key 空串由调用方转 None=保留原值）。"""
+        """编辑 LLM 配置：传 None 的字段保持不变（api_key 空串由调用方转 None=保留原值）。
+
+        temperature / context_length 用哨兵区分「未提供」与「显式清空」：
+        未提供 = 保留；显式 None / 0 = 恢复服务端默认 / 不限制。"""
         cfg = self.db.get(LLMConfig, config_id)
         if not cfg:
             return None
@@ -75,6 +94,10 @@ class ConfigStore:
             cfg.thinking = thinking
         if thinking_param is not None:
             cfg.thinking_param = thinking_param
+        if temperature is not _UNSET:
+            cfg.temperature = temperature
+        if context_length is not _UNSET:
+            cfg.context_length = int(context_length or 0)
         cfg.updated_at = _now()
         self.db.commit()
         self.db.refresh(cfg)

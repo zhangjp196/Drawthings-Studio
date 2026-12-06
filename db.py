@@ -297,6 +297,8 @@ def _migrate():
             "supports_vision": "VARCHAR(5) DEFAULT 'yes'",
             "thinking": "VARCHAR(10) DEFAULT 'default'",
             "thinking_param": "VARCHAR(20) DEFAULT 'auto'",
+            "temperature": "FLOAT",
+            "context_length": "INTEGER DEFAULT 0",
         },
         "drawthing_configs": {
             "model_image": "VARCHAR(200) DEFAULT ''",
@@ -335,6 +337,8 @@ def _migrate():
             "score_min": "INTEGER DEFAULT 60",
             "auto_redo": "INTEGER DEFAULT 0",
             "stop_on_low": "INTEGER DEFAULT 0",
+            "dt_loras_image": "JSON",
+            "dt_loras_video": "JSON",
             "dt_model_image": "VARCHAR(200) DEFAULT ''",
             "dt_model_video": "VARCHAR(200) DEFAULT ''",
             "dt_ref_image": "VARCHAR(1) DEFAULT ''",
@@ -345,6 +349,8 @@ def _migrate():
             "dt_max_seconds": "INTEGER DEFAULT 0",
         },
         "micro_works": {
+            "dt_loras_image": "JSON",
+            "dt_loras_video": "JSON",
             "dt_model_image": "VARCHAR(200) DEFAULT ''",
             "dt_model_video": "VARCHAR(200) DEFAULT ''",
             "dt_ref_image": "VARCHAR(1) DEFAULT ''",

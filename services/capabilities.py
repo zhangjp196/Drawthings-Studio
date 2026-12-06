@@ -58,7 +58,7 @@ def dt_client(cfg, data_dir, subject):
     """按 subject 的功能级覆盖构造 DrawThings 客户端；cfg 为空返回 None。"""
     if not cfg:
         return None
-    return build_drawthings_client(
+    client = build_drawthings_client(
         cfg,
         Path(data_dir),
         model_image=_model_override(subject, "dt_model_image"),
@@ -70,6 +70,13 @@ def dt_client(cfg, data_dir, subject):
         max_side=int(getattr(subject, "dt_max_side", 0) or 0),
         max_seconds=int(getattr(subject, "dt_max_seconds", 0) or 0),
     )
+    for kind in ("image", "video"):
+        loras = getattr(subject, f"dt_loras_{kind}", None)
+        if loras is not None:
+            options = dict(getattr(client, f"generation_{kind}", {}) or {})
+            options["loras"] = [dict(item) for item in loras]
+            setattr(client, f"generation_{kind}", options)
+    return client
 
 
 def caps(dt, cfg, subject) -> Capabilities:
