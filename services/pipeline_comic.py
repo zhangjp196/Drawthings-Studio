@@ -29,6 +29,7 @@ from functools import partial
 from pathlib import Path
 
 from PIL import Image
+from pydantic import BaseModel
 from pydantic_ai.messages import ImageUrl
 from sqlalchemy import or_
 
@@ -50,8 +51,9 @@ from .agent import (
     make_agent,
     supports_vision,
 )
-from .capabilities import dt_client, prompt_language, ref_image_enabled
+from .capabilities import _model_override, dt_client, prompt_language, ref_image_enabled
 from .drawthings import extract_last_frame
+from .drawthings_options import SAMPLERS, validate_generation_options
 from .jobs import JobCancelled
 from .media_files import image_size, safe_file_base, save_images_pdf
 from .pipeline_common import (
@@ -65,6 +67,22 @@ from .pipeline_common import (
     count_range,
     run_sync,
 )
+
+
+class _CoverPrompts(BaseModel):
+    prompt: str
+    negative_prompt: str = ""
+
+
+class _ScriptWithOptions(ScriptOut):
+    """本次剧本可选的 Draw Things 高级参数；缺省使用配置或预设。"""
+
+    negative_prompt: str = ""
+    seed: int | None = None
+    guidance: float | None = None
+    strength: float | None = None
+    sampler: str | None = None
+
 
 # 全篇剧情线上下文里，单季大纲最多注入的字数（多季时按此截断，避免上下文膨胀）
 SEASON_ARC_CONTEXT_CHARS = 500
@@ -1145,7 +1163,10 @@ class ComicPipeline:
             f"写本章详细剧本描述（description）和出图/出视频提示词（prompt 用{pl}，保持风格与上一章连贯）。\n"
             f"{shot}\n"
             "分辨率统一由项目总体设定决定，无需决定 width/height（不要在提示词里写具体分辨率）。\n"
-            "只输出一个 JSON 对象，字段固定为 description 与 prompt（都是字符串）："
+            f"根据出图模型和画面内容规划 negative_prompt（{pl}字符串），列出需避免的缺陷；不要排除剧情对白气泡或旁白。若模型不适用负面提示词（如 Qwen-Image 2.1 guidance 蒸馏模型）或无需使用则留空。\n"
+            "只输出一个 JSON 对象，包含 description、prompt 与可选的 negative_prompt（都是字符串）；可选高级参数 seed（-1 或 0~4294967295 整数）、guidance（0~50）、strength（0~1）、sampler（以下名称之一："
+            + ", ".join(sorted(SAMPLERS))
+            + "）。不确定时省略这些高级参数，沿用配置或预设。"
             "description 用一段文字概括本章（即使包含多个分镜，也合成一段文字，不要拆成数组）；"
             f"prompt 为单个{pl}提示词。不要输出数组、Markdown 代码块或任何额外文字。"
         )
@@ -1169,7 +1190,7 @@ class ComicPipeline:
         plang = prompt_language(dt_cfg, "image", lang)  # 漫画章节固定出图 → 用图像模型的提示词语言
         gprompt = (project.global_prompt or "").strip()
         agent = make_agent(
-            model or build_model(llm_cfg), self._script_system(project, plang), output_type=ScriptOut
+            model or build_model(llm_cfg), self._script_system(project, plang), output_type=_ScriptWithOptions
         )
         prev = chapters[i - 1] if i > 0 else None
         context = ""
@@ -1216,6 +1237,7 @@ class ComicPipeline:
         user = (
             (f"全局要求（风格 + 务必遵循的要点）：{gprompt}\n" if gprompt else "")
             + (f"角色设定（请保持一致）：{chars}\n" if chars else "")
+            + f"出图模型：{_model_override(project, 'dt_model_image') or str(getattr(dt_cfg, 'model_image', '') or '').strip() or '未指定'}\n"
             + f"本章主题摘要：{base}\n\n{context}"
         )
         # 图生图模式（勾选「支持参考图片」且本章有参考图）：提示词写成基于参考图的修改指令，
@@ -1244,6 +1266,17 @@ class ComicPipeline:
         data = (await agent.run(prompt_content)).output
         ch.description = data.description
         ch.prompt = data.prompt
+        ch.negative_prompt = (getattr(data, "negative_prompt", "") or "").strip()
+        # 非法高级选项逐项忽略，避免一个错误值影响剧本或其余有效选项。
+        options = {}
+        for key in ("seed", "guidance", "strength", "sampler"):
+            value = getattr(data, key, None)
+            if value is not None:
+                try:
+                    options.update(validate_generation_options({key: value}))
+                except ValueError:
+                    logger.warning("忽略无效生成选项 %s=%r", key, value)
+        ch.generation_options = options
         return ch
 
     def _ref_score_line(self, ch: Chapter) -> str:
@@ -1391,9 +1424,14 @@ class ComicPipeline:
                         # 分辨率统一跟随总体设定（不再按章覆盖）
                         w = int(project.res_width or 0)
                         h = int(project.res_height or 0)
-                        params = {}
+                        try:
+                            params = validate_generation_options(ch.generation_options or {})
+                            params.pop("loras", None)
+                        except (ValueError, TypeError):
+                            params = {}
+                        params["negative_prompt"] = (getattr(ch, "negative_prompt", "") or "").strip()
                         if w and h:
-                            params = {"width": w, "height": h}
+                            params.update({"width": w, "height": h})
                         # 重新生成 / 低分自动重做会覆盖 media_path：先记下旧路径，
                         # 新图落盘成功后再删旧文件（否则每一轮重做都在 data/media 留一份孤儿）。
                         old_media = (ch.media_path or "").strip()
@@ -1464,10 +1502,20 @@ class ComicPipeline:
         return project
 
     # ---------------- 章节字段保存（提示词） ----------------
-    def save_chapter_fields(self, db, project: Project, season: Season, index: int, prompt: str) -> Project:
+    def save_chapter_fields(
+        self,
+        db,
+        project: Project,
+        season: Season,
+        index: int,
+        prompt: str,
+        negative_prompt: str | None = None,
+    ) -> Project:
         """手动编辑季内第 index 章的出图提示词（分辨率统一按总体设定，不再按章覆盖）。"""
         ch = self._season_chapters(db, project, season)[index]
         ch.prompt = (prompt or "").strip()
+        if negative_prompt is not None:
+            ch.negative_prompt = negative_prompt.strip()
         db.commit()
         self._save(db, project)
         return project
@@ -1532,6 +1580,7 @@ class ComicPipeline:
             self._rm_media(ch.media_path)
             ch.media_path = ""
             ch.prompt = ""
+            ch.negative_prompt = ""
             ch.score = 0
             ch.score_note = ""
             ch.status = "pending"
@@ -1735,11 +1784,11 @@ class ComicPipeline:
         system = (
             "你是封面美术提示词作者。请结合项目名称（主题）、全局要求、故事大纲与角色设定，"
             f"写一段详细的封面{pl}提示词（主体角色、场景、构图、光线、氛围、风格关键词）。"
-            "只输出提示词文本。画面**不得出现任何文字/标题/字幕条/水印/logo/时间码/时钟/网址或 UI 叠加**"
+            f"输出 JSON：prompt 和 negative_prompt（{pl}字符串）；按模型适用性规划负面词，模型不适用（如 Qwen-Image 2.1 guidance 蒸馏模型）或无需使用时留空。画面**不得出现任何文字/标题/字幕条/水印/logo/时间码/时钟/网址或 UI 叠加**"
             "（作品名由程序叠加，不要在提示词里加入任何文字渲染要求）；光影与场景保持一致稳定。"
         )
-        agent = make_agent(build_model(llm_cfg), system)
-        user = f"项目名称（主题）：{project.origin}"
+        agent = make_agent(build_model(llm_cfg), system, output_type=_CoverPrompts)
+        user = f"项目名称（主题）：{project.origin}\n出图模型：{_model_override(project, 'dt_model_image') or str(getattr(dt_cfg, 'model_image', '') or '').strip() or '未指定'}"
         if gprompt:
             user += f"\n全局要求（风格 + 务必遵循的要点）：{gprompt}"
         overall = self._overall_arc(db, project)
@@ -1749,7 +1798,8 @@ class ComicPipeline:
         if chars_text:
             user += f"\n角色设定：{chars_text}"
         async with agent:
-            base = ((await agent.run(user)).output or "").strip()
+            cover_prompts = (await agent.run(user)).output
+            base = (cover_prompts.prompt or "").strip()
         # 额外提示词原样追加在末尾（基础提示词在前，补充词只作追加）
         prompt = f"{base}, {extra}" if base and extra else (base or extra)
         if not prompt:
@@ -1764,6 +1814,7 @@ class ComicPipeline:
         w = int(project.res_width or 0)
         h = int(project.res_height or 0)
         params = {"width": w, "height": h} if (w and h) else {}
+        params["negative_prompt"] = (cover_prompts.negative_prompt or "").strip()
         # Draw Things 生图为同步阻塞调用：放线程池，避免长时间占用事件循环
         path = await run_sync(partial(dt.generate_image, prompt + _COMIC_IMAGE_NOISE_SUFFIX, params=params))
         media_dir = Path(self.data_dir) / "media"
@@ -1820,11 +1871,11 @@ class ComicPipeline:
         system = (
             "你是封面美术提示词作者。请结合项目名称（主题）、全局要求、角色设定与本季标题/大纲，"
             f"写一段详细的季封面{pl}提示词（主体角色、场景、构图、光线、氛围、风格关键词）。"
-            "只输出提示词文本。画面**不得出现任何文字/标题/字幕条/水印/logo/时间码/时钟/网址或 UI 叠加**"
+            f"输出 JSON：prompt 和 negative_prompt（{pl}字符串）；按模型适用性规划负面词，模型不适用（如 Qwen-Image 2.1 guidance 蒸馏模型）或无需使用时留空。画面**不得出现任何文字/标题/字幕条/水印/logo/时间码/时钟/网址或 UI 叠加**"
             "（季名由程序叠加，不要在提示词里加入任何文字渲染要求）；光影与场景保持一致稳定。"
         )
-        agent = make_agent(build_model(llm_cfg), system)
-        user = f"项目名称（主题）：{project.origin}"
+        agent = make_agent(build_model(llm_cfg), system, output_type=_CoverPrompts)
+        user = f"项目名称（主题）：{project.origin}\n出图模型：{_model_override(project, 'dt_model_image') or str(getattr(dt_cfg, 'model_image', '') or '').strip() or '未指定'}"
         if gprompt:
             user += f"\n全局要求（风格 + 务必遵循的要点）：{gprompt}"
         chars_text = chars_to_text(self._combined_chars(db, project, season))
@@ -1834,7 +1885,8 @@ class ComicPipeline:
         if (season.arc or "").strip():
             user += f"\n季大纲：{season.arc.strip()}"
         async with agent:
-            base = ((await agent.run(user)).output or "").strip()
+            cover_prompts = (await agent.run(user)).output
+            base = (cover_prompts.prompt or "").strip()
         # 额外提示词原样追加在末尾（基础提示词在前，补充词只作追加）
         prompt = f"{base}, {extra}" if base and extra else (base or extra)
         if not prompt:
@@ -1849,6 +1901,7 @@ class ComicPipeline:
         w = int(project.res_width or 0)
         h = int(project.res_height or 0)
         params = {"width": w, "height": h} if (w and h) else {}
+        params["negative_prompt"] = (cover_prompts.negative_prompt or "").strip()
         # Draw Things 生图为同步阻塞调用：放线程池，避免长时间占用事件循环
         path = await run_sync(partial(dt.generate_image, prompt + _COMIC_IMAGE_NOISE_SUFFIX, params=params))
         media_dir = Path(self.data_dir) / "media"

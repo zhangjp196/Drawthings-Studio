@@ -531,6 +531,7 @@ async def _run_project_action(
                 "index": ch.index,
                 "description": ch.description or "",
                 "prompt": ch.prompt or "",
+                "negative_prompt": getattr(ch, "negative_prompt", "") or "",
                 "width": ch.width or 0,
                 "height": ch.height or 0,
                 "media_url": _media_url(ch.media_path or ""),
@@ -920,6 +921,7 @@ async def _run_single_generate(
                 "index": ch.index,
                 "description": ch.description or "",
                 "prompt": ch.prompt or "",
+                "negative_prompt": getattr(ch, "negative_prompt", "") or "",
                 "width": ch.width or 0,
                 "height": ch.height or 0,
                 "media_url": _media_url(ch.media_path or ""),
@@ -1088,7 +1090,14 @@ async def project_edit(request: Request, project_id: str, index: int, db: Sessio
     chapters = pipeline.comic._season_chapters(db, project, season)
     if not (0 <= index < len(chapters)):
         raise HTTPException(status_code=404, detail=L(lang, "章节不存在", "Chapter not found"))
-    pipeline.comic.save_chapter_fields(db, project, season, index, str(body.get("prompt") or ""))
+    pipeline.comic.save_chapter_fields(
+        db,
+        project,
+        season,
+        index,
+        str(body.get("prompt") or ""),
+        negative_prompt=str(body.get("negative_prompt") or "") if "negative_prompt" in body else None,
+    )
     return {"ok": True}
 
 

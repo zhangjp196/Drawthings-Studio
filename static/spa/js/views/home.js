@@ -7,9 +7,7 @@ Views.home = {
       <section class="ds-hero">
         <div class="ds-hero-inner">
           <div class="ds-hero-main">
-            <div class="ds-eyebrow">{{ I18N.t('home.eyebrow') }}</div>
             <h1 class="ds-hero-title">{{ I18N.t('nav.workspace') }}</h1>
-            <p class="ds-hero-desc">{{ I18N.t('wb.sub') }}</p>
             <div class="ds-hero-actions">
               <button type="button" class="ds-btn ds-btn-primary ds-btn-lg" @click="goNew">{{ I18N.t('wb.newProject') }}</button>
               <el-radio-group v-model="newKind" size="small">
@@ -23,7 +21,7 @@ Views.home = {
           <div class="ds-hero-side">
             <div class="ds-mini-stat"><b>{{ stat.comic }}</b><span>{{ I18N.t('wb.statComic') }}</span></div>
             <div class="ds-mini-stat"><b>{{ stat.drama }}</b><span>{{ I18N.t('wb.statDrama') }}</span></div>
-            <div class="ds-mini-stat accent clickable" :title="I18N.t('home.openCenter')" @click="openTasks">
+            <div class="ds-mini-stat accent clickable" role="button" tabindex="0" :title="I18N.t('home.openCenter')" @click="openTasks" @keydown.enter.prevent="openTasks" @keydown.space.prevent="openTasks">
               <b>{{ running }}</b><span>{{ I18N.t('wb.statTasks') }}</span>
             </div>
           </div>
@@ -33,24 +31,21 @@ Views.home = {
       <section class="ds-section">
         <div class="ds-section-head">
           <h2 class="ds-section-title">{{ I18N.t('home.start') }}</h2>
-          <span class="muted small">{{ I18N.t('home.recentDesc') }}</span>
         </div>
         <div class="ds-launch-grid">
-          <div class="ds-launch comic" @click="openStudio('comic')">
-            <span class="ds-launch-ico">🖼</span>
+          <div class="ds-launch comic" role="button" tabindex="0" @click="openStudio('comic')" @keydown.enter.prevent="openStudio('comic')" @keydown.space.prevent="openStudio('comic')">
+            <span class="ds-launch-ico"><ds-icon name="comic" /></span>
             <div class="ds-launch-text">
               <div class="ds-launch-title">{{ I18N.t('nav.studioComic') }}</div>
-              <div class="ds-launch-desc">{{ I18N.t('home.launchComicDesc') }}</div>
             </div>
-            <span class="ds-launch-arrow">→</span>
+            <span class="ds-launch-arrow"><ds-icon name="arrow" /></span>
           </div>
-          <div class="ds-launch drama" @click="openStudio('drama')">
-            <span class="ds-launch-ico">🎬</span>
+          <div class="ds-launch drama" role="button" tabindex="0" @click="openStudio('drama')" @keydown.enter.prevent="openStudio('drama')" @keydown.space.prevent="openStudio('drama')">
+            <span class="ds-launch-ico"><ds-icon name="drama" /></span>
             <div class="ds-launch-text">
               <div class="ds-launch-title">{{ I18N.t('nav.studioDrama') }}</div>
-              <div class="ds-launch-desc">{{ I18N.t('home.launchDramaDesc') }}</div>
             </div>
-            <span class="ds-launch-arrow">→</span>
+            <span class="ds-launch-arrow"><ds-icon name="arrow" /></span>
           </div>
         </div>
       </section>
@@ -59,14 +54,14 @@ Views.home = {
         <section class="ds-section">
           <div class="ds-section-head">
             <h2 class="ds-section-title">{{ I18N.t('wb.recent') }}</h2>
-            <router-link to="/projects" class="ds-section-link">{{ I18N.t('home.allProjects') }} →</router-link>
+            <router-link to="/projects" class="ds-section-link">{{ I18N.t('home.allProjects') }} <ds-icon name="arrow" /></router-link>
           </div>
           <div v-if="loading" class="loading"><el-skeleton :rows="2" animated /></div>
           <div v-else-if="projects.length" class="ds-grid">
-            <div v-for="p in projects" :key="p.id" class="ds-card" @click="open(p)">
+            <div v-for="p in projects" :key="p.id" class="ds-card" role="button" tabindex="0" @click="open(p)" @keydown.enter.prevent="open(p)" @keydown.space.prevent="open(p)">
               <div class="ds-card-media">
                 <img v-if="p.first_image_url" :src="p.first_image_url" :alt="p.title || p.origin" loading="lazy" decoding="async">
-                <span v-else class="ds-card-ph">{{ p.kind === 'comic' ? '🖼' : '🎬' }}</span>
+                <span v-else class="ds-card-ph"><ds-icon :name="p.kind === 'comic' ? 'comic' : 'drama'" /></span>
               </div>
               <div class="ds-card-body">
                 <div class="ds-card-title">{{ p.title || p.origin }}</div>
@@ -104,13 +99,6 @@ Views.home = {
             <p v-else class="muted small">{{ I18N.t('home.noTasks') }}</p>
           </section>
 
-          <section class="ds-rail-card">
-            <div class="ds-rail-head"><h3>{{ I18N.t('home.quick') }}</h3></div>
-            <router-link to="/new/comic" class="ds-rail-link">🖼 {{ I18N.t('proj.newDlgComic') }}</router-link>
-            <router-link to="/new/drama" class="ds-rail-link">🎬 {{ I18N.t('proj.newDlgDrama') }}</router-link>
-            <router-link to="/micro" class="ds-rail-link">✨ {{ I18N.t('nav.quick') }}</router-link>
-            <router-link to="/configs" class="ds-rail-link">⚙ {{ I18N.t('cfg.title') }}</router-link>
-          </section>
         </aside>
       </div>
     </div>

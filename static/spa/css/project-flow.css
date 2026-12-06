@@ -1,0 +1,17 @@
+.project-flow { margin: 16px 0; padding: 14px 16px; border: 1px solid var(--el-border-color); border-radius: 12px; background: var(--el-bg-color); }
+.project-flow-head, .project-flow-toolbar, .project-flow-pages { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.project-flow-head > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.project-flow button, .project-flow select { font: inherit; color: var(--el-text-color-primary); background: var(--el-bg-color); border: 1px solid var(--el-border-color); border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+.project-flow button:disabled { opacity: .45; cursor: default; }
+.project-flow button:focus-visible, .project-flow select:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
+.project-flow-toolbar { margin: 14px 0 10px; flex-wrap: wrap; }
+.project-flow-toolbar label { display: flex; align-items: center; gap: 8px; }
+.project-flow-canvas { height: 360px; border: 1px solid var(--el-border-color-lighter); border-radius: 8px; background: var(--el-fill-color-light); }
+.project-flow .vue-flow__node-default { width: 210px; white-space: normal; overflow-wrap: anywhere; cursor: pointer; background: var(--el-bg-color); color: var(--el-text-color-primary); border-color: var(--el-border-color); }
+.project-flow .vue-flow__node.flow-node-done { border-color: var(--el-color-success); }
+.project-flow .vue-flow__node.flow-node-error { border-color: var(--el-color-danger); }
+.project-flow .vue-flow__edge-path { stroke: var(--el-text-color-secondary); }
+.project-flow-accessible { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow: auto; margin-top: 10px; }
+.project-flow-accessible button { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.project-flow-empty, .project-flow-running { color: var(--el-text-color-secondary); font-size: 13px; margin: 10px 0 0; }
+@media (max-width: 600px) { .project-flow-canvas { height: 280px; } .project-flow-head { align-items: flex-start; } }

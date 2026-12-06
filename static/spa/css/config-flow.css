@@ -1,0 +1,16 @@
+.cfg-flow { margin-bottom: 18px; padding: 16px; border: 1px solid var(--el-border-color); border-radius: 12px; background: var(--el-bg-color); }
+.cfg-flow-head strong { color: var(--el-text-color-primary); }
+.cfg-flow-head p, .cfg-flow-empty { margin: 6px 0 12px; color: var(--el-text-color-secondary); font-size: 13px; }
+.cfg-flow-canvas { height: 390px; border: 1px solid var(--el-border-color-lighter); border-radius: 8px; background: var(--el-fill-color-light); }
+.cfg-flow .vue-flow__node-default { width: 210px; white-space: normal; overflow-wrap: anywhere; cursor: pointer; background: var(--el-bg-color); color: var(--el-text-color-primary); border-color: var(--el-border-color); }
+.cfg-flow .vue-flow__node.cfg-flow-node-online { border-color: var(--el-color-success); }
+.cfg-flow .vue-flow__node.cfg-flow-node-offline { border-color: var(--el-color-danger); }
+.cfg-flow .vue-flow__edge-path { stroke: var(--el-text-color-secondary); }
+.cfg-flow-pages, .cfg-flow-list { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.cfg-flow-pages { margin-bottom: 10px; color: var(--el-text-color-secondary); font-size: 13px; }
+.cfg-flow-list { margin-top: 10px; max-height: 120px; overflow: auto; }
+.cfg-flow button { font: inherit; color: var(--el-text-color-primary); background: var(--el-bg-color); border: 1px solid var(--el-border-color); border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+.cfg-flow button:disabled { opacity: .45; cursor: default; }
+.cfg-flow button:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
+.cfg-flow-list button { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+@media (max-width: 600px) { .cfg-flow { padding: 12px; } .cfg-flow-canvas { height: 280px; } .cfg-flow-list button { max-width: 100%; } }

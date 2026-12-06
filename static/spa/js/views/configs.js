@@ -4,35 +4,30 @@
 // - 新建/编辑弹框（动态字段，类型由所在分区决定，不再可选）
 window.Views = window.Views || {};
 Views.configs = {
+  components: { ConfigFlow: Views.configFlow },
   template: `
-    <div class="page">
+    <div class="page cfg-page">
       <div class="ds-page-head">
         <div>
-          <div class="ds-eyebrow">{{ I18N.t('nav.groupSystem') }}</div>
           <h1>{{ I18N.t('cfg.title') }}</h1>
-          <p class="ds-page-sub">{{ I18N.t('cfg.subtitle') }}</p>
         </div>
       </div>
       <div class="cfg-layout">
         <aside class="cfg-side">
           <button v-for="s in sections" :key="s.id" type="button" class="cfg-side-item"
                   :class="{ active: activeSec === s.id }" @click="scrollSection(s.id)">
-            <span class="cfg-side-ico">{{ s.ico }}</span>
-            <span class="cfg-side-txt">
-              <b>{{ I18N.t(s.label) }}</b>
-              <small>{{ I18N.t(s.sub) }}</small>
-            </span>
+            <span class="cfg-side-ico"><ds-icon v-if="s.icon" :name="s.icon" /><template v-else>{{ s.ico }}</template></span>
+            <span class="cfg-side-txt"><b>{{ I18N.t(s.label) }}</b></span>
           </button>
-          <p class="cfg-side-tip">{{ I18N.t('cfg.sideTip') }}</p>
         </aside>
         <div class="cfg-main">
+      <config-flow :llms="llmItems" :dts="dtItems" :statuses="dtStatus" @edit="openFlowEdit" />
 
       <section class="cfg-sec" id="sec-basic">
         <div class="cfg-sec-head">
           <div class="cfg-sec-title">
-            <span class="cfg-ico cfg-ico-basic">⚙</span>
+            <span class="cfg-ico cfg-ico-basic"><ds-icon name="settings" /></span>
             <h3>{{ I18N.t('cfg.secBasic') }}</h3>
-            <span class="cfg-sec-sub muted">{{ I18N.t('cfg.secBasicSub') }}</span>
           </div>
         </div>
         <div class="cfg-sec-body">
@@ -49,9 +44,9 @@ Views.configs = {
               <el-col :xs="24" :md="12">
                 <el-form-item :label="I18N.t('cfg.themeOpt')">
                   <el-radio-group v-model="theme" @change="setTheme">
-                    <el-radio-button value="light">☀ {{ I18N.t('theme.light') }}</el-radio-button>
-                    <el-radio-button value="system">⚙ {{ I18N.t('theme.system') }}</el-radio-button>
-                    <el-radio-button value="dark">☾ {{ I18N.t('theme.dark') }}</el-radio-button>
+                    <el-radio-button value="light"><ds-icon name="sun" /> {{ I18N.t('theme.light') }}</el-radio-button>
+                    <el-radio-button value="system"><ds-icon name="system" /> {{ I18N.t('theme.system') }}</el-radio-button>
+                    <el-radio-button value="dark"><ds-icon name="moon" /> {{ I18N.t('theme.dark') }}</el-radio-button>
                   </el-radio-group>
                 </el-form-item>
               </el-col>
@@ -87,7 +82,6 @@ Views.configs = {
             <span class="cfg-ico cfg-ico-llm">LLM</span>
             <h3>{{ I18N.t('cfg.secLlm') }}</h3>
             <span class="cfg-quota" :class="{ full: llmCount >= llmMax }">{{ llmCount }}/{{ llmMax }}</span>
-            <span class="cfg-sec-sub muted">{{ I18N.t('cfg.secLlmSub') }}</span>
           </div>
           <el-button size="small" type="primary" :disabled="llmCount >= llmMax"
                      :title="llmCount >= llmMax ? I18N.t('cfg.full', llmMax) : ''"
@@ -121,9 +115,8 @@ Views.configs = {
             <span class="cfg-ico cfg-ico-dt">DT</span>
             <h3>{{ I18N.t('cfg.secDt') }}</h3>
             <span class="cfg-quota" :class="{ full: dtCount >= dtMax }">{{ dtCount }}/{{ dtMax }}</span>
-            <span class="cfg-sec-sub muted">{{ I18N.t('cfg.secDtSub') }}</span>
           </div>
-          <div style="display: flex; gap: 8px; align-items: center;">
+          <div class="cfg-head-actions">
             <el-button size="small" :loading="checkingStatus" @click="checkAllStatus">
               {{ I18N.t('cfg.dtStatusCheck') }}
             </el-button>
@@ -161,7 +154,7 @@ Views.configs = {
       <section class="cfg-sec" id="sec-maint">
         <div class="cfg-sec-head">
           <div class="cfg-sec-title">
-            <span class="cfg-ico">🔧</span>
+            <span class="cfg-ico cfg-ico-basic"><ds-icon name="wrench" /></span>
             {{ I18N.t('mt.title') }}
           </div>
         </div>
@@ -180,7 +173,7 @@ Views.configs = {
         </div>
       </div>
 
-      <el-dialog v-model="dlg" :title="editId ? I18N.t('cfg.dlgEdit') : I18N.t('cfg.dlgNew')" width="580px">
+      <el-dialog v-model="dlg" :title="editId ? I18N.t('cfg.dlgEdit') : I18N.t('cfg.dlgNew')" class="cfg-dialog" width="760px">
         <el-form label-position="top">
           <el-form-item :label="I18N.t('cfg.name')">
             <el-input v-model="f.name" :placeholder="I18N.t('cfg.namePh')" />
@@ -194,7 +187,7 @@ Views.configs = {
               <el-input v-model="f.api_key" :placeholder="editId ? I18N.t('cfg.keyPhEdit') : I18N.t('cfg.keyPhNew')" />
             </el-form-item>
             <el-form-item :label="I18N.t('cfg.model')">
-              <div style="display: flex; gap: 8px; width: 100%;">
+              <div class="cfg-model-row">
                 <el-select v-model="f.model" filterable allow-create clearable :loading="loadingModels"
                            :placeholder="I18N.t('cfg.modelPh')" style="flex: 1;">
                   <el-option v-for="m in modelOpts" :key="m" :value="m" :label="m" />
@@ -224,6 +217,70 @@ Views.configs = {
             </el-form-item>
           </template>
           <template v-if="f.config_type === 'drawthings'">
+            <el-form-item v-for="kind in ['image', 'video']" :key="kind" :label="I18N.t(kind === 'image' ? 'cfg.defaultModelImage' : 'cfg.defaultModelVideo')">
+              <el-select v-model="f['model_' + kind]" filterable allow-create default-first-option clearable :loading="loadingDtModels" :placeholder="I18N.t('cfg.modelPh')" style="width:100%">
+                <el-option v-for="model in dtModelChoices(kind)" :key="model.file" :value="model.file" :label="model.label" />
+              </el-select>
+            </el-form-item>
+            <div class="hint">{{ I18N.t('cfg.defaultModelHint') }}</div>
+            <el-button :loading="loadingDtModels" @click="fetchDtModels">{{ I18N.t('cfg.fetchDtModels') }}</el-button>
+            <div class="cfg-lora-groups">
+            <div v-for="kind in ['image', 'video']" :key="kind" class="cfg-lora-group">
+              <el-form-item :label="I18N.t(kind === 'image' ? 'cfg.genLorasImage' : 'cfg.genLorasVideo')">
+                <div v-for="(lora, index) in generation[kind].loras" :key="index" class="cfg-lora-row">
+                  <el-select v-model="lora.file" filterable allow-create default-first-option :placeholder="I18N.t('cfg.genLoraFile')" :aria-label="I18N.t('cfg.genLoraFile')">
+                    <el-option v-for="item in loraChoices" :key="item.file" :value="item.file" :label="item.label" />
+                  </el-select>
+                  <el-input v-model="lora.weight" :placeholder="I18N.t('cfg.genLoraWeight')" :aria-label="I18N.t('cfg.genLoraWeight')" />
+                  <el-button @click="generation[kind].loras.splice(index, 1)">{{ I18N.t('cfg.genRemove') }}</el-button>
+                </div>
+                <el-button @click="generation[kind].loras.push({ file: '', weight: '1' })">{{ I18N.t('cfg.genAdd') }}</el-button>
+                <div class="hint">{{ I18N.t('cfg.genLoraHint') }}</div>
+              </el-form-item>
+            </div>
+            </div>
+            <div class="cfg-lora-fetch">
+              <el-button :loading="loadingLoras" @click="fetchLoras">{{ I18N.t('cfg.genFetchLoras') }}</el-button>
+              <div class="hint">{{ I18N.t('cfg.genLoraFetchHint') }}</div>
+            </div>
+            <el-collapse v-model="generationAdvanced" class="cfg-advanced">
+              <el-collapse-item name="advanced" :title="I18N.t('cfg.genAdvanced')">
+                <div class="hint">{{ I18N.t('cfg.genHint') }}</div>
+                <div v-for="kind in ['image', 'video']" :key="kind" class="cfg-generation-group">
+                <strong class="cfg-generation-title">{{ I18N.t(kind === 'image' ? 'cfg.genImage' : 'cfg.genVideo') }}</strong>
+                <div class="cfg-fields-grid">
+                <el-form-item :label="I18N.t('cfg.genSeed')">
+                  <el-input v-model="generation[kind].seed" :placeholder="I18N.t('cfg.genDefault')" />
+                </el-form-item>
+                <el-form-item :label="I18N.t('cfg.genGuidance')">
+                  <el-input v-model="generation[kind].guidance" :placeholder="I18N.t('cfg.genDefault')" />
+                </el-form-item>
+                <el-form-item :label="I18N.t('cfg.genStrength')">
+                  <el-input v-model="generation[kind].strength" :placeholder="I18N.t('cfg.genDefault')" />
+                </el-form-item>
+                <el-form-item :label="I18N.t('cfg.genSampler')">
+                  <el-input v-model="generation[kind].sampler" :placeholder="I18N.t('cfg.genDefault')" />
+                  <div class="hint">{{ I18N.t('cfg.genSamplerHint') }}</div>
+                </el-form-item>
+                </div>
+                <div class="hint cfg-group-hint">{{ I18N.t('cfg.perfHint') }}</div>
+                <div class="cfg-fields-grid cfg-perf-grid">
+                <el-form-item v-for="field in ['tiled_decoding', 'tiled_diffusion', 'tea_cache']" :key="field" :label="I18N.t('cfg.perf_' + field)">
+                  <el-select v-model="generation[kind][field]" style="width:100%">
+                    <el-option value="" :label="I18N.t('cfg.perfDefault')" />
+                    <el-option value="true" :label="I18N.t('cfg.perfOn')" />
+                    <el-option value="false" :label="I18N.t('cfg.perfOff')" />
+                  </el-select>
+                  <div class="hint">{{ I18N.t('cfg.perf_' + field + '_hint') }}</div>
+                </el-form-item>
+                <el-form-item v-for="field in ['decoding_tile_width', 'decoding_tile_height', 'decoding_tile_overlap', 'diffusion_tile_width', 'diffusion_tile_height', 'diffusion_tile_overlap']" :key="field" :label="I18N.t('cfg.perf_' + field)">
+                  <el-input v-model="generation[kind][field]" :placeholder="I18N.t('cfg.genDefault')" />
+                </el-form-item>
+                </div>
+                <div class="hint cfg-group-hint">{{ I18N.t('cfg.perfTileHint') }}</div>
+                </div>
+              </el-collapse-item>
+            </el-collapse>
             <el-form-item :label="I18N.t('cfg.promptLangImage')">
               <el-select v-model="f.prompt_lang_image" style="width: 100%">
                 <el-option value="default" :label="I18N.t('cfg.promptLangDefault')" />
@@ -315,6 +372,131 @@ Views.configs = {
       ref_image: false, ref_video: false,   // 勾选后才图生图 / 图生视频（默认不勾选 = 文生图 / 文生视频）
       prompt_lang_image: 'default', prompt_lang_video: 'default',  // 提示词语言：default|zh|en（按模型分开）
     });
+
+    const perfFlags = ['tiled_decoding', 'tiled_diffusion', 'tea_cache'];
+    const perfTiles = ['decoding_tile_width', 'decoding_tile_height', 'decoding_tile_overlap', 'diffusion_tile_width', 'diffusion_tile_height', 'diffusion_tile_overlap'];
+    const emptyGeneration = () => ({ seed: '', guidance: '', strength: '', sampler: '', loras: [], ...Object.fromEntries([...perfFlags, ...perfTiles].map(key => [key, ''])) });
+    const generationOriginal = { image: {}, video: {} };
+    const generation = reactive({ image: emptyGeneration(), video: emptyGeneration() });
+    const generationAdvanced = ref([]);
+    const loraChoices = ref([]);
+    const loadingLoras = ref(false);
+    const dtModels = ref([]);
+    const loadingDtModels = ref(false);
+    let dtModelRequest = 0;
+    function invalidateDtModels() {
+      dtModelRequest++;
+      dtModels.value = [];
+      loadingDtModels.value = false;
+    }
+    function dtModelChoices(kind) {
+      return dtModels.value.filter(model => model.file && !!model.video === (kind === 'video'))
+        .map(model => ({ file: model.file, label: model.file + (model.name ? ' · ' + model.name : '') }));
+    }
+    async function fetchDtModels() {
+      const endpoint = f.base_url.trim();
+      if (!endpoint) { ElementPlus.ElMessage.warning(I18N.t('cfg.urlRequired')); return; }
+      const request = ++dtModelRequest;
+      loadingDtModels.value = true;
+      try {
+        const result = await API.get('/api/dt-models?base_url=' + encodeURIComponent(endpoint));
+        if (request !== dtModelRequest || f.base_url.trim() !== endpoint) return;
+        dtModels.value = Array.isArray(result.models) ? result.models : [];
+      } catch (e) {
+        if (request === dtModelRequest && f.base_url.trim() === endpoint) {
+          dtModels.value = [];
+          ElementPlus.ElMessage.warning(I18N.t('cfg.dtModelsFailed', e.message));
+        }
+      } finally {
+        if (request === dtModelRequest) loadingDtModels.value = false;
+      }
+    }
+    watch(() => f.base_url, invalidateDtModels, { flush: 'sync' });
+    watch(dlg, open => { if (!open) invalidateDtModels(); }, { flush: 'sync' });
+    let loraRequest = 0;
+    function invalidateLoras() {
+      loraRequest++;
+      loraChoices.value = [];
+      loadingLoras.value = false;
+    }
+    watch(() => f.base_url, invalidateLoras, { flush: 'sync' });
+    watch(dlg, open => { if (!open) invalidateLoras(); }, { flush: 'sync' });
+    function loadGeneration(kind, value) {
+      const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      const { seed, guidance, strength, sampler, loras } = source;
+      generationOriginal[kind] = { ...source };
+      generation[kind] = {
+        ...emptyGeneration(),
+        seed: seed == null ? '' : String(seed), guidance: guidance == null ? '' : String(guidance),
+        strength: strength == null ? '' : String(strength), sampler: sampler == null ? '' : String(sampler),
+        loras: Array.isArray(loras) ? loras.map(l => ({ file: l.file || '', weight: String(l.weight == null ? 1 : l.weight) })) : [],
+        ...Object.fromEntries([...perfFlags, ...perfTiles].map(key => [key, source[key] == null ? '' : String(source[key])])),
+      };
+    }
+    async function fetchLoras() {
+      if (!f.base_url.trim()) {
+        ElementPlus.ElMessage.warning(I18N.t('cfg.urlRequired'));
+        return;
+      }
+      const endpoint = f.base_url.trim();
+      const request = ++loraRequest;
+      loadingLoras.value = true;
+      try {
+        const data = await API.get('/api/dt-loras?base_url=' + encodeURIComponent(endpoint));
+        if (request !== loraRequest || f.base_url.trim() !== endpoint) return;
+        loraChoices.value = (data.loras || []).filter(item => item.file).map(item => ({
+          file: item.file, label: (item.name && item.name !== item.file ? item.name + ' (' + item.file + ')' : item.file) + (item.version ? ' · ' + item.version : ''),
+        }));
+        if (!loraChoices.value.length) ElementPlus.ElMessage.info(I18N.t('cfg.genNoLoras'));
+      } catch (e) {
+        if (request === loraRequest && f.base_url.trim() === endpoint) ElementPlus.ElMessage.warning(I18N.t('cfg.genLoraFetchFailed', e.message));
+      } finally {
+        if (request === loraRequest) loadingLoras.value = false;
+      }
+    }
+    function generationPayload(kind) {
+      const g = generation[kind];
+      const result = { ...generationOriginal[kind] };
+      for (const key of ['seed', 'guidance', 'strength', 'sampler', 'loras', ...perfFlags, ...perfTiles]) delete result[key];
+      for (const key of perfFlags) {
+        if (g[key] !== '') result[key] = g[key] === 'true';
+      }
+      for (const key of perfTiles) {
+        const text = String(g[key]).trim();
+        if (!text) continue;
+        const n = Number(text);
+        const overlap = key.endsWith('_overlap');
+        if (!Number.isInteger(n) || n % 64 !== 0 || n < (overlap ? 0 : 64) || n > (overlap ? 4032 : 4096)) throw new Error(I18N.t('cfg.perfInvalid', I18N.t('cfg.perf_' + key), overlap ? 0 : 64, overlap ? 4032 : 4096));
+        result[key] = n;
+      }
+      for (const group of ['decoding', 'diffusion']) {
+        const overlap = result[group + '_tile_overlap'];
+        for (const dimension of ['width', 'height']) {
+          const size = result[group + '_tile_' + dimension];
+          if (overlap != null && size != null && overlap >= size) throw new Error(I18N.t('cfg.perfOverlapInvalid'));
+        }
+      }
+      for (const [key, min, max, integer] of [['seed', -1, 4294967295, true], ['guidance', 0, 50, false], ['strength', 0, 1, false]]) {
+        const text = String(g[key]).trim();
+        if (!text) continue;
+        const n = Number(text);
+        if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) throw new Error(I18N.t('cfg.genInvalid', key, min, max));
+        result[key] = n;
+      }
+      if (g.sampler.trim()) result.sampler = g.sampler.trim();
+      if (g.loras.length) {
+        const names = new Set();
+        result.loras = g.loras.map(l => {
+          const file = String(l.file || '').trim();
+          const text = String(l.weight).trim();
+          const weight = Number(text);
+          if (!file || !text || !Number.isFinite(weight) || weight < -2 || weight > 2 || names.has(file)) throw new Error(I18N.t('cfg.genLoraInvalid'));
+          names.add(file);
+          return { file, weight };
+        });
+      }
+      return result;
+    }
 
     // DrawThings 在线状态：config_id → {online, models, elapsed_ms, error}（后端 30s 自动轮询，此处只是展示）
     const dtStatus = ref({});          // {config_id: {online, models, elapsed_ms, error}}
@@ -411,10 +593,10 @@ Views.configs = {
 
     // 深链 /configs?ctype=drawthings（来自项目/新建页）→ 滚动到 DrawThings 分区
     const sections = [
-      { id: 'sec-basic', ico: '⚙', label: 'cfg.secBasic', sub: 'cfg.secBasicSub' },
+      { id: 'sec-basic', icon: 'settings', label: 'cfg.secBasic', sub: 'cfg.secBasicSub' },
       { id: 'sec-llm', ico: 'LLM', label: 'cfg.secLlm', sub: 'cfg.secLlmSub' },
       { id: 'sec-dt', ico: 'DT', label: 'cfg.secDt', sub: 'cfg.secDtSub' },
-      { id: 'sec-maint', ico: '🔧', label: 'mt.title', sub: 'mt.hint' },
+      { id: 'sec-maint', icon: 'wrench', label: 'mt.title', sub: 'mt.hint' },
     ];
     const activeSec = ref('sec-basic');
     function scrollSection(id) {
@@ -440,6 +622,8 @@ Views.configs = {
     });
 
     function openNew(type) {
+      invalidateLoras();
+      invalidateDtModels();
       editId.value = '';
       Object.assign(f, {
         config_type: type, name: '', base_url: '', api_key: '', model: '',
@@ -450,10 +634,22 @@ Views.configs = {
         prompt_lang_image: 'default', prompt_lang_video: 'default',
       });
       modelOpts.value = [];
+      loraChoices.value = [];
+      generationAdvanced.value = [];
+      loadGeneration('image', {});
+      loadGeneration('video', {});
       dlg.value = true;
     }
 
+    function openFlowEdit(target) {
+      const items = target.type === 'llm' ? llmItems.value : dtItems.value;
+      const row = items.find(item => item.id === target.id);
+      if (row) openEdit(target.type, row);
+    }
+
     function openEdit(type, row) {
+      invalidateLoras();
+      invalidateDtModels();
       editId.value = row.id;
       // 先重置**全部**字段：否则上一个编辑的 LLM 的 api_key/model/thinking 会残留在 f 里，
       // save() 把整个 f POST 出去时，会把 LLM 的 api_key 写进 DrawThings 配置行。
@@ -466,6 +662,10 @@ Views.configs = {
         prompt_lang_image: 'default', prompt_lang_video: 'default',
       });
       if (type === 'drawthings') {
+        loraChoices.value = [];
+        generationAdvanced.value = [];
+        loadGeneration('image', row.generation_image);
+        loadGeneration('video', row.generation_video);
         Object.assign(f, {
           name: row.name, base_url: row.base_url,
           model_image: row.model_image || '', model_video: row.model_video || '',
@@ -473,6 +673,7 @@ Views.configs = {
           prompt_lang_image: row.prompt_lang_image || 'default',
           prompt_lang_video: row.prompt_lang_video || 'default',
         });
+        if (f.base_url) fetchLoras();
       } else {
         Object.assign(f, {
           name: row.name, base_url: row.base_url,
@@ -484,6 +685,7 @@ Views.configs = {
         modelOpts.value = row.model ? [row.model] : [];
       }
       dlg.value = true;
+      if (type === 'drawthings' && f.base_url) fetchDtModels();
     }
 
     async function fetchModels() {
@@ -509,10 +711,15 @@ Views.configs = {
     async function save() {
       saving.value = true;
       try {
+        const payload = { ...f };
+        if (f.config_type === 'drawthings') {
+          payload.generation_image = generationPayload('image');
+          payload.generation_video = generationPayload('video');
+        }
         if (editId.value) {
-          await API.put(`/api/configs/${f.config_type}/${editId.value}`, { ...f });
+          await API.put(`/api/configs/${f.config_type}/${editId.value}`, payload);
         } else {
-          await API.post('/api/configs', { ...f });
+          await API.post('/api/configs', payload);
         }
         ElementPlus.ElMessage.success(I18N.t('cfg.saved'));
         dlg.value = false;
@@ -547,10 +754,11 @@ Views.configs = {
       if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
     });
     return {
-      llmItems, dtItems, llmCount, dtCount, llmMax, dtMax, dlg, saving, f, editId, modelOpts, loadingModels,
+      llmItems, dtItems, llmCount, dtCount, llmMax, dtMax, dlg, saving, f, generation, generationAdvanced, loraChoices, loadingLoras, fetchLoras, editId, modelOpts, loadingModels,
       lang, theme, s, savingBasic, setLang, setTheme, saveBasic,
       urlPh, urlHint, load, openNew, openEdit, fetchModels, save, del, fmt, scrollSection, sections, activeSec,
-      checkingStatus, checkAllStatus, checkStatusOne, statusText, statusClass, statusTip,
+      dtStatus, openFlowEdit, checkingStatus, checkAllStatus, checkStatusOne, statusText, statusClass, statusTip,
+      dtModelChoices, loadingDtModels, fetchDtModels,
       mtBusy, orphanReport, scanOrphans, purgeOrphans, backupDb, cleanExports,
     };
   },

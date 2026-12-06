@@ -25,7 +25,7 @@ Views.chapterCardDrama = {
     <el-card class="chapter" shadow="never" :class="{ 'is-expanded': expanded }">
       <div class="ch-head" :class="{ 'no-toggle': noToggle }" @click="!noToggle && $emit('toggle')">
         <div class="ch-thumb">
-          <div class="ch-thumbph"><span class="ph-ico">🎬</span></div>
+          <div class="ch-thumbph"><span class="ph-ico"><ds-icon name="drama" /></span></div>
         </div>
         <div class="ch-headtitle">
           <b>{{ I18N.t('d.clip', chapter.index + 1) }} · {{ chapter.title }}</b>
@@ -78,6 +78,8 @@ Views.chapterCardDrama = {
                 <el-button size="small" text :disabled="!prompt" @click="promptReset">{{ I18N.t('d.clipPromptReset') }}</el-button>
               </div>
               <el-input v-model="prompt" type="textarea" :rows="6" :readonly="false" :placeholder="I18N.t('d.clipPromptDefault')" />
+              <div class="muted small mb8" style="margin-top:8px;">{{ I18N.t('d.clipNegativePrompt') }}</div>
+              <el-input v-model="negativePrompt" type="textarea" :rows="3" />
             </template>
           </div>
           <div class="res-row">
@@ -136,6 +138,7 @@ Views.chapterCardDrama = {
     const title = ref(props.chapter.title || '');
     const summary = ref(props.chapter.summary || '');
     const prompt = ref(props.chapter.prompt || '');
+    const negativePrompt = ref(props.chapter.negative_prompt || '');
     const seconds = ref(parseInt(props.chapter.seconds, 10) || 0);   // 短剧：本章时长（秒；0=跟随配置上限）
     const done = computed(() => props.chapter.status === 'done');
     const statusLabel = computed(() => I18N.t('d.clipStatus.' + props.chapter.status) || props.chapter.status);
@@ -174,6 +177,7 @@ Views.chapterCardDrama = {
     function openGen() { genDlg.value = true; }
     // 父级重新加载（生成/清空后）时同步服务端最新值：提示词与时长（含「生成片段」由 LLM 写回的时长）
     watch(() => props.chapter.prompt, v => { prompt.value = v || ''; });
+    watch(() => [props.chapter, props.chapter.negative_prompt], ([, v]) => { negativePrompt.value = v || ''; });
     watch(() => props.chapter.seconds, v => { seconds.value = parseInt(v, 10) || 0; });
     async function confirmGen() { genDlg.value = false; await doGen(); }
     // 提示词：复制到剪贴板 / 还原为服务端最新值
@@ -209,9 +213,9 @@ Views.chapterCardDrama = {
       busy.value = 'save';
       try {
         await API.post(`/api/dramas/${props.projectId}/edit/${props.seasonIndex}`,
-                       { season_id: props.seasonId, prompt: prompt.value, seconds: seconds.value });
+                       { season_id: props.seasonId, prompt: prompt.value, negative_prompt: negativePrompt.value, seconds: seconds.value });
         // 通过 emit 通知父组件更新，避免直接修改 props
-        emit('update:chapter', { prompt: prompt.value, title: title.value, summary: summary.value, seconds: seconds.value });
+        emit('update:chapter', { prompt: prompt.value, negative_prompt: negativePrompt.value, title: title.value, summary: summary.value, seconds: seconds.value });
         emit('saveplan');
       } catch (e) {
         ElementPlus.ElMessage.error(e.message);
@@ -257,13 +261,14 @@ Views.chapterCardDrama = {
         // 通过 emit 通知父组件更新，避免直接修改 props
         emit('update:clear');
         prompt.value = '';
+        negativePrompt.value = '';
         ElementPlus.ElMessage.success(I18N.t('d.clipCleared'));
         emit('reloaded');
       } catch (e) { ElementPlus.ElMessage.error(e.message); }
       finally { busy.value = ''; }
     }
 
-    return { busy, dTab, title, summary, prompt, seconds, done, statusLabel, statusType, scoreTone,
+    return { busy, dTab, title, summary, prompt, negativePrompt, seconds, done, statusLabel, statusType, scoreTone,
              beat, contLabel, contType, copyPrompt, promptReset,
              genDlg, genExtra, openGen, confirmGen,
              doGen, doSave, doScore, doMove, doClear, doDelete };

@@ -38,6 +38,7 @@ from services.agent import (
 from services.api_common import _media_url
 from services.capabilities import caps, dt_client, prompt_language
 from services.drawthings import MAX_VIDEO_SECONDS, MODEL_NONE, extract_last_frame
+from services.drawthings_options import SAMPLERS, validate_generation_options
 from services.media_files import media_path_from_url
 from services.micro_parts import dump_parts, load_parts
 from services.pipeline import _now, run_sync
@@ -47,6 +48,10 @@ MC_SYSTEM = (
     "用户只是提问时直接文本回答；用户要求生成图片/视频时，调用对应的生成工具"
     "（提供详细提示词：主体、场景、构图、光线、风格；视频补充运镜与动态；语言按下方要求），"
     "生成成功后用一两句话说明结果。"
+    "可根据创作需要及模型兼容性提供可选 negative_prompt（需要避免的元素，语言与对应生成提示词一致）；"
+    "不需要或模型建议留空时省略或留空，例如 Qwen-Image 2.1。"
+    "可根据创作需要选择高级生成参数 seed、guidance、strength、sampler；不确定时省略以沿用配置。"
+    "采样器可选：" + ", ".join(sorted(SAMPLERS)) + "。"
     "始终用用户所用的语言回答（用户用中文提问则答中文，用英文提问则答英文）。"
 )
 
@@ -62,6 +67,8 @@ def build_instructions(
     max_seconds: int = 0,
     prompt_lang_image: str = "en",
     prompt_lang_video: str = "en",
+    model_image: str = "",
+    model_video: str = "",
 ) -> str:
     """按生效能力拼装系统提示词（生成类型 / 提示词语言 / 比例 / 时长 / 参考图模式 / 无生成服务）。
 
@@ -118,6 +125,10 @@ def build_instructions(
             f"单段视频最长 {cap} 秒。"
         )
     instructions = MC_SYSTEM + tool_hint + lang_hint + sec_hint + ratio
+    if can_image and model_image:
+        instructions += f"当前图片模型：{model_image}。"
+    if can_video and model_video:
+        instructions += f"当前视频模型：{model_video}。"
     # 参考图模式：勾选「支持参考图片」后，附图 / 最近生成的媒体会作为参考图 →
     # 提示词写成基于参考图的修改指令，而不是从头完整描述
     if eff_ref_img or eff_ref_vid:
@@ -454,6 +465,8 @@ async def _do_generation(
     llm_cfg=None,
     score_mode: str = "image",
     auto_score: bool = False,
+    generation_options: dict | None = None,
+    negative_prompt: str | None = None,
 ) -> str:
     """执行一次生成（图/视频），把 tool/tool_status/media/tool_error 事件写入 out。
 
@@ -469,11 +482,13 @@ async def _do_generation(
         label = L(lang, f"正在生成视频（约 {int(seconds)} 秒）…", f"Generating video (~{int(seconds)}s)…")
     else:
         label = L(lang, "正在生成视频…", "Generating video…")
+    options = validate_generation_options(generation_options or {})
     block = {
         "type": "tool",
         "id": tid,
         "label": label,
         "prompt": prompt,
+        "negative_prompt": negative_prompt,
         "status": "running",
         "media": kind,
         "url": "",
@@ -484,12 +499,15 @@ async def _do_generation(
         "height": int(height or 0),
         "seconds": int(seconds or 0),
         "ref_url": _media_url(ref) if ref else "",
+        "generation_options": options,
     }
     parts.append(block)
-    await out.put((E.TOOL, {"id": tid, "label": label, "prompt": prompt, "media": kind}))
-    params = {}
+    await out.put((E.TOOL, {k: v for k, v in block.items() if k != "type"}))
+    params = dict(options)
+    if negative_prompt is not None:
+        params["negative_prompt"] = negative_prompt
     if width and height:
-        params = {"width": int(width), "height": int(height)}
+        params.update({"width": int(width), "height": int(height)})
     if kind == "video" and seconds:
         params["seconds"] = int(seconds)
     # 生成状态实时透传（如「正在等待 Draw Things 恢复…」）→ 前端工具气泡
@@ -579,6 +597,8 @@ async def run_micro_chat(
             max_seconds=int(getattr(work, "dt_max_seconds", 0) or 0),
             prompt_lang_image=prompt_language(dt_cfg, "image", lang),
             prompt_lang_video=prompt_language(dt_cfg, "video", lang),
+            model_image=dt.model_image if dt else "",
+            model_video=dt.model_video if dt else "",
         )
         model = build_model(llm_cfg)
         agent = Agent(model, instructions=instructions)
@@ -597,9 +617,34 @@ async def run_micro_chat(
             if dt and (can_image or can_video):
 
                 async def _run_generation(
-                    kind: str, prompt: str, *, width: int, height: int, seconds: int, ref_index: int
+                    kind: str,
+                    prompt: str,
+                    *,
+                    width: int,
+                    height: int,
+                    seconds: int,
+                    ref_index: int,
+                    seed: int | None,
+                    guidance: float | None,
+                    strength: float | None,
+                    sampler: str | None,
+                    negative_prompt: str | None,
                 ) -> str:
                     """两个工具共用的执行体：解析参考图 → 调 _do_generation → 落库里程碑。"""
+                    options = {
+                        k: v
+                        for k, v in {
+                            "seed": seed,
+                            "guidance": guidance,
+                            "strength": strength,
+                            "sampler": sampler,
+                        }.items()
+                        if v is not None
+                    }
+                    try:
+                        options = validate_generation_options(options)
+                    except ValueError as e:
+                        return f"生成参数无效：{e}。请修正后重试。"
                     tid = f"t{next(tool_ids)}"
                     # 参考优先级：右键「引用」的媒体 > 本条消息附图 > 历史资产(ref_index) > 本会话最近生成的媒体
                     ref = quoted_ref or (img_paths[-1] if img_paths else None)
@@ -626,6 +671,8 @@ async def run_micro_chat(
                         llm_cfg=llm_cfg,
                         score_mode=norm_score_mode(getattr(work, "score_mode", "image")),
                         auto_score=bool(getattr(work, "auto_score", 0)),
+                        generation_options=options,
+                        negative_prompt=negative_prompt,
                     )
                     persister.save("streaming")  # 生成的里程碑立即落库（断连可恢复）
                     return result
@@ -639,6 +686,11 @@ async def run_micro_chat(
                         width: int = 0,
                         height: int = 0,
                         ref_index: int = 0,
+                        seed: int | None = None,
+                        guidance: float | None = None,
+                        strength: float | None = None,
+                        sampler: str | None = None,
+                        negative_prompt: str | None = None,
                     ) -> str:
                         """生成图片：根据详细提示词产出单张图片。
 
@@ -652,9 +704,24 @@ async def run_micro_chat(
                             width: 图片宽（64 的倍数；用户未指定比例时传 0）
                             height: 图片高（64 的倍数；用户未指定比例时传 0）
                             ref_index: 参考本会话倒数第几张生成媒体（0/1=最近一张；>1 更早；无附图时生效）
+                            seed: 可选种子，-1 或 0 到 4294967295；省略沿用配置
+                            guidance: 可选引导系数，0 到 50；省略沿用配置
+                            strength: 可选重绘强度，0 到 1；省略沿用配置
+                            sampler: 可选采样器 SDK 名称；省略沿用配置
+                            negative_prompt: 可选负面提示词；按模型兼容性省略或留空
                         """
                         return await _run_generation(
-                            "image", prompt, width=width, height=height, seconds=0, ref_index=ref_index
+                            "image",
+                            prompt,
+                            width=width,
+                            height=height,
+                            seconds=0,
+                            ref_index=ref_index,
+                            seed=seed,
+                            guidance=guidance,
+                            strength=strength,
+                            sampler=sampler,
+                            negative_prompt=negative_prompt,
                         )
 
                 if can_video:
@@ -665,6 +732,11 @@ async def run_micro_chat(
                         prompt: str,
                         seconds: int = 0,
                         ref_index: int = 0,
+                        seed: int | None = None,
+                        guidance: float | None = None,
+                        strength: float | None = None,
+                        sampler: str | None = None,
+                        negative_prompt: str | None = None,
                     ) -> str:
                         """生成视频：根据详细提示词产出单个视频。
 
@@ -677,9 +749,24 @@ async def run_micro_chat(
                             prompt: 详细提示词（主体、场景、构图、光线、风格；补充运镜与动态）；语言按系统要求
                             seconds: 视频时长（秒，1~上限；用户未指定时传 0 = 用配置上限）
                             ref_index: 参考本会话倒数第几张生成媒体（0/1=最近一张；>1 更早；无附图时生效）
+                            seed: 可选种子，-1 或 0 到 4294967295；省略沿用配置
+                            guidance: 可选引导系数，0 到 50；省略沿用配置
+                            strength: 可选重绘强度，0 到 1；省略沿用配置
+                            sampler: 可选采样器 SDK 名称；省略沿用配置
+                            negative_prompt: 可选负面提示词；按模型兼容性省略或留空
                         """
                         return await _run_generation(
-                            "video", prompt, width=0, height=0, seconds=seconds, ref_index=ref_index
+                            "video",
+                            prompt,
+                            width=0,
+                            height=0,
+                            seconds=seconds,
+                            ref_index=ref_index,
+                            seed=seed,
+                            guidance=guidance,
+                            strength=strength,
+                            sampler=sampler,
+                            negative_prompt=negative_prompt,
                         )
 
             async with agent.run_stream(
@@ -728,6 +815,8 @@ async def run_regenerate(
     height: int = 0,
     seconds: int = 0,
     ref_url: str = "",
+    generation_options: dict | None = None,
+    negative_prompt: str | None = None,
     lang: str = "zh",
     cancel_event=None,
     llm_cfg=None,
@@ -785,6 +874,8 @@ async def run_regenerate(
             llm_cfg=llm_cfg,
             score_mode=norm_score_mode(getattr(work, "score_mode", "image")),
             auto_score=bool(getattr(work, "auto_score", 0)),
+            generation_options=generation_options,
+            negative_prompt=negative_prompt,
         )
         persister.save("done" if last_media.get("url") else "interrupted")
         persister.final = True

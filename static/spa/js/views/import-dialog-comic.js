@@ -13,7 +13,7 @@ Views.comicImportDialog = {
                :title="I18N.t('p.impTitle')" width="760px" append-to-body @closed="reset">
       <el-upload drag :auto-upload="false" :show-file-list="false" :accept="accept" :on-change="onPick">
         <div class="imp-drop">
-          <div class="imp-drop-ico">📄</div>
+          <div class="imp-drop-ico"><ds-icon name="file" /></div>
           <div>{{ I18N.t('p.impDrop') }}</div>
           <div class="hint">{{ I18N.t('p.impTypes') }}</div>
         </div>

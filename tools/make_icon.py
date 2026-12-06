@@ -1,58 +1,68 @@
-"""生成应用图标 assets/icon_1024.png（品牌：渐变圆角方块 + 白色四角星，与 favicon 一致）。
+"""生成 Drawthings Studio 网页与 macOS 品牌图标。
 
-用法：python tools/make_icon.py
+在 macOS 上运行：python tools/make_icon.py（需要 Pillow 和系统 iconutil）。
 """
 
-import os
+import subprocess
+import tempfile
+from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-SIZE = 1024
-C1 = (0x5B, 0x5B, 0xD6)  # #5b5bd6（渐变起，左上）
-C2 = (0x7C, 0x6C, 0xF0)  # #7c6cf0（渐变止，右下）
-RADIUS = 224  # 14/64 × 1024（与 favicon 的圆角比例一致）
+ROOT = Path(__file__).resolve().parent.parent
+SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="#f45b40"/>
+  <rect x="20" y="20" width="24" height="24" rx="3" fill="#fffaf4"/>
+  <path d="M24 24h16v16H24z" fill="#f45b40"/>
+  <path d="M34 17h13v14H34z" fill="#f45b40"/>
+  <path d="M27 37l14-14" fill="none" stroke="#fffaf4" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="25.5" cy="38.5" r="2.5" fill="#fffaf4"/>
+</svg>
+"""
 
 
-def diagonal_gradient(size: int, c1, c2) -> Image.Image:
-    """45° 对角线性渐变：横向渐变条 → 放大铺满正方形 → 旋转 45° → 中心裁切。"""
-    length = size * 2
-    ramp = Image.new("RGB", (length, 1))
-    for i in range(length):
-        t = i / (length - 1)
-        ramp.putpixel((i, 0), tuple(int(c1[k] + (c2[k] - c1[k]) * t) for k in range(3)))
-    sq = ramp.resize((length, length), Image.BILINEAR)  # 关键：先铺满，再旋转（否则只有一条斜线）
-    big = sq.rotate(45, expand=True, resample=Image.BICUBIC)
-    w, h = big.size
-    left, top = (w - size) // 2, (h - size) // 2
-    return big.crop((left, top, left + size, top + size))
+def render(size: int) -> Image.Image:
+    # 以 4 倍分辨率绘制，再缩小以保留小尺寸图标的抗锯齿。
+    scale = size * 4 / 64
+    im = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+
+    def point(x, y):
+        return (round(x * scale), round(y * scale))
+
+    def line(points, width):
+        points = [point(*p) for p in points]
+        w = round(width * scale)
+        draw.line(points, fill="#fffaf4", width=w, joint="curve")
+        r = w / 2
+        for x, y in points:
+            draw.ellipse((round(x - r), round(y - r), round(x + r), round(y + r)), fill="#fffaf4")
+
+    draw.rounded_rectangle((*point(4, 4), *point(60, 60)), radius=round(13 * scale), fill="#f45b40")
+    # 圆角画框：保留右上开口，留出笔触空间。
+    draw.rounded_rectangle(
+        (*point(20, 20), *point(44, 44)), radius=round(3 * scale), outline="#fffaf4", width=round(4 * scale)
+    )
+    draw.rectangle((*point(34, 17), *point(47, 31)), fill="#f45b40")
+    line([(27, 37), (41, 23)], 5)
+    draw.ellipse((*point(23, 36), *point(28, 41)), fill="#fffaf4")
+    return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def main() -> None:
-    img = diagonal_gradient(SIZE, C1, C2).convert("RGBA")
-
-    # 圆角蒙版：圆角外区域透明
-    mask = Image.new("L", (SIZE, SIZE), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, SIZE - 1, SIZE - 1], radius=RADIUS, fill=255)
-
-    # 四角星（favicon SVG 路径 64 网格 ×16 放大，中心对齐）
-    s = SIZE / 64
-    star = [
-        (32 * s, 11 * s),
-        (37.2 * s, 26.8 * s),
-        (53 * s, 32 * s),
-        (37.2 * s, 37.2 * s),
-        (32 * s, 53 * s),
-        (26.8 * s, 37.2 * s),
-        (11 * s, 32 * s),
-        (26.8 * s, 26.8 * s),
-    ]
-    ImageDraw.Draw(img).polygon(star, fill=(255, 255, 255, 255))
-
-    out = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    out.paste(img, (0, 0), mask)
-    os.makedirs("assets", exist_ok=True)
-    out.save("assets/icon_1024.png")
-    print("已生成 assets/icon_1024.png")
+    (ROOT / "assets").mkdir(parents=True, exist_ok=True)
+    (ROOT / "static/spa/brand-icon.svg").write_text(SVG, encoding="utf-8")
+    render(1024).save(ROOT / "assets/icon_1024.png")
+    with tempfile.TemporaryDirectory() as tmp:
+        iconset = Path(tmp) / "Drawthings.iconset"
+        iconset.mkdir()
+        for size in (16, 32, 128, 256, 512):
+            for suffix, pixels in (("", size), ("@2x", size * 2)):
+                render(pixels).save(iconset / f"icon_{size}x{size}{suffix}.png")
+        subprocess.run(
+            ["iconutil", "-c", "icns", str(iconset), "-o", str(ROOT / "assets/Drawthings.icns")], check=True
+        )
+    print("已生成网页 SVG、1024px PNG 和 macOS ICNS")
 
 
 if __name__ == "__main__":

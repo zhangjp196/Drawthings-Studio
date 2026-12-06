@@ -913,7 +913,18 @@ async def micro_regenerate(request: Request, work_id: str, session_id: str, db: 
             return 0
 
     width, height, seconds = _int(body.get("width")), _int(body.get("height")), _int(body.get("seconds"))
+    from services.drawthings_options import validate_generation_options
+
+    try:
+        generation_options = validate_generation_options(body.get("generation_options", {}))
+        if "loras" in generation_options:
+            raise ValueError("loras is not a generation snapshot option")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     ref_url = str(body.get("ref_url") or "")
+    negative_prompt = body.get("negative_prompt")
+    if negative_prompt is not None and not isinstance(negative_prompt, str):
+        raise HTTPException(status_code=400, detail="negative_prompt must be a string or null")
     improve = bool(body.get("improve"))
     score = _int(body.get("score"))
     note = str(body.get("note") or "")
@@ -954,6 +965,8 @@ async def micro_regenerate(request: Request, work_id: str, session_id: str, db: 
             height,
             seconds,
             ref_url,
+            generation_options,
+            negative_prompt,
             improve,
             score,
             note,
@@ -974,6 +987,8 @@ async def _run_micro_regenerate_job(
     height: int,
     seconds: int,
     ref_url: str,
+    generation_options: dict,
+    negative_prompt: str | None,
     improve: bool,
     score: int,
     note: str,
@@ -1018,6 +1033,8 @@ async def _run_micro_regenerate_job(
             height=height,
             seconds=seconds,
             ref_url=ref_url,
+            generation_options=generation_options,
+            negative_prompt=negative_prompt,
             lang=lang,
             cancel_event=control.event,
             llm_cfg=llm_cfg,

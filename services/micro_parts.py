@@ -35,6 +35,7 @@ class ToolBlock(BaseModel):
     id: str = ""
     label: str = ""
     prompt: str = ""
+    negative_prompt: str | None = None  # None 表示旧数据或未指定
     status: str = "running"  # running | ok | error
     media: str = "image"  # image | video
     url: str = ""
@@ -44,6 +45,7 @@ class ToolBlock(BaseModel):
     width: int = 0  # 图片宽（0=跟随预设）
     height: int = 0
     seconds: int = 0  # 视频时长（秒；0=用上限）
+    generation_options: dict = {}  # 显式指定的高级参数
     ref_url: str = ""  # 实际参考图（/media/xxx；空=无参考）
     # ---- LLM 评分（右键「LLM 评分」）----
     score: int = 0  # 0=未评分；1–100 评分

@@ -43,7 +43,7 @@ Views.micro = {
                 <img v-else :src="u" class="wc-prev-item" loading="lazy" decoding="async" alt="">
               </template>
             </div>
-            <div v-else class="wc-prev-empty">✨</div>
+            <div v-else class="wc-prev-empty"><ds-icon name="sparkle" /></div>
             <span class="wc-badge">
               <el-tag v-if="w.drawthings_config_id" size="small" type="primary" effect="dark">{{ I18N.t('mc.tagGen') }}</el-tag>
               <el-tag v-else size="small" type="info" effect="dark">{{ I18N.t('mc.tagChat') }}</el-tag>

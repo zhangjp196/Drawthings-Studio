@@ -699,6 +699,39 @@ async def _fetch_models_async(host: str, port: int, refresh: bool = True) -> lis
     return out
 
 
+async def _fetch_loras_async(host: str, port: int, refresh: bool = True) -> list[dict]:
+    """Read LoRA metadata and restrict it to installed files when a file list exists."""
+    from drawthings_py import DrawThings
+
+    svc = DrawThings.grpc(host=host, port=port, progressbar=False, disable_messages=True)
+    try:
+        await svc.connect()
+        mi = await svc.get_models(refresh_cache=refresh)
+    finally:
+        try:
+            await svc.close()
+        except Exception:
+            pass
+    files = set(getattr(mi, "files", None) or [])
+    result = []
+    for item in getattr(mi, "loras", None) or []:
+        get = (
+            item.get
+            if isinstance(item, dict)
+            else lambda key, default=None, obj=item: getattr(obj, key, default)
+        )
+        file = str(get("file") or "")
+        if file and (not files or file in files):
+            result.append(
+                {"file": file, "name": str(get("name") or file), "version": str(get("version") or "")}
+            )
+    return result
+
+
+def fetch_loras(host: str, port: int, refresh: bool = True) -> list[dict]:
+    return asyncio.run(asyncio.wait_for(_fetch_loras_async(host, port, refresh), _FETCH_TIMEOUT))
+
+
 def fetch_models(host: str, port: int, refresh: bool = True) -> list[dict]:
     """同步包装：gRPC 模型清单（带超时——否则半死的端点会永久占住一个 anyio 线程）。"""
     return asyncio.run(asyncio.wait_for(_fetch_models_async(host, port, refresh), _FETCH_TIMEOUT))
@@ -893,6 +926,8 @@ class DrawThingsClient:
         self.host, self.port = parse_endpoint(getattr(cfg, "base_url", ""))
         self.model_image = str(getattr(cfg, "model_image", "") or "").strip()
         self.model_video = str(getattr(cfg, "model_video", "") or "").strip()
+        self.generation_image = getattr(cfg, "generation_image", None) or {}
+        self.generation_video = getattr(cfg, "generation_video", None) or {}
         self.max_side = 0  # 功能级（随项目 / 作品走，见 build_drawthings_client）
         self.max_seconds = 0  # 功能级视频秒数上限（同上）
         self.max_steps_image = 0  # 功能级（随模型走，见 build_drawthings_client）
@@ -1145,6 +1180,7 @@ class DrawThingsClient:
         info: str,
         first_err: Exception,
         avail_video: list[str] | None = None,
+        negative_prompt: str | None = None,
     ):
         """视频「无帧返回」时按更少帧数重试一次（帧数减半并落到合法帧步长）。
         成功返回结果；仍失败则抛出带排查提示的错误。"""
@@ -1168,6 +1204,8 @@ class DrawThingsClient:
                 req2.init_image(ref_path)
             except Exception:
                 req2 = RequestBuilder(cfg, prompt)
+        if negative_prompt:
+            req2.negative_prompt(negative_prompt)
         svc = DrawThings.grpc(host=self.host, port=self.port, progressbar=False, disable_messages=True)
         await svc.connect()
         try:
@@ -1225,6 +1263,15 @@ class DrawThingsClient:
                 f" / No {kind} model configured."
             )
         cfg = self._gen_config(model, video)
+        from services.drawthings_options import apply_generation_options, validate_generation_options
+
+        apply_generation_options(cfg, self.generation_video if video else self.generation_image)
+        overrides = {
+            key: params[key]
+            for key in ("seed", "guidance", "strength", "sampler")
+            if key in params and params[key] is not None
+        }
+        apply_generation_options(cfg, validate_generation_options(overrides))
         # 尺寸：图片 = 调用方 params > 预设，再受 max_side 限幅；视频尺寸由预设/模型决定
         # 帧率：预设**显式声明**优先，否则按模型族推断。
         # 不能直接读 cfg["fps"]：GenConfig 会给未声明的键回填 schema 默认值 5，
@@ -1364,6 +1411,7 @@ class DrawThingsClient:
         if ref_path:
             _info += " · 有参考图"
 
+        negative_prompt = params.get("negative_prompt") or ""
         req = RequestBuilder(cfg, prompt)
         if ref_path:
             try:
@@ -1375,6 +1423,8 @@ class DrawThingsClient:
                 logger.warning("参考图不可用，本次改为无参考图生成（%s）：%s", ref_path, e)
                 self._report("参考图不可用，已自动改为「无参考图」生成…")
                 req = RequestBuilder(cfg, prompt)
+        if negative_prompt:
+            req.negative_prompt(negative_prompt)
 
         async def _attempt():
             """一次完整生成：连接 → 校验模型 → 生成（finally 保证关闭连接）。"""
@@ -1399,7 +1449,7 @@ class DrawThingsClient:
                     # 视频「无帧返回」常见于本次帧数/尺寸对当前 app 状态过大（显存不足）：
                     # 自动降帧重试一次（减半，仍受合法帧步长约束），成功则继续；仍失败则抛排查提示。
                     result = await self._retry_video_fewer_frames(
-                        cfg, req, prompt, ref_path, _info, e, avail_video
+                        cfg, req, prompt, ref_path, _info, e, avail_video, negative_prompt=negative_prompt
                     )
                 else:
                     # 附带本次请求摘要后抛出（便于定位「No images received」等）

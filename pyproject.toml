@@ -1,6 +1,6 @@
 [project]
 name = "drawthings-studio"
-version = "0.1.0"
+version = "0.4.0"
 description = "漫画 / 短剧一体化生成工作台（FastAPI + 免构建 Vue3 SPA + SQLite）"
 requires-python = ">=3.11"
 # 运行期依赖的**唯一来源**；requirements.txt 由此生成，勿双处手改。

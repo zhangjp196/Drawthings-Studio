@@ -1,42 +1,71 @@
-// 应用入口 v2：顶部导航 + 全宽内容 + 底部状态栏 + ⌘K 命令面板。
-// 与旧版「左侧栏 + 工具栏」布局彻底不同；语言 / 主题仍由响应式状态原地刷新。
+// 应用入口：桌面侧栏、工具栏、底部状态栏与 ⌘K 命令面板。
+// 语言 / 主题由响应式状态原地刷新。
 // 全局错误兜底、CS 外链桥接、任务中心挂载保持不变。
 (function () {
+  // 本地线性图标：继承文字颜色，供普通 Vue 模板直接使用。
+  const iconPaths = {
+    home: ['M3 10.5 12 3l9 7.5', 'M5.5 9.5V21h13V9.5', 'M9.5 21v-7h5v7'],
+    comic: ['M4 4h16v16H4z', 'm4 16 5-5 4 4 2-2 5 5', 'M15.5 8.5h.01'],
+    drama: ['M3 8h18v12H3z', 'M3 8V4h18v4', 'm7 4 2 4', 'm14 4 2 4', 'm10 11 5 3-5 3z'],
+    quick: ['M12 3 13.8 8.2 19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', 'M19 15v5', 'M16.5 17.5h5'],
+    settings: ['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M19.4 15a8 8 0 0 0 0-6l1.4-1.1-1.5-2.6-1.8.5a8 8 0 0 0-5.2-3L12 1h-3l-.3 1.8a8 8 0 0 0-3.2 2L3.7 4.3 2.2 6.9 3.6 8a8 8 0 0 0 0 6l-1.4 1.1 1.5 2.6 1.8-.5a8 8 0 0 0 3.2 2L9 21h3l.3-1.8a8 8 0 0 0 5.2-3l1.8.5 1.5-2.6z'],
+    search: ['M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z', 'm16 16 4 4'],
+    tasks: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 7v5l3 2'],
+    plus: ['M12 5v14', 'M5 12h14'],
+    file: ['M6 3h8l4 4v14H6z', 'M14 3v5h4', 'M9 12h6M9 16h6'],
+    light: ['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4'],
+    dark: ['M20 14a8 8 0 0 1-10-10 8 8 0 1 0 10 10z'],
+    arrow: ['M5 12h14', 'm14 7 5 5-5 5'],
+  };
+  iconPaths.image = iconPaths.comic;
+  iconPaths.video = iconPaths.drama;
+  iconPaths.sparkle = iconPaths.quick;
+  iconPaths.sun = iconPaths.light;
+  iconPaths.moon = iconPaths.dark;
+  iconPaths.system = iconPaths.settings;
+  iconPaths.wrench = ['M14.5 6a5 5 0 0 0-6.3 6.3L3 17.5 6.5 21l5.2-5.2A5 5 0 0 0 18 9.5l-3 3-3.5-3.5z'];
+  const dsIcon = {
+    props: { name: { type: String, required: true } },
+    template: `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex:none"><path v-for="(path, i) in paths" :key="i" :d="path" /></svg>`,
+    computed: { paths() { return iconPaths[this.name] || []; } },
+  };
   const root = {
     template: `
       <el-config-provider :locale="elLocale">
       <div class="ds-shell">
-        <header class="ds-topbar">
-          <router-link to="/" class="ds-brand" :title="I18N.t('app.tagline')">
-            <span class="ds-brand-mark">✦</span>
+        <aside class="ds-sidebar">
+          <router-link to="/" class="ds-brand" title="Drawthings Studio">
+            <span class="ds-brand-mark"><img src="/static/spa/brand-icon.svg" alt="" aria-hidden="true" style="display:block;width:100%;height:100%;border-radius:inherit" /></span>
             <span class="ds-brand-text">
               <span class="ds-brand-name">Drawthings Studio</span>
-              <span class="ds-brand-tag">{{ I18N.t('app.tagline') }}</span>
             </span>
           </router-link>
 
           <nav class="ds-nav">
             <router-link v-for="n in navs" :key="n.to" :to="n.to"
                          class="ds-nav-item" :class="{ active: n.match() }" :title="I18N.t(n.key)">
-              <span class="ds-nav-ico">{{ n.ico }}</span>
+              <span class="ds-nav-ico"><ds-icon :name="n.ico" /></span>
               <span class="ds-nav-label">{{ I18N.t(n.key) }}</span>
             </router-link>
           </nav>
+        </aside>
 
+        <header class="ds-topbar">
+          <div class="ds-top-title">{{ pageTitle }}</div>
           <div class="ds-top-actions">
             <button type="button" class="ds-cmd" :title="I18N.t('cmd.search')" @click="cmdOpen = true">
-              <span>⌕</span><span>{{ I18N.t('cmd.search') }}</span><span class="ds-cmd-kbd">⌘K</span>
+              <ds-icon name="search" /><span>{{ I18N.t('cmd.search') }}</span><span class="ds-cmd-kbd">⌘K</span>
             </button>
             <button type="button" class="ds-task-btn" :title="I18N.t('nav.tasks')" @click="openTasks">
-              <span>◷</span><span>{{ I18N.t('nav.tasksShort') }}</span>
+              <ds-icon name="tasks" /><span>{{ I18N.t('nav.tasksShort') }}</span>
               <span class="ds-count" :class="{ idle: !running }">{{ running }}</span>
             </button>
             <span class="ds-sep"></span>
             <button v-for="l in langs" :key="l.v" type="button" class="ds-iconbtn"
-                    :title="l.label" :class="{ on: lang === l.v }" @click="I18N.set(l.v)">{{ l.flag }}</button>
+                    :title="l.label" :aria-label="l.label" :aria-pressed="lang === l.v" :class="{ on: lang === l.v }" @click="I18N.set(l.v)">{{ l.short }}</button>
             <span class="ds-sep"></span>
             <button v-for="t in themes" :key="t.v" type="button" class="ds-iconbtn sym"
-                    :title="I18N.t(t.key)" :class="{ on: theme === t.v }" @click="Theme.set(t.v)">{{ t.sym }}</button>
+                    :title="I18N.t(t.key)" :aria-label="I18N.t(t.key)" :aria-pressed="theme === t.v" :class="{ on: theme === t.v }" @click="Theme.set(t.v)"><ds-icon :name="t.icon" /></button>
           </div>
         </header>
 
@@ -61,7 +90,7 @@
           <div class="ds-status-right">
             <span class="optional">{{ I18N.t('status.local') }}</span>
             <span class="optional">{{ lang.toUpperCase() }}</span>
-            <span>v0.1</span>
+            <span>v0.4.0</span>
           </div>
         </footer>
       </div>
@@ -72,7 +101,7 @@
         <div class="ds-cmdk-mask" @click="cmdOpen = false"></div>
         <div class="ds-cmdk-panel" role="dialog" aria-modal="true">
           <div class="ds-cmdk-head">
-            <span>⌕</span>
+            <ds-icon name="search" />
             <input ref="cmdInput" class="ds-cmdk-input" v-model="cmdQuery"
                    :placeholder="I18N.t('cmd.placeholder')" @input="cmdSel = 0">
             <span class="ds-cmdk-kbd">ESC</span>
@@ -82,7 +111,7 @@
               <div class="ds-cmdk-group" v-if="i === 0 || filtered[i - 1].group !== it.group">{{ it.group }}</div>
               <button type="button" class="ds-cmdk-item" :class="{ sel: i === cmdSel }"
                       @mouseenter="cmdSel = i" @click="cmdGo(it)">
-                <span class="ds-cmdk-ico">{{ it.ico }}</span>
+                <span class="ds-cmdk-ico"><ds-icon :name="it.ico" /></span>
                 <span>{{ it.label }}</span>
                 <span class="ds-cmdk-hint">{{ it.to }}</span>
               </button>
@@ -104,11 +133,11 @@
         return path().startsWith('/' + (kind === 'comic' ? 'comic' : 'drama') + '/');
       }
       const navs = [
-        { to: '/',                    ico: '⌂',  key: 'nav.workspace',   match: () => path() === '/' },
-        { to: '/projects?kind=comic', ico: '🖼', key: 'nav.studioComic', match: () => studioMatch('comic') },
-        { to: '/projects?kind=drama', ico: '🎬', key: 'nav.studioDrama', match: () => studioMatch('drama') },
-        { to: '/micro',                ico: '✨', key: 'nav.quick',       match: () => path().startsWith('/micro') },
-        { to: '/configs',              ico: '⚙', key: 'nav.settings',    match: () => path().startsWith('/configs') },
+        { to: '/',                    ico: 'home',  key: 'nav.workspace',   match: () => path() === '/' },
+        { to: '/projects?kind=comic', ico: 'comic', key: 'nav.studioComic', match: () => studioMatch('comic') },
+        { to: '/projects?kind=drama', ico: 'drama', key: 'nav.studioDrama', match: () => studioMatch('drama') },
+        { to: '/micro',                ico: 'quick', key: 'nav.quick',       match: () => path().startsWith('/micro') },
+        { to: '/configs',              ico: 'settings', key: 'nav.settings',    match: () => path().startsWith('/configs') },
       ];
 
       const running = computed(() => (window.Tasks ? Tasks.activeCount() : 0));
@@ -143,14 +172,14 @@
       const cmdItems = computed(() => {
         const g1 = I18N.t('cmd.groupNav'), g2 = I18N.t('cmd.groupCreate'), g3 = I18N.t('cmd.groupSystem');
         return [
-          { group: g1, ico: '⌂',  label: I18N.t('nav.workspace'),   to: '/' },
-          { group: g1, ico: '🖼', label: I18N.t('nav.studioComic'), to: '/projects?kind=comic' },
-          { group: g1, ico: '🎬', label: I18N.t('nav.studioDrama'), to: '/projects?kind=drama' },
-          { group: g1, ico: '✨', label: I18N.t('nav.quick'),       to: '/micro' },
-          { group: g1, ico: '⚙', label: I18N.t('nav.settings'),    to: '/configs' },
-          { group: g2, ico: '＋', label: I18N.t('proj.newDlgComic'), to: '/new/comic' },
-          { group: g2, ico: '＋', label: I18N.t('proj.newDlgDrama'), to: '/new/drama' },
-          { group: g3, ico: '◷', label: I18N.t('cmd.tasks'),        action: 'tasks' },
+          { group: g1, ico: 'home',  label: I18N.t('nav.workspace'),   to: '/' },
+          { group: g1, ico: 'comic', label: I18N.t('nav.studioComic'), to: '/projects?kind=comic' },
+          { group: g1, ico: 'drama', label: I18N.t('nav.studioDrama'), to: '/projects?kind=drama' },
+          { group: g1, ico: 'quick', label: I18N.t('nav.quick'),       to: '/micro' },
+          { group: g1, ico: 'settings', label: I18N.t('nav.settings'),    to: '/configs' },
+          { group: g2, ico: 'plus', label: I18N.t('proj.newDlgComic'), to: '/new/comic' },
+          { group: g2, ico: 'plus', label: I18N.t('proj.newDlgDrama'), to: '/new/drama' },
+          { group: g3, ico: 'tasks', label: I18N.t('cmd.tasks'),        action: 'tasks' },
         ];
       });
       const filtered = computed(() => {
@@ -187,11 +216,11 @@
         cmdOpen, cmdQuery, cmdSel, cmdInput, filtered, cmdGo, onCmdKey,
         elLocale: computed(() => (lang.value === 'en' ? window.ElementPlusLocaleEn : window.ElementPlusLocaleZhCn)),
         lang,
-        langs: [{ v: 'zh', flag: '🇨🇳', label: '中文' }, { v: 'en', flag: '🇺🇸', label: 'English' }],
+        langs: [{ v: 'zh', short: '中', label: '中文' }, { v: 'en', short: 'EN', label: 'English' }],
         themes: [
-          { v: 'light', key: 'theme.light', sym: '☀' },
-          { v: 'system', key: 'theme.system', sym: '⚙' },
-          { v: 'dark', key: 'theme.dark', sym: '☾' },
+          { v: 'light', key: 'theme.light', icon: 'light' },
+          { v: 'system', key: 'theme.system', icon: 'settings' },
+          { v: 'dark', key: 'theme.dark', icon: 'dark' },
         ],
       };
     },
@@ -220,6 +249,7 @@
     app.config.globalProperties.I18N = I18N;
     app.config.globalProperties.router = router;
     app.component('task-center', Views.taskCenter);
+    app.component('ds-icon', dsIcon);
     Tasks.ensure();
     app.use(ElementPlus, { locale: I18N.isEn() ? window.ElementPlusLocaleEn : window.ElementPlusLocaleZhCn });
     for (const [name, comp] of Object.entries(ElementPlusIconsVue)) app.component(name, comp);

@@ -66,6 +66,8 @@ class DrawThingConfig(Base):
     ref_video = Column(Integer, default=0)  # 视频模型支持参考图片（图生视频）；0=纯文生视频
     prompt_lang_image = Column(String(10), default="default")  # 出图提示词语言：default|zh|en
     prompt_lang_video = Column(String(10), default="default")  # 出视频提示词语言：default|zh|en
+    generation_image = Column(JSON, default=dict)
+    generation_video = Column(JSON, default=dict)
     created_at = Column(String(40), default=_now)
     updated_at = Column(String(40), default=_now)
 
@@ -177,6 +179,8 @@ class Chapter(Base):
     summary = Column(Text, default="")  # 大纲里的每章主题摘要（规划用，供后续章节保持一致）
     description = Column(Text, default="")  # 剧本描述（章节页「生成剧本」产出的详细剧本）
     prompt = Column(Text, default="")  # 出图/出视频提示词
+    negative_prompt = Column(Text, default="")  # 不希望生成的内容
+    generation_options = Column(JSON, default=dict)  # 剧本规划时选择的生成参数
     width = Column(Integer, default=0)  # 智能体决定的具体分辨率宽（0=跟随 app）
     height = Column(Integer, default=0)  # 智能体决定的具体分辨率高（0=跟随 app）
     seconds = Column(Integer, default=0)  # 短剧：本章视频时长（秒；0=用配置上限/预设）

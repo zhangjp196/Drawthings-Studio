@@ -1,7 +1,7 @@
 /* ============================================================================
    Drawthings Studio — 设计系统 v2
    「AI 视觉叙事工作台」：暖白 / 墨黑中性底 + 单一朱橙强调 + 细线网格 + 大留白。
-   布局从「左侧栏 + 工具栏」彻底改为「顶部导航 + 全宽内容 + 底部状态栏」。
+   桌面使用侧栏、工具栏与状态栏；窄屏切换为横向导航。
 
    约定：
    - 变量分 light / html.dark 两套；html.dark 同时驱动 Element Plus 暗色（跟随系统也生效）。
@@ -172,41 +172,38 @@ html.dark ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .16); back
 .compose-video { display: block; width: 100%; max-height: 74vh; background: #000; border-radius: var(--r-md); outline: none; }
 .desc { margin: 0 0 10px; font-size: 13.5px; line-height: 1.7; }
 
-/* ---------- 3. 应用外壳 v2：顶部导航 + 全宽内容 + 状态栏 ---------- */
+/* ---------- 3. 应用外壳：侧栏、工具栏与状态栏 ---------- */
 .ds-shell {
   display: grid;
-  grid-template-rows: var(--topbar-h) minmax(0, 1fr) var(--statusbar-h);
+  grid-template-columns: 216px minmax(0, 1fr);
+  grid-template-rows: 58px minmax(0, 1fr) var(--statusbar-h);
+  grid-template-areas: 'sidebar topbar' 'sidebar body' 'status status';
   height: 100vh; height: 100dvh; overflow: hidden;
-  background:
-    radial-gradient(900px 340px at 88% -12%, rgba(255, 90, 60, .055), transparent 70%),
-    var(--bg);
+  background: var(--bg);
 }
-html.dark .ds-shell { background: radial-gradient(900px 340px at 88% -12%, rgba(255, 106, 73, .08), transparent 70%), var(--bg); }
-
-/* 顶栏：磨砂、细线、品牌 / 导航 / 操作三段 */
+.ds-sidebar {
+  grid-area: sidebar; min-width: 0; display: flex; flex-direction: column;
+  gap: 24px; padding: 18px 12px; border-right: 1px solid var(--line);
+  background: var(--surface-2);
+}
 .ds-topbar {
-  display: flex; align-items: center; gap: 26px;
-  padding: 0 28px; min-width: 0;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
-  position: relative; z-index: 20;
+  grid-area: topbar; display: flex; align-items: center; gap: 18px;
+  padding: 0 24px; min-width: 0; border-bottom: 1px solid var(--line);
+  background: var(--surface); position: relative; z-index: 20;
 }
-@supports not (background: color-mix(in srgb, red 50%, blue)) {
-  .ds-topbar { background: var(--bg); }
-}
+.ds-top-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; color: var(--ink-2); }
 .ds-brand { display: flex; align-items: center; gap: 11px; flex-shrink: 0; }
 .ds-brand-mark {
   width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--brand); color: #fff; font-size: 17px; font-weight: 700;
-  box-shadow: 0 5px 16px rgba(255, 90, 60, .32);
+  color: #fff; font-size: 17px; font-weight: 700;
+  filter: drop-shadow(0 3px 6px rgba(255, 90, 60, .20));
 }
 .ds-brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .ds-brand-name { font-size: 14.5px; font-weight: 750; letter-spacing: -.035em; white-space: nowrap; }
 .ds-brand-tag { font-size: 10.5px; color: var(--muted); letter-spacing: .06em; white-space: nowrap; margin-top: 3px; }
 
-.ds-nav { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ds-nav { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; overflow-y: auto; scrollbar-width: none; }
 .ds-nav::-webkit-scrollbar { display: none; }
 .ds-nav-item {
   position: relative; display: inline-flex; align-items: center; gap: 7px;
@@ -215,10 +212,10 @@ html.dark .ds-shell { background: radial-gradient(900px 340px at 88% -12%, rgba(
   transition: color .16s ease, background-color .16s ease;
 }
 .ds-nav-item:hover { color: var(--ink); background: var(--surface-hover); }
-.ds-nav-item.active { color: var(--ink); background: var(--surface); box-shadow: var(--shadow-1); }
+.ds-nav-item.active { color: var(--brand-ink); background: var(--surface); box-shadow: var(--shadow-1); }
 .ds-nav-item.active::after {
-  content: ''; position: absolute; left: 13px; right: 13px; bottom: -18px;
-  height: 2px; border-radius: 2px; background: var(--brand);
+  content: ''; position: absolute; left: 0; top: 9px; bottom: 9px;
+  width: 3px; border-radius: 3px; background: var(--brand);
 }
 .ds-nav-ico { font-size: 14px; line-height: 1; opacity: .85; }
 .ds-nav-label { letter-spacing: -.01em; }
@@ -250,14 +247,14 @@ html.dark .ds-iconbtn.on { color: var(--brand-ink); }
 .ds-count.idle { background: var(--surface-2); color: var(--faint); }
 
 /* 内容区 */
-.ds-body { min-height: 0; position: relative; }
+.ds-body { grid-area: body; min-width: 0; min-height: 0; position: relative; }
 .ds-content { height: 100%; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; }
 .ds-content::-webkit-scrollbar { width: 10px; }
 .ds-content::-webkit-scrollbar-thumb { background: rgba(120, 126, 138, .28); }
 
 /* 底部状态栏 */
 .ds-statusbar {
-  display: flex; align-items: center; gap: 18px; padding: 0 20px;
+  grid-area: status; min-width: 0; display: flex; align-items: center; gap: 18px; padding: 0 20px;
   border-top: 1px solid var(--line); background: var(--surface);
   font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums;
 }
@@ -389,7 +386,7 @@ html.dark .el-loading-mask { background: rgba(14, 16, 20, .78); }
   position: relative; overflow: hidden;
   border: 1px solid var(--line); border-radius: var(--r-xl);
   background: var(--surface); box-shadow: var(--shadow-1);
-  padding: 34px 38px; margin-bottom: 26px;
+  padding: 26px 28px; margin-bottom: 20px;
 }
 .ds-hero::before {
   content: ''; position: absolute; right: -70px; top: -130px; width: 420px; height: 420px; border-radius: 50%;
@@ -404,7 +401,7 @@ html.dark .el-loading-mask { background: rgba(14, 16, 20, .78); }
 .ds-hero-inner { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; flex-wrap: wrap; }
 .ds-eyebrow { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; color: var(--brand-ink); }
 .ds-eyebrow::before { content: ''; width: 18px; height: 2px; background: var(--brand); border-radius: 2px; }
-.ds-hero-title { font-size: 34px; font-weight: 800; letter-spacing: -.045em; margin: 12px 0 8px; }
+.ds-hero-title { font-size: 29px; font-weight: 800; letter-spacing: -.045em; margin: 8px 0 6px; }
 .ds-hero-desc { color: var(--muted); font-size: 14px; margin: 0 0 22px; max-width: 520px; }
 .ds-hero-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .ds-hero-side { display: flex; flex-direction: column; gap: 10px; min-width: 210px; }
@@ -415,7 +412,7 @@ html.dark .el-loading-mask { background: rgba(14, 16, 20, .78); }
 .ds-mini-stat.clickable { cursor: pointer; transition: border-color .15s ease, transform .15s ease; }
 .ds-mini-stat.clickable:hover { border-color: var(--brand); transform: translateX(2px); }
 
-.ds-section { margin-bottom: 32px; }
+.ds-section { margin-bottom: 24px; }
 .ds-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .ds-section-title { font-size: 15px; font-weight: 750; letter-spacing: -.02em; display: flex; align-items: center; gap: 9px; }
 .ds-section-title::before { content: ''; width: 3px; height: 15px; border-radius: 3px; background: var(--brand); }
@@ -426,7 +423,7 @@ html.dark .el-loading-mask { background: rgba(14, 16, 20, .78); }
 .ds-launch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .ds-launch {
   position: relative; display: flex; align-items: center; gap: 18px; overflow: hidden;
-  padding: 20px 22px; border-radius: var(--r-lg); cursor: pointer;
+  padding: 16px 18px; border-radius: var(--r-md); cursor: pointer;
   border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-1);
   transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
 }
@@ -560,7 +557,7 @@ html.dark .el-loading-mask { background: rgba(14, 16, 20, .78); }
 .wb-card-meta, .pc-meta, .wc-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .pc-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pc-actions, .wc-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 4px; }
-.proj-grid, .work-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+.proj-grid, .work-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 .wc-top { display: flex; align-items: center; gap: 8px; }
 .wc-top .el-link { font-weight: 680; font-size: 15px; flex: 1; min-width: 0; }
 .wc-prev { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; height: 100%; }
@@ -1004,10 +1001,14 @@ button:focus-visible, a:focus-visible, .ds-nav-item:focus-visible, .wb-action:fo
   .ch-work .pv-side-body { max-height: 250px; }
 }
 @media (max-width: 900px) {
+  .ds-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: 54px 48px minmax(0, 1fr) var(--statusbar-h); grid-template-areas: 'topbar' 'sidebar' 'body' 'status'; }
+  .ds-sidebar { flex-direction: row; align-items: center; gap: 12px; padding: 0 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .ds-brand-mark { width: 30px; height: 30px; border-radius: 9px; }
+  .ds-brand-text { display: none; }
+  .ds-nav { flex: 1; flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden; }
+  .ds-nav-item { padding: 7px 10px; }
+  .ds-nav-item.active::after { left: 10px; right: 10px; top: auto; bottom: 0; width: auto; height: 2px; }
   .ds-topbar { padding: 0 16px; gap: 14px; }
-  .ds-nav-label { display: none; }
-  .ds-nav-item { padding: 9px 11px; }
-  .ds-nav-item.active::after { left: 10px; right: 10px; }
   .ds-cmd { display: none; }
   .page { padding: 22px 20px 56px; }
   .ds-hero { padding: 26px 24px; }
@@ -1038,6 +1039,12 @@ button:focus-visible, a:focus-visible, .ds-nav-item:focus-visible, .wb-action:fo
   .new-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
+  .ds-topbar { padding: 0 10px; gap: 6px; }
+  .ds-top-actions { gap: 1px; }
+  .ds-top-actions .ds-sep { margin: 0 2px; }
+  .ds-task-btn { padding: 0 6px; }
+  .ds-iconbtn { padding: 0 6px; }
+  .ds-status-group .optional { display: none; }
   .ds-brand-name { font-size: 13px; }
   .ds-status-group { gap: 10px; }
   .ds-status-right { gap: 10px; }

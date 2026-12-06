@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f7f7f5">
   <meta name="description" content="Drawthings Studio — 从一句话到连续漫画 / 短剧的 AI 视觉叙事工作台">
   <title>Drawthings Studio</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff5a3c'/%3E%3Cpath d='M32 12l4.6 14.4L51 31l-14.4 4.6L32 50l-4.6-14.4L13 31l14.4-4.6z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="/static/spa/brand-icon.svg">
   <script>
     // 首屏前应用主题（防闪）：浅色 / 深色 / 跟随系统
     (function () {
@@ -26,12 +26,18 @@
   <link rel="preload" as="script" href="/static/vendor/element-plus/index.full.min.js">
   <link rel="stylesheet" href="/static/vendor/element-plus/index.css">
   <link rel="stylesheet" href="/static/vendor/element-plus/dark.css">
+  <link rel="stylesheet" href="/static/vendor/vue-flow/style.css">
+  <link rel="stylesheet" href="/static/vendor/vue-flow/theme-default.css">
   <link rel="stylesheet" href="/static/spa/css/app.css">
+  <link rel="stylesheet" href="/static/spa/css/configs.css">
+  <link rel="stylesheet" href="/static/spa/css/project-flow.css">
+  <link rel="stylesheet" href="/static/spa/css/config-flow.css">
+  <link rel="stylesheet" href="/static/spa/css/micro-flow.css">
   <style>
     /* 首屏骨架：JS 尚未就绪时先给一个品牌化画面，避免白屏/闪烁（app.js 挂载后移除） */
     #boot{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#f7f7f5;color:#111318;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
     html.dark #boot{background:#0e1014;color:#f4f5f7}
-    .boot-mark{width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:#ff5a3c;color:#fff;font-size:27px;box-shadow:0 14px 40px rgba(255,90,60,.30)}
+    .boot-mark{width:54px;height:54px;display:grid;place-items:center;filter:drop-shadow(0 8px 16px rgba(255,90,60,.24))}
     .boot-name{font-size:12px;letter-spacing:.22em;text-transform:uppercase;opacity:.5;font-weight:700}
     .boot-line{width:168px;height:3px;border-radius:3px;background:rgba(17,19,24,.09);overflow:hidden}
     html.dark .boot-line{background:rgba(255,255,255,.12)}
@@ -42,13 +48,14 @@
 </head>
 <body>
   <div id="boot" aria-hidden="true">
-    <div class="boot-mark">✦</div>
+    <div class="boot-mark"><img src="/static/spa/brand-icon.svg" alt="" style="display:block;width:100%;height:100%"></div>
     <div class="boot-name">Drawthings Studio</div>
     <div class="boot-line"><i></i></div>
   </div>
   <div id="app" v-cloak></div>
   <!-- defer：50+ 个无构建 UMD 脚本并行下载、按文档顺序执行，不再逐个阻塞 HTML 解析 -->
   <script defer src="/static/vendor/vue.global.prod.js"></script>
+  <script defer src="/static/vendor/vue-flow/vue-flow-core.iife.js?v=1.48.2-1"></script>
   <script defer src="/static/vendor/vue-router.global.js"></script>
   <script defer src="/static/vendor/element-plus/index.full.min.js"></script>
   <script defer src="/static/vendor/element-plus/zh-cn.js"></script>
@@ -95,15 +102,21 @@
   <script defer src="/static/spa/js/views/season-preview-drama.js"></script>
   <script defer src="/static/spa/js/views/season-export-comic.js"></script>
   <script defer src="/static/spa/js/views/season-export-drama.js"></script>
+  <script defer src="/static/spa/js/views/creation-flow-comic.js"></script>
+  <script defer src="/static/spa/js/views/creation-flow-drama.js"></script>
+  <script defer src="/static/spa/js/views/project-flow-comic.js"></script>
+  <script defer src="/static/spa/js/views/project-flow-drama.js"></script>
   <script defer src="/static/spa/js/views/project-comic.js"></script>
   <script defer src="/static/spa/js/views/project-drama.js"></script>
   <script defer src="/static/spa/js/views/project.js"></script>
+  <script defer src="/static/spa/js/views/config-flow.js"></script>
   <script defer src="/static/spa/js/views/configs.js"></script>
   <script defer src="/static/spa/js/views/micro.js"></script>
   <script defer src="/static/spa/js/views/micro-block.js"></script>
   <script defer src="/static/spa/js/views/micro-session-list.js"></script>
   <script defer src="/static/spa/js/views/micro-chat.js"></script>
   <script defer src="/static/spa/js/views/micro-works-gallery.js"></script>
+  <script defer src="/static/spa/js/views/micro-flow.js"></script>
   <script defer src="/static/spa/js/views/micro-work.js"></script>
   <script defer src="/static/spa/js/views/task-center.js"></script>
   <script defer src="/static/spa/js/router.js"></script>

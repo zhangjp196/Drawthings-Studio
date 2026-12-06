@@ -67,4 +67,5 @@ app = BUNDLE(
     name='Drawthings Studio.app',
     icon='assets/Drawthings.icns',
     bundle_identifier='com.drawthings.studio',
+    version='0.4.0',
 )

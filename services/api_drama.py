@@ -531,6 +531,7 @@ async def _run_project_action(
                 "index": ch.index,
                 "description": ch.description or "",
                 "prompt": ch.prompt or "",
+                "negative_prompt": getattr(ch, "negative_prompt", "") or "",
                 "width": ch.width or 0,
                 "height": ch.height or 0,
                 "media_url": _media_url(ch.media_path or ""),
@@ -920,6 +921,7 @@ async def _run_single_generate(
                 "index": ch.index,
                 "description": ch.description or "",
                 "prompt": ch.prompt or "",
+                "negative_prompt": getattr(ch, "negative_prompt", "") or "",
                 "width": ch.width or 0,
                 "height": ch.height or 0,
                 "media_url": _media_url(ch.media_path or ""),
@@ -1096,7 +1098,13 @@ async def project_edit(request: Request, project_id: str, index: int, db: Sessio
             return None
 
     pipeline.drama.save_clip_fields(
-        db, project, season, index, str(body.get("prompt") or ""), seconds=_int_or_none(body.get("seconds"))
+        db,
+        project,
+        season,
+        index,
+        str(body.get("prompt") or ""),
+        seconds=_int_or_none(body.get("seconds")),
+        negative_prompt=str(body.get("negative_prompt") or "") if "negative_prompt" in body else None,
     )
     return {"ok": True}
 

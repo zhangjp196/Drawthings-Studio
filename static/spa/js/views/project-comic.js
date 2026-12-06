@@ -7,7 +7,7 @@
 window.Views = window.Views || {};
 Views.projectComic = {
   props: ['id'],
-  components: { 'first-image': Views.comicFirstImage, 'season-cover': Views.comicSeasonCover, 'chapter-card': Views.chapterCardComic, 'season-preview': Views.comicSeasonPreview, 'season-export': Views.comicSeasonExport, 'chapter-list': Views.comicChapterList, 'chapter-toolbar': Views.comicChapterToolbar, 'plan-dialog': Views.comicPlanDialog, 'gen-dialog': Views.comicGenDialog, 'pdf-dialog': Views.comicPdfDialog, 'overlay-dialog': Views.comicOverlayDialog, 'cover-dialog': Views.comicCoverDialog, 'cfg-dialog': Views.comicCfgDialog, 'import-dialog': Views.comicImportDialog },
+  components: { 'creation-flow': Views.comicCreationFlow, 'project-flow': Views.comicProjectFlow, 'first-image': Views.comicFirstImage, 'season-cover': Views.comicSeasonCover, 'chapter-card': Views.chapterCardComic, 'season-preview': Views.comicSeasonPreview, 'season-export': Views.comicSeasonExport, 'chapter-list': Views.comicChapterList, 'chapter-toolbar': Views.comicChapterToolbar, 'plan-dialog': Views.comicPlanDialog, 'gen-dialog': Views.comicGenDialog, 'pdf-dialog': Views.comicPdfDialog, 'overlay-dialog': Views.comicOverlayDialog, 'cover-dialog': Views.comicCoverDialog, 'cfg-dialog': Views.comicCfgDialog, 'import-dialog': Views.comicImportDialog },
   template: `
     <div class="page" v-if="data">
       <div class="ds-crumbs">
@@ -35,6 +35,9 @@ Views.projectComic = {
           <el-button @click="router.push(backTo())">{{ I18N.t('p.back') }}</el-button>
         </div>
       </div>
+
+      <creation-flow :project="data.project" :seasons="seasons" :chapters="data.chapters" :season-id="seasonId" @open-step="openCreationStep" />
+      <project-flow :seasons="seasons" :chapters="data.chapters" :project-id="id" @open-season="openFlowSeason" @open-chapter="openFlowChapter" />
 
       <!-- 季（篇章）选择栏：最左为独立的「总体」入口（固定，不随各季 tab 切换），其后为各季 -->
       <div class="season-bar">
@@ -112,7 +115,6 @@ Views.projectComic = {
                      </el-form-item>
                      <el-form-item :label="I18N.t('p.seasonArc')">
                        <el-input v-model="seasonArcText" type="textarea" :rows="10" :placeholder="I18N.t('p.seasonArcPh')" />
-                       <div class="hint">{{ I18N.t('p.seasonArcHint') }}</div>
                      </el-form-item>
                    </el-form>
                 </el-card>
@@ -151,7 +153,6 @@ Views.projectComic = {
                           <el-button v-if="c.image_url" size="small" type="danger" plain
                                      @click="removeSeasonCharImage(i)">{{ I18N.t('p.charRefDel') }}</el-button>
                         </div>
-                        <div class="hint" style="margin-top:4px;">{{ I18N.t('p.charRefHint') }}</div>
                       </el-form-item>
                     </el-form>
                   </div>
@@ -428,8 +429,8 @@ Views.projectComic = {
     }
     // 章节列表变化后，把选中序号钳制到有效范围
     function syncCur() {
-      const n = seasonChapters.value.length;
-      if (cur.value >= n) cur.value = Math.max(0, n - 1);
+      const chapters = seasonChapters.value;
+      if (!chapters.some(c => c.index === cur.value)) cur.value = chapters.length ? chapters[0].index : 0;
     }
 
     async function load() {
@@ -491,13 +492,38 @@ Views.projectComic = {
     function selectSeason(id) {
       seasonId.value = id;
       selected.value = [];
-      cur.value = 0;
+      cur.value = seasonChapters.value.length ? seasonChapters.value[0].index : 0;
       if (id !== 'overall') {
         oSub.value = 'arc';     // 季模式首个子页签（总体为单页，无子页签）
         syncSeasonForm();
       }
       // 总体模式没有「章节 / 完成」（两者都按具体季作用域），切到总体时回落到「企划」
       if (id === 'overall' && (tab.value === 'chapters' || tab.value === 'done')) tab.value = 'outline';
+    }
+    function openCreationStep(step) {
+      if (step.target === 'project-cover') {
+        if (!isOverall.value) selectSeason('overall');
+      } else {
+        if (!seasons.value.some(s => s.id === step.seasonId)) return;
+        if (seasonId.value !== step.seasonId) selectSeason(step.seasonId);
+        if (['arc', 'chars', 'cover'].includes(step.target)) {
+          tab.value = 'outline'; oSub.value = step.target;
+        } else {
+          tab.value = step.target === 'export' ? 'done' : 'chapters';
+          if (step.target === 'preview') scoreFilter.value = '';
+        }
+      }
+      nextTick(() => {
+        const selector = step.target === 'preview' ? '.ch-work' : (isOverall.value ? '.subtabs' : '.proj-tabs');
+        document.querySelector(selector)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+    function openFlowSeason(id) { selectSeason(id); tab.value = 'outline'; }
+    function openFlowChapter(id, index) {
+      selectSeason(id);
+      scoreFilter.value = '';
+      cur.value = index;
+      tab.value = 'chapters';
     }
     async function addSeason() {
       try {
@@ -1034,7 +1060,7 @@ Views.projectComic = {
     return {
       data, tab, oSub, isOverall, cur, curCh, selected, allSelected, scoreFilter, setScoreFilter, scoreFilterOptions, visibleChapters,
       seasons, seasonId, seasonArcText, seasonTitleText, seasonChars, seasonChapters, seasonDoneCount, seasonCompleted,
-      selectSeason, addSeason, delSeason, curSeason, addSeasonChar, delSeasonChar, genSeasonCharDesc, uploadSeasonCharImage, removeSeasonCharImage,
+      selectSeason, openCreationStep, openFlowSeason, openFlowChapter, addSeason, delSeason, curSeason, addSeasonChar, delSeasonChar, genSeasonCharDesc, uploadSeasonCharImage, removeSeasonCharImage,
       actBusy, busySave, busyGenAll, busyScoreAll, exporting, busyFirst, busySeasonFirst, genDescBusy, coverPrompt, seasonCoverPrompt, progress,
       coverGenDlg, ovlDlg, ovlBusy, pvItems, pvUrls, gotoChapter, pickChapter,
       oGlobal, oW, oH, oTitle, saveTitle, planCount, planMode, planDlg, planDlgTitle, planModeHint, openPlanDlg, confirmPlan, planSelected, deleteSelected,

@@ -24,7 +24,7 @@ Views.chapterCardComic = {
         <div class="ch-thumb">
           <img v-if="done && chapter.media_url" :src="chapter.media_url" :alt="chapter.title"
                loading="lazy" @click.stop="$emit('preview', chapter.media_url)">
-          <div v-else class="ch-thumbph"><span class="ph-ico">🖼</span></div>
+          <div v-else class="ch-thumbph"><span class="ph-ico"><ds-icon name="comic" /></span></div>
         </div>
         <div class="ch-headtitle">
           <b>{{ I18N.t('p.ch', chapter.index + 1) }} · {{ chapter.title }}</b>
@@ -61,6 +61,8 @@ Views.chapterCardComic = {
             <template v-else>
               <div class="muted small mb8">{{ I18N.t('p.chPrompt') }}</div>
               <el-input v-model="prompt" type="textarea" :rows="5" :readonly="false" />
+              <div class="muted small mb8" style="margin-top:8px;">{{ I18N.t('p.chNegativePrompt') }}</div>
+              <el-input v-model="negativePrompt" type="textarea" :rows="3" />
             </template>
           </div>
           <div class="res-row">
@@ -114,9 +116,11 @@ Views.chapterCardComic = {
     const title = ref(props.chapter.title || '');
     const summary = ref(props.chapter.summary || '');
     const prompt = ref(props.chapter.prompt || '');
+    const negativePrompt = ref(props.chapter.negative_prompt || '');
     // 父组件按 curCh.index 复用卡片实例；编辑/生成后 load() 只换 props.chapter 对象，
     // 不加 watch 的话这三个本地 ref 会一直停留在旧值（生成了图，提示词页签却还是空的）。
     watch(() => props.chapter.prompt, v => { prompt.value = v || ''; }, { immediate: true });
+    watch(() => [props.chapter, props.chapter.negative_prompt], ([, v]) => { negativePrompt.value = v || ''; });
     watch(() => props.chapter.summary, v => { summary.value = v || ''; });
     watch(() => props.chapter.title, v => { title.value = v || ''; });
     const done = computed(() => props.chapter.status === 'done');
@@ -151,9 +155,9 @@ Views.chapterCardComic = {
       busy.value = 'save';
       try {
         await API.post(`/api/comics/${props.projectId}/edit/${props.seasonIndex}`,
-                       { season_id: props.seasonId, prompt: prompt.value });
+                       { season_id: props.seasonId, prompt: prompt.value, negative_prompt: negativePrompt.value });
         // 通过 emit 通知父组件更新，避免直接修改 props
-        emit('update:chapter', { prompt: prompt.value, title: title.value, summary: summary.value });
+        emit('update:chapter', { prompt: prompt.value, negative_prompt: negativePrompt.value, title: title.value, summary: summary.value });
         emit('saveplan');
       } catch (e) {
         ElementPlus.ElMessage.error(e.message);
@@ -199,13 +203,14 @@ Views.chapterCardComic = {
         // 通过 emit 通知父组件更新，避免直接修改 props
         emit('update:clear');
         prompt.value = '';
+        negativePrompt.value = '';
         ElementPlus.ElMessage.success(I18N.t('p.chCleared'));
         emit('reloaded');
       } catch (e) { ElementPlus.ElMessage.error(e.message); }
       finally { busy.value = ''; }
     }
 
-    return { busy, dTab, title, summary, prompt, done, statusLabel, statusType, scoreTone,
+    return { busy, dTab, title, summary, prompt, negativePrompt, done, statusLabel, statusType, scoreTone,
              genDlg, genExtra, openGen, confirmGen,
              doGen, doSave, doScore, doMove, doClear, doDelete };
   },

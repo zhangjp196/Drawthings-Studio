@@ -69,8 +69,8 @@ Views.microChat = {
           </div>
         </div>
         <div class="mc-inputrow">
-          <button v-if="vision" type="button" class="mc-attach" :title="I18N.t('mw.attachTip')"
-                  @click="fileInput.click()">🖼</button>
+          <button v-if="vision" type="button" class="mc-attach" :title="I18N.t('mw.attachTip')" :aria-label="I18N.t('mw.attachTip')"
+                  @click="fileInput.click()"><ds-icon name="image" /></button>
           <input type="file" ref="fileInput" accept="image/*" multiple hidden @change="onFiles">
           <textarea ref="inputEl" v-model="input" class="mc-input" rows="1" :placeholder="ph"
                     @keydown.enter.exact="onEnter" @input="autoResize" @paste="onPaste"></textarea>
@@ -247,6 +247,9 @@ Views.microChat = {
     }
     function onTool(d) {
       stream.parts.push({ type: 'tool', id: d.id, label: d.label || '', prompt: d.prompt || '',
+                          negative_prompt: d.negative_prompt ?? null, model: d.model || '',
+                          width: d.width || 0, height: d.height || 0, seconds: d.seconds || 0,
+                          ref_url: d.ref_url || '', generation_options: d.generation_options || {},
                           status: 'running', media: d.media || 'image', url: '', message: '' });
     }
     function onMedia(d) {
@@ -362,9 +365,10 @@ Views.microChat = {
       scrollBottom(true);
 
       const ok = await runTask(`/api/micro/${props.id}/${props.sid}/regenerate`, {
-        prompt: b.prompt, media: b.media || 'image',
+        prompt: b.prompt, negative_prompt: b.negative_prompt ?? null, media: b.media || 'image',
         width: b.width || 0, height: b.height || 0, seconds: b.seconds || 0,
         ref_url: opts.ref_url != null ? opts.ref_url : (b.ref_url || ''),
+        generation_options: b.generation_options || {},
         improve: !!opts.improve, score: b.score || 0, note: b.score_note || '',
       });
       if (ok) {

@@ -212,6 +212,32 @@ def dt_models(request: Request, base_url: str = "", refresh: int = 1):
     return {"models": models}
 
 
+@app.get("/api/dt-loras")
+def dt_loras(
+    request: Request, base_url: str = "", config_id: str = "", refresh: int = 1, db: Session = Depends(get_db)
+):
+    """List LoRAs advertised by Draw Things, filtered by its installed files when available."""
+    lang = _lang(request)
+    if not base_url.strip() and config_id:
+        config = ConfigStore(db).get_drawthing(config_id)
+        if not config:
+            raise HTTPException(status_code=404, detail=L(lang, "配置不存在", "Config not found"))
+        base_url = config.base_url
+    if not base_url.strip():
+        raise HTTPException(
+            status_code=400, detail=L(lang, "请先填写 gRPC 端点", "Enter a gRPC endpoint first")
+        )
+    try:
+        from services.drawthings import fetch_loras, parse_endpoint
+
+        host, port = parse_endpoint(base_url)
+        return {"loras": fetch_loras(host, port, refresh=bool(refresh))}
+    except Exception as e:
+        raise HTTPException(
+            status_code=400, detail=L(lang, f"获取 LoRA 列表失败：{e}", f"Failed to fetch LoRAs: {e}")
+        )
+
+
 @app.get("/api/dt-status")
 def dt_status(request: Request, base_url: str = "", config_id: str = "", db: Session = Depends(get_db)):
     """Draw Things 在线状态检测（配置页显示在线徽标）。

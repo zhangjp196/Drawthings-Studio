@@ -305,8 +305,12 @@ def _migrate():
             "ref_video": "INTEGER DEFAULT 0",
             "prompt_lang_image": "VARCHAR(10) DEFAULT 'default'",
             "prompt_lang_video": "VARCHAR(10) DEFAULT 'default'",
+            "generation_image": "JSON DEFAULT '{}'",
+            "generation_video": "JSON DEFAULT '{}'",
         },
         "chapters": {
+            "negative_prompt": "TEXT DEFAULT ''",
+            "generation_options": "JSON DEFAULT '{}'",
             "width": "INTEGER DEFAULT 0",
             "height": "INTEGER DEFAULT 0",
             "seconds": "INTEGER DEFAULT 0",

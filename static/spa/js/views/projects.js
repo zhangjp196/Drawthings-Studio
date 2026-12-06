@@ -6,14 +6,13 @@ Views.projects = {
     <div class="page">
       <div class="ds-page-head">
         <div>
-          <div class="ds-eyebrow">{{ I18N.t('nav.groupCreate') }}</div>
           <h1>{{ kindTitle }}</h1>
-          <p class="ds-page-sub">{{ I18N.t('proj.total', total) }} · {{ I18N.t('home.recentDesc') }}</p>
+          <p class="ds-page-sub">{{ I18N.t('proj.total', total) }}</p>
         </div>
         <div class="ds-page-actions">
           <div class="ds-segment">
-            <button type="button" :class="{ on: f.kind === 'comic' }" @click="switchKind('comic')">🖼 {{ I18N.t('nav.studioComic') }}</button>
-            <button type="button" :class="{ on: f.kind === 'drama' }" @click="switchKind('drama')">🎬 {{ I18N.t('nav.studioDrama') }}</button>
+            <button type="button" :class="{ on: f.kind === 'comic' }" @click="switchKind('comic')"><ds-icon name="image" /> {{ I18N.t('nav.studioComic') }}</button>
+            <button type="button" :class="{ on: f.kind === 'drama' }" @click="switchKind('drama')"><ds-icon name="video" /> {{ I18N.t('nav.studioDrama') }}</button>
           </div>
           <el-button type="primary" @click="openNew">{{ I18N.t('wb.newProject') }}</el-button>
         </div>
@@ -48,7 +47,7 @@ Views.projects = {
           <div class="pc-thumb">
             <img v-if="row.first_image_url" :src="row.first_image_url" :alt="row.title || ''"
                  loading="lazy" decoding="async">
-            <span v-else class="pc-ph">{{ row.kind === 'comic' ? '🖼' : '🎬' }}</span>
+            <span v-else class="pc-ph"><ds-icon :name="row.kind === 'comic' ? 'image' : 'video'" /></span>
           </div>
           <div class="pc-body">
             <div class="pc-tags">

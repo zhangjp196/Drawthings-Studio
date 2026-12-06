@@ -11,6 +11,7 @@ Views.microWork = {
     MicroSessionList: Views.microSessionList,
     MicroChat: Views.microChat,
     MicroWorksGallery: Views.microWorksGallery,
+    MicroFlow: Views.microFlow,
   },
   props: ['id', 'sid'],
   template: `
@@ -19,13 +20,14 @@ Views.microWork = {
         <div>
           <el-tag size="small" :type="tagType" effect="plain">{{ tagLabel }}</el-tag>
           <h1 class="ptitle">{{ data.work.title || I18N.t('mw.unnamedWork') }}</h1>
-          <p class="meta muted">{{ I18N.t('p.metaLlm', data.work.llm_name) }} · {{ I18N.t('p.metaDt', data.work.dt_name || I18N.t('mw.dtNone')) }}</p>
         </div>
         <div class="proj-head-actions">
-          <el-button @click="openCfg">⚙ {{ I18N.t('mw.options') }}</el-button>
+          <el-button @click="openCfg"><ds-icon name="settings" /> {{ I18N.t('mw.options') }}</el-button>
           <el-button @click="router.push('/micro')">{{ I18N.t('p.back') }}</el-button>
         </div>
       </div>
+
+      <micro-flow :data="data" :work-id="id" @configure="openCfg" @sessions="openFlowSessions" @tasks="openFlowTasks" />
 
       <el-tabs v-model="tab" class="mc-tabs">
       <el-tab-pane :label="I18N.t('mw.tabChat')" name="chat">
@@ -273,6 +275,13 @@ Views.microWork = {
       }
     }
 
+    function openFlowSessions() {
+      tab.value = 'chat';
+      setSide(false);
+      if (!data.value.sessions.length) openSess();
+    }
+    function openFlowTasks() { Tasks.ui.centerOpen = true; }
+
     function pick(sid) {
       if (sid === props.sid) return;
       router.push(`/micro/${props.id}/${sid}`);
@@ -357,7 +366,7 @@ Views.microWork = {
       sessDlg, sessTitle, createSess, renameDlg, renameTitle, askRename, doRename, delSess,
       cfgBusy, cfgDlg, openCfg, cfg, imgChoices, vidChoices, saveCfg, MODEL_NONE,
       lb, openLb, tagLabel, tagType,
-      router, pick, openSess, load,
+      router, pick, openSess, load, openFlowSessions, openFlowTasks,
     };
   },
 };

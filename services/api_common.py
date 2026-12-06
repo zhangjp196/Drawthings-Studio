@@ -48,6 +48,7 @@ def _chapter_view(ch) -> dict:
         "summary": ch.summary or "",
         "description": ch.description,
         "prompt": ch.prompt,
+        "negative_prompt": getattr(ch, "negative_prompt", "") or "",
         "width": ch.width or 0,
         "height": ch.height or 0,
         "seconds": ch.seconds or 0,
@@ -83,6 +84,8 @@ def _dt_view(c) -> dict:
         "ref_video": int(getattr(c, "ref_video", 0) or 0),  # 视频支持参考图片（图生视频）
         "prompt_lang_image": norm_prompt_lang(getattr(c, "prompt_lang_image", "default")),
         "prompt_lang_video": norm_prompt_lang(getattr(c, "prompt_lang_video", "default")),
+        "generation_image": getattr(c, "generation_image", None) or {},
+        "generation_video": getattr(c, "generation_video", None) or {},
         "created_at": c.created_at,
     }
 
@@ -151,7 +154,18 @@ def _dt_gen_fields(body: dict, lang: str = "zh") -> dict:
             return 1 if v else 0
         return 1 if str(v or "").strip().lower() in ("1", "true", "yes", "on") else 0
 
+    from services.drawthings_options import validate_generation_options
+
+    generation = {}
+    for key in ("generation_image", "generation_video"):
+        if key in body:
+            try:
+                generation[key] = validate_generation_options(body[key])
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=f"{key}: {exc}") from exc
+
     return {
+        **generation,
         "model_image": model_image,
         "model_video": model_video,
         # 能力开关：模型已在功能级选择，配置只声明「支持参考图片」
