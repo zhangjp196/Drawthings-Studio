@@ -140,12 +140,13 @@
       const path = () => router.currentRoute.value.path;
       function studioMatch(kind) {
         if (path() === '/projects') return (router.currentRoute.value.query.kind || '') === kind;
-        return path().startsWith('/' + (kind === 'comic' ? 'comic' : 'drama') + '/');
+        return path().startsWith('/' + kind + '/');
       }
       const navs = [
         { to: '/',                    ico: 'home',  key: 'nav.workspace',   match: () => path() === '/' },
         { to: '/projects?kind=comic', ico: 'comic', key: 'nav.studioComic', match: () => studioMatch('comic') },
         { to: '/projects?kind=drama', ico: 'drama', key: 'nav.studioDrama', match: () => studioMatch('drama') },
+        { to: '/projects?kind=novel', ico: 'novel', key: 'nav.studioNovel', match: () => studioMatch('novel') },
         { to: '/micro',                ico: 'quick', key: 'nav.quick',       match: () => path().startsWith('/micro') },
         { to: '/configs',              ico: 'settings', key: 'nav.settings',    match: () => path().startsWith('/configs') },
       ];
@@ -160,10 +161,12 @@
           const k = router.currentRoute.value.query.kind;
           if (k === 'comic') return I18N.t('nav.studioComic');
           if (k === 'drama') return I18N.t('nav.studioDrama');
+          if (k === 'novel') return I18N.t('nav.studioNovel');
           return I18N.t('nav.studio');
         }
         if (p.startsWith('/comic/')) return I18N.t('nav.studioComic');
         if (p.startsWith('/drama/')) return I18N.t('nav.studioDrama');
+        if (p.startsWith('/novel/')) return I18N.t('nav.studioNovel');
         if (p.startsWith('/new')) return I18N.t('nav.newProject');
         if (p.startsWith('/micro')) return I18N.t('nav.quick');
         if (p.startsWith('/configs')) return I18N.t('nav.settings');
@@ -189,6 +192,7 @@
           { group: g1, ico: 'home',  label: I18N.t('nav.workspace'),   to: '/' },
           { group: g1, ico: 'comic', label: I18N.t('nav.studioComic'), to: '/projects?kind=comic' },
           { group: g1, ico: 'drama', label: I18N.t('nav.studioDrama'), to: '/projects?kind=drama' },
+          { group: g1, ico: 'novel', label: I18N.t('nav.studioNovel'), to: '/projects?kind=novel' },
           { group: g1, ico: 'quick', label: I18N.t('nav.quick'),       to: '/micro' },
           { group: g1, ico: 'settings', label: I18N.t('nav.settings'),    to: '/configs' },
           { group: g2, ico: 'plus', label: I18N.t('proj.newDlgComic'), to: '/new/comic' },
