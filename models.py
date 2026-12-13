@@ -89,11 +89,13 @@ class Project(Base):
     __tablename__ = "projects"
 
     id = Column(String(12), primary_key=True)
-    kind = Column(String(10), nullable=False)  # comic | drama
+    kind = Column(String(10), nullable=False)  # comic | drama | novel
     title = Column(String(200), default="")  # 标题（作品名，可编辑）
     origin = Column(Text, nullable=False)  # 主题（一句话创意）
     llm_config_id = Column(String(12), ForeignKey("llm_configs.id"), nullable=False)
-    drawthings_config_id = Column(String(12), ForeignKey("drawthing_configs.id"), nullable=False)
+    drawthings_config_id = Column(
+        String(12), ForeignKey("drawthing_configs.id"), nullable=True
+    )  # 小说（novel）项目不使用 DrawThings：NULL
     dt_model_image = Column(String(200), default="")  # 功能级模型：本项目出图模型（空=跟随 DrawThings 配置）
     dt_model_video = Column(
         String(200), default=""
@@ -185,6 +187,7 @@ class Chapter(Base):
     title = Column(String(200), default="")
     summary = Column(Text, default="")  # 大纲里的每章主题摘要（规划用，供后续章节保持一致）
     description = Column(Text, default="")  # 剧本描述（章节页「生成剧本」产出的详细剧本）
+    content = Column(Text, default="")  # 小说线：章节正文（仅 novel 项目使用；comic/drama 恒为空）
     prompt = Column(Text, default="")  # 出图/出视频提示词
     negative_prompt = Column(Text, default="")  # 不希望生成的内容
     generation_options = Column(JSON, default=dict)  # 剧本规划时选择的生成参数

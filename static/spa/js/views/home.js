@@ -12,6 +12,7 @@ Views.home = {
         <el-radio-group v-model="newKind" size="small">
           <el-radio-button value="comic">{{ I18N.t('proj.comic') }}</el-radio-button>
           <el-radio-button value="drama">{{ I18N.t('proj.drama') }}</el-radio-button>
+          <el-radio-button value="novel">{{ I18N.t('proj.novel') }}</el-radio-button>
         </el-radio-group>
         <router-link to="/micro" class="wb-action">{{ I18N.t('wb.newMicro') }}</router-link>
         <router-link to="/configs" class="wb-action">{{ I18N.t('wb.settings') }}</router-link>
@@ -26,13 +27,13 @@ Views.home = {
             <div v-for="p in projects" :key="p.id" class="ds-card" role="button" tabindex="0" @click="open(p)" @keydown.enter.prevent="open(p)" @keydown.space.prevent="open(p)">
               <div class="ds-card-media">
                 <img v-if="p.first_image_url" :src="p.first_image_url" :alt="p.title || p.origin" loading="lazy" decoding="async">
-                <span v-else class="ds-card-ph"><ds-icon :name="p.kind === 'comic' ? 'comic' : 'drama'" /></span>
+                <span v-else class="ds-card-ph"><ds-icon :name="kindIcon(p.kind)" /></span>
               </div>
               <div class="ds-card-body">
                 <div class="ds-card-title">{{ p.title || p.origin }}</div>
                 <div class="ds-card-meta">
-                  <el-tag size="small" :type="p.kind === 'comic' ? 'primary' : 'success'" effect="light">
-                    {{ p.kind === 'comic' ? I18N.t('proj.comic') : I18N.t('proj.drama') }}
+                  <el-tag size="small" :type="kindTag(p.kind)" effect="light">
+                    {{ kindLabel(p.kind) }}
                   </el-tag>
                   <span>{{ p.chapter_count }} · {{ (p.updated_at || '').slice(0, 10) }}</span>
                 </div>
@@ -62,11 +63,12 @@ Views.home = {
       loadErr.value = '';
       try {
         const qs = new URLSearchParams({ page: 1, size: 6, sort: 'active' });
-        const [c, d] = await Promise.all([
+        const [c, d, n] = await Promise.all([
           API.get('/api/comics?' + qs),
           API.get('/api/dramas?' + qs),
+          API.get('/api/novels?' + qs),
         ]);
-        const all = [...(c.projects || []), ...(d.projects || [])];
+        const all = [...(c.projects || []), ...(d.projects || []), ...(n.projects || [])];
         all.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
         projects.value = all.slice(0, 6);
       } catch (e) {
@@ -77,8 +79,14 @@ Views.home = {
       }
     }
     function retry() { load(); }
-    function open(p) { router.push(p.kind === 'comic' ? '/comic/' + p.id : '/drama/' + p.id); }
+    function open(p) {
+      if (p.kind === 'novel') return router.push('/novel/' + p.id);
+      router.push(p.kind === 'comic' ? '/comic/' + p.id : '/drama/' + p.id);
+    }
+    const kindIcon = (k) => (k === 'novel' ? 'novel' : k === 'comic' ? 'comic' : 'drama');
+    const kindTag = (k) => (k === 'novel' ? 'warning' : k === 'comic' ? 'primary' : 'success');
+    const kindLabel = (k) => I18N.t(k === 'novel' ? 'proj.novel' : k === 'comic' ? 'proj.comic' : 'proj.drama');
     onMounted(load);
-    return { projects, loading, loadErr, newKind, goNew, open, retry };
+    return { projects, loading, loadErr, newKind, goNew, open, retry, kindIcon, kindTag, kindLabel };
   },
 };

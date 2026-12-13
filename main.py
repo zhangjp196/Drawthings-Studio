@@ -36,7 +36,16 @@ from config_store import ConfigStore
 from db import engine, get_db, init_db
 from i18n import L
 from paths import APP_NAME, env_int, resource_root
-from services import api_comic, api_drama, api_maintenance, api_micro, api_tasks, port_util, task_manager
+from services import (
+    api_comic,
+    api_drama,
+    api_maintenance,
+    api_micro,
+    api_novel,
+    api_tasks,
+    port_util,
+    task_manager,
+)
 from services.agent import make_httpx_client
 from services.api_common import (
     MEDIA_DIR,
@@ -84,6 +93,7 @@ app = FastAPI(title=APP_NAME, lifespan=_lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=500)  # HTML/CSS/JS 压缩，减少传输体积
 app.include_router(api_comic.router)  # 漫画 API（/api/comics/*）
 app.include_router(api_drama.router)  # 短剧 API（/api/dramas/*）
+app.include_router(api_novel.router)  # 小说 API（/api/novels/*）
 app.include_router(api_micro.router)  # 微创作 API（/api/micro/*）
 app.include_router(api_maintenance.router)  # 数据维护（/api/maintenance/*）
 app.include_router(api_tasks.router)  # 全局任务中心（/api/tasks/*）

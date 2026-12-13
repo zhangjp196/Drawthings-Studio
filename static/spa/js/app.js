@@ -19,6 +19,7 @@
   };
   iconPaths.image = iconPaths.comic;
   iconPaths.video = iconPaths.drama;
+  iconPaths.novel = iconPaths.file;
   iconPaths.sparkle = iconPaths.quick;
   iconPaths.sun = iconPaths.light;
   iconPaths.moon = iconPaths.dark;

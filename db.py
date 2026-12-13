@@ -293,7 +293,8 @@ def _migrate_micro_structure() -> None:
 def _needs_migration() -> bool:
     """判断本次启动是否会做**结构性**迁移（不可逆的那些）。
 
-    结构性 = 删列（DROP COLUMN）、微创作表改名重建。纯 ADD COLUMN / 一次性数据修正
+    结构性 = 删列（DROP COLUMN）、微创作表改名重建、projects.drawthings_config_id 可空重建。
+    纯 ADD COLUMN / 一次性数据修正
     不算——那些都可逆或不丢数据，不值得每次启动都留一份备份。
     """
     from sqlalchemy import text
@@ -313,6 +314,11 @@ def _needs_migration() -> bool:
                 sess_cols = {r[1] for r in conn.execute(text("PRAGMA table_info(micro_sessions)"))}
                 if "micro_id" not in sess_cols:
                     return True
+            # ③ projects.drawthings_config_id NOT NULL → 可空（重建表）
+            if "projects" in tables:
+                for r in conn.execute(text("PRAGMA table_info(projects)")):
+                    if r[1] == "drawthings_config_id" and r[3]:
+                        return True
     except Exception:
         return False
     return False
@@ -361,6 +367,7 @@ def _migrate():
             "season_id": "VARCHAR(12)",
             "score": "INTEGER DEFAULT 0",
             "score_note": "VARCHAR(300) DEFAULT ''",
+            "content": "TEXT DEFAULT ''",
         },
         "seasons": {
             "first_image": "VARCHAR(500) DEFAULT ''",
@@ -656,6 +663,51 @@ def _mark_interrupted_streams():
         conn.commit()
 
 
+def _migrate_projects_dt_nullable() -> None:
+    """projects.drawthings_config_id 改为可空（重建表；独立 sqlite3 连接 + 单事务）。
+
+    小说（novel）项目不使用 DrawThings，该列须允许 NULL。SQLite 无法直接修改列的
+    NOT NULL，须按官方「改表结构」配方重建（同 _migrate_micro_structure 的做法）：
+    - `foreign_keys=OFF`：seasons / chapters 持有指向 projects 的外键，开着外键
+      DROP 旧表会直接报错；PRAGMA 在事务内是 no-op，必须在 BEGIN 之前设置。
+    - `legacy_alter_table=ON`：RENAME 时不要改写其他表里指向本表的外键引用。
+
+    幂等：列已可空（或表尚未创建）时直接跳过。索引随旧表删除，init_db 的
+    _indexes() 其后重建（IF NOT EXISTS）。崩溃安全：DDL 事务化，异常整体回滚。
+    """
+    import sqlite3
+
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        ddl = conn.execute(
+            text("SELECT sql FROM sqlite_master WHERE type='table' AND name='projects'")
+        ).scalar()
+    if not ddl or "drawthings_config_id VARCHAR(12) NOT NULL" not in ddl:
+        return
+    new_ddl = ddl.replace("CREATE TABLE projects", "CREATE TABLE projects_new", 1).replace(
+        "drawthings_config_id VARCHAR(12) NOT NULL", "drawthings_config_id VARCHAR(12)", 1
+    )
+    conn = sqlite3.connect(str(DB_PATH), isolation_level=None)  # 手动 BEGIN/COMMIT
+    try:
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute("PRAGMA legacy_alter_table=ON")
+        conn.execute("BEGIN")
+        conn.execute(new_ddl)
+        conn.execute("INSERT INTO projects_new SELECT * FROM projects")
+        conn.execute("DROP TABLE projects")
+        conn.execute("ALTER TABLE projects_new RENAME TO projects")
+        conn.execute("COMMIT")
+    except Exception:
+        try:
+            conn.execute("ROLLBACK")
+        except Exception:
+            pass
+        raise
+    finally:
+        conn.close()
+
+
 def init_db():
     """建表 + 迁移 + 索引。需先 import models 以注册所有表到 metadata。"""
     import models  # noqa: F401  确保模型注册
@@ -665,6 +717,7 @@ def init_db():
     _migrate()
     _migrate_micro_structure()  # 独立连接（见函数 docstring），必须在 _migrate 提交之后
     _migrate_seasons()
+    _migrate_projects_dt_nullable()  # 重建表（见函数 docstring），在 _migrate 补列之后
     _mark_interrupted_streams()
     _indexes()
     _purge_tmp_files()
