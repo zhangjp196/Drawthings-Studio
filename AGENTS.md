@@ -3,7 +3,7 @@
 本文件是给后续开发者 / AI 助手的硬性约定，请先读再改。
 
 ## 项目形态
-- 本地单用户应用：FastAPI（JSON + WebSocket）+ 免构建 Vue 3 / Element Plus SPA；SQLite + 本地媒体文件。
+- 本地单用户应用：FastAPI（JSON API + SSE）+ 免构建 Vue 3 / Element Plus SPA；SQLite + 本地媒体文件。
 - 运行形态：BS（浏览器）/ CS（`python client.py`，pywebview 原生窗口）。
 
 ## 首要约定：漫画 / 短剧刻意分开，不要合并
@@ -18,6 +18,10 @@
   `capabilities`、`drawthings`、`agent`、`db`、`i18n`、`config_store`、`runtime` 等。
   不要往共享层塞类型特有逻辑。
 - 微创作（`/micro`）是第三条独立的轻量线（`services/api_micro.py` + `micro_agent.py`）。
+  作品有创作类型 `work_kind`：`visual`（视觉创作：DrawThings 生成工具照常注册）/
+  `novel`（小说：纯文字创作，不建 DrawThings 客户端、不注册生成工具、不支持重跑生成，
+  全部会话文本可按会话顺序导出 TXT：`GET /api/micro/{work}/text/export`）；
+  旧数据无该字段一律按 visual 处理（`norm_work_kind` / `is_novel_work`）。
 
 ## 短剧术语（drama 专用）
 - 短剧线把「章」称为 **片段（clip）**、把「季」称为 **集（episode）**；漫画线仍用「章 / 季」。
@@ -30,7 +34,7 @@
 ## 分层
 - `main.py` 只做 app 装配、配置/健康检查/SPA 外壳；业务路由在 `services/api_*.py`。
 - 业务逻辑在 `services/pipeline_*.py` / `services/micro_agent.py`；不要在路由里写业务。
-- 长任务（生图/生视频/规划/评分/对话）一律走**后台任务 + WebSocket**：路由只创建 job 并
+- 长任务（生图/生视频/规划/评分/对话）一律走**后台任务 + SSE**：路由只创建 job 并
   `task_manager.spawn`，请求立即返回 `{job_id}`；任务用独立 DB 会话，切页/刷新/断线都不中断。
 - 事件名以 `services/events.py` 为单一来源，前端镜像 `static/spa/js/events.js`，两处同步修改；
   任务实现用 `services/task_manager.publish` 发事件、`publish_job` 发状态快照（任务中心消费）。
@@ -47,3 +51,9 @@
 
 ## 打包
 - `Drawthings Studio.spec` 是打包唯一依据；改打包参数改 spec，不要用额外 CLI 参数。
+
+## 质量关卡
+- 提交前本地跑：`ruff format . && ruff check . && pytest` 以及 `node --test tests/*.js`
+  （CI 用同一关卡；format 必须零 diff，lint 零告警）。
+- 改依赖后重新生成锁定文件：`requirements.txt` 与 `constraints.txt` 的头部注释各有一条
+  再生成命令；CI 用 `-c constraints.txt` 安装，保证与本地/打包环境精确一致。

@@ -1,5 +1,5 @@
-// 全局任务 store + 运行器：任务脱离页面运行，WS 推送进度，切页/刷新不中断。
-// - Tasks.run(url, body, opts)：POST 提交任务 → 订阅 WS → 分发事件；任务结束时 resolve/reject。
+// 全局任务 store + 运行器：任务脱离页面运行，SSE 推送进度，切页/刷新不中断。
+// - Tasks.run(url, body, opts)：POST 提交任务 → 接收 SSE 事件 → 分发事件；任务结束时 resolve/reject。
 // - Tasks.store：任务快照（任务中心读取）；Tasks.cancel(id)：统一取消。
 // 性能要点：
 //  1) 高频 token 事件按动画帧合并为一次回调（流式输出时避免每 token 一次 Markdown 重排 + 强制滚动）；
@@ -65,7 +65,6 @@ window.Tasks = (function () {
     tokenBuf.delete(job.id);
     p.settled = true;
     pending.delete(job.id);
-    WS.unsub(job.id);
     if (job.status === 'cancelled') {
       if (p.onCancelled) { try { p.onCancelled(job); } catch (e) { console.error(e); } }
       p.resolve({ status: 'cancelled', job });
@@ -106,7 +105,6 @@ window.Tasks = (function () {
     const id = res && (res.job_id || res.id);
     if (!id) throw new Error('任务提交失败：缺少 job_id');
     if (opts.onJobId) { try { opts.onJobId(id, res); } catch (e) { console.error(e); } }
-    WS.sub(id);
     return new Promise((resolve, reject) => {
       const p = {
         onEvent: opts.onEvent, onDone: opts.onDone, onError: opts.onError, onCancelled: opts.onCancelled,
@@ -115,6 +113,7 @@ window.Tasks = (function () {
       pending.set(id, p);
       const snap = store.jobs[id];
       if (snap && snap.status && snap.status !== 'running') settle(p, snap); // 极快任务的兜底
+      else refresh(); // SSE 不按任务订阅：主动拉一次快照，避免任务极快开始时漏掉状态
     });
   }
 
@@ -123,7 +122,7 @@ window.Tasks = (function () {
     return start(await API.post(url, body), opts);
   }
 
-  // 表单提交（文档导入等 multipart）：POST 后同样走 WS 订阅与事件分发
+  // 表单提交（文档导入等 multipart）：POST 后同样走 SSE 事件分发
   async function runForm(url, formData, opts = {}) {
     ensure();
     return start(await API.postForm(url, formData), opts);
@@ -139,7 +138,13 @@ window.Tasks = (function () {
     try {
       const d = await API.get('/api/tasks?limit=50');
       (d.jobs || []).forEach(upsert);
-    } catch (e) { /* 首屏失败：等 WS 推送 */ }
+      // 断线/丢事件时也靠快照收尾：任务已结束但没收到最终 job 消息，
+      // 不能让页面里的 await Tasks.run(...) 永远挂着。
+      for (const [id, p] of pending) {
+        const snap = store.jobs[id];
+        if (snap && snap.status && snap.status !== 'running') settle(p, snap);
+      }
+    } catch (e) { /* 首屏失败：等 SSE 推送 */ }
   }
 
   function activeCount() {
@@ -149,12 +154,20 @@ window.Tasks = (function () {
   function ensure() {
     if (inited) return;
     inited = true;
-    WS.onMessage(onMessage);
-    WS.start();
-    WS.subAll(); // 任务中心需要所有任务的状态变化
+    let reconnected = false;
+    SSE.onMessage(onMessage);
+    // 重连后先拉快照，再通知页面刷新（补偿断线期间丢失的事件）
+    SSE.onOpen(() => {
+      refresh();
+      if (reconnected) {
+        window.dispatchEvent(new CustomEvent('dsh:reconnected'));
+      }
+      reconnected = true;
+    });
+    SSE.start();
     refresh();
-    // 兜底：WS 断线期间靠轮询保持任务中心与实际一致
-    setInterval(() => { if (!WS.connected) refresh(); }, 15000);
+    // 兜底：断线或仍有未收尾任务时轮询，防止事件丢失导致一直“运行中”
+    setInterval(() => { if (!SSE.connected || pending.size) refresh(); }, 15000);
   }
 
   return {

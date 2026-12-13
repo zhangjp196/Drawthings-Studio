@@ -20,20 +20,20 @@ os.environ.setdefault("PYDANTIC_DISABLE_PLUGINS", "__all__")
 
 import asyncio
 import hashlib
+import json
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
-from starlette.concurrency import run_in_threadpool
 from starlette.middleware.gzip import GZipMiddleware
 
 from config import data_dir
 from config_store import ConfigStore
-from db import SessionLocal, engine, get_db, init_db
+from db import engine, get_db, init_db
 from i18n import L
 from paths import APP_NAME, env_int, resource_root
 from services import api_comic, api_drama, api_maintenance, api_micro, api_tasks, port_util, task_manager
@@ -63,7 +63,7 @@ async def _lifespan(app: FastAPI):
         "Drawthings Studio 启动：data=%s host=%s port=%s",
         data_dir,
         os.getenv("HOST", "127.0.0.1"),
-        os.getenv("PORT", "8010"),
+        os.getenv("PORT") or "(auto)",
     )
     try:
         yield
@@ -280,17 +280,17 @@ def dt_status(request: Request, base_url: str = "", config_id: str = "", db: Ses
     return {"statuses": {c.id: s for c, s in zip(cfgs, results, strict=True)}}
 
 
-@app.post("/api/configs")
-async def config_create(request: Request, db: Session = Depends(get_db)):
-    lang = _lang(request)
-    body = await _json_body(request)
-    config_type = str(body.get("config_type") or "")
+def _req_name_url(body: dict, lang: str) -> tuple[str, str]:
     name = str(body.get("name") or "").strip()
     base_url = str(body.get("base_url") or "").strip()
     if not name or not base_url:
         raise HTTPException(
             status_code=400, detail=L(lang, "名称和端点地址不能为空", "Name and endpoint URL are required")
         )
+    return name, base_url
+
+
+def _llm_thinking(body: dict, lang: str) -> tuple[str, str]:
     thinking = str(body.get("thinking") or "default").lower()
     if thinking not in ("default", "yes", "no"):
         raise HTTPException(status_code=400, detail=L(lang, "深度思考选项无效", "Invalid thinking option"))
@@ -299,6 +299,25 @@ async def config_create(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=400, detail=L(lang, "思考参数选项无效", "Invalid thinking parameter option")
         )
+    return thinking, thinking_param
+
+
+def _llm_model(body: dict, lang: str) -> str:
+    model = str(body.get("model") or "").strip()
+    if not model:
+        raise HTTPException(
+            status_code=400, detail=L(lang, "LLM 配置需要模型名", "LLM config requires a model name")
+        )
+    return model
+
+
+@app.post("/api/configs")
+async def config_create(request: Request, db: Session = Depends(get_db)):
+    lang = _lang(request)
+    body = await _json_body(request)
+    config_type = str(body.get("config_type") or "")
+    name, base_url = _req_name_url(body, lang)
+    thinking, thinking_param = _llm_thinking(body, lang)
     cs = ConfigStore(db)
     if config_type == "llm":
         try:
@@ -327,11 +346,7 @@ async def config_create(request: Request, db: Session = Depends(get_db)):
             raise HTTPException(status_code=400, detail=msg)
     try:
         if config_type == "llm":
-            model = str(body.get("model") or "").strip()
-            if not model:
-                raise HTTPException(
-                    status_code=400, detail=L(lang, "LLM 配置需要模型名", "LLM config requires a model name")
-                )
+            model = _llm_model(body, lang)
             cs.create_llm(
                 name,
                 base_url,
@@ -360,30 +375,12 @@ async def config_update(request: Request, config_type: str, config_id: str, db: 
     """编辑配置。API Key 留空 = 保持原值不变（列表接口不返回 Key）。"""
     lang = _lang(request)
     body = await _json_body(request)
-    name = str(body.get("name") or "").strip()
-    base_url = str(body.get("base_url") or "").strip()
-    if not name or not base_url:
-        raise HTTPException(
-            status_code=400, detail=L(lang, "名称和端点地址不能为空", "Name and endpoint URL are required")
-        )
+    name, base_url = _req_name_url(body, lang)
     cs = ConfigStore(db)
     try:
         if config_type == "llm":
-            model = str(body.get("model") or "").strip()
-            if not model:
-                raise HTTPException(
-                    status_code=400, detail=L(lang, "LLM 配置需要模型名", "LLM config requires a model name")
-                )
-            thinking = str(body.get("thinking") or "default").lower()
-            if thinking not in ("default", "yes", "no"):
-                raise HTTPException(
-                    status_code=400, detail=L(lang, "深度思考选项无效", "Invalid thinking option")
-                )
-            thinking_param = str(body.get("thinking_param") or "auto").lower()
-            if thinking_param not in ("auto", "reasoning_effort", "enable_thinking"):
-                raise HTTPException(
-                    status_code=400, detail=L(lang, "思考参数选项无效", "Invalid thinking parameter option")
-                )
+            model = _llm_model(body, lang)
+            thinking, thinking_param = _llm_thinking(body, lang)
             raw_key = body.get("api_key")
             extra = {}
             try:
@@ -551,87 +548,64 @@ def health():
     return {
         "ok": True,
         "app": port_util.APP_MARKER,
-        "port": env_int("PORT", port_util.DEFAULT_PORT),
+        "port": env_int("PORT", 0),
         "data": os.path.realpath(str(data_dir)),
     }
 
 
-# ---------------- 任务事件总线（WebSocket） ----------------
-def _load_snapshots(all_on: bool, ids: set[str]) -> list:
-    """在线程里查库：WS 订阅时的一次性快照查询是同步 SQLAlchemy，
-    放进事件循环会阻塞心跳与其它连接，交给线程池执行。"""
-    db = SessionLocal()
-    try:
-        return api_tasks.active_snapshots(db, 100) if all_on else api_tasks.snapshots_for(db, ids)
-    finally:
-        db.close()
+# ---------------- 任务事件总线（SSE） ----------------
+@app.get("/api/events")
+async def sse_events(request: Request):
+    """任务事件流（Server-Sent Events）。
 
-
-@app.websocket("/ws")
-async def ws_events(websocket: WebSocket):
-    """任务事件总线：订阅任务后接收 progress / chapter / score / token / tool 等事件。
-
-    协议（JSON）：
-      客户端 → {"type":"sub","jobs":["id1","*"]} / {"type":"unsub","jobs":[...]} / {"type":"ping"}
-      服务端 → {"type":"hello"|"ping"|"pong"} / {"type":"job","job":{...}} /
-               {"type":"event","job":id,"event":name,"data":{...}}
-    `"*"` 订阅全部任务状态（任务中心用）；普通任务事件只推给显式订阅的 id。
+    所有任务快照与 token/progress 等事件统一广播；前端用 EventSource 接收。
+    相比 WebSocket：单向推送更贴合本场景，浏览器原生自动重连，HTTP 链路也更稳。
+    每 15s 发一条 ping 事件，既保活也让前端能识别半开连接。
     """
-    await websocket.accept()
-    queue = task_manager.subscribe()
-    subs: set[str] = set()
-    all_jobs = {"on": False}
-    send_lock = asyncio.Lock()
 
-    async def send(payload: dict) -> None:
-        async with send_lock:
-            await websocket.send_json(payload)
-
-    async def receiver() -> None:
-        try:
-            while True:
-                msg = await websocket.receive_json()
-                typ = str(msg.get("type") or "")
-                ids = [str(x) for x in (msg.get("jobs") or [])]
-                if typ == "sub":
-                    if "*" in ids:
-                        all_jobs["on"] = True
-                    subs.update(x for x in ids if x != "*")
-                    snaps = await run_in_threadpool(_load_snapshots, all_jobs["on"], set(subs))
-                    for s in snaps:
-                        await send({"type": "job", "job": s})
-                elif typ == "unsub":
-                    if "*" in ids:
-                        all_jobs["on"] = False
-                    subs.difference_update(x for x in ids if x != "*")
-                elif typ == "ping":
-                    await send({"type": "pong"})
-        except Exception:
-            pass  # 连接关闭：主循环会感知并清理
-
-    recv_task = asyncio.create_task(receiver())
+    last_id = 0
     try:
-        await send({"type": "hello"})
-        while True:
-            try:
-                msg = await asyncio.wait_for(queue.get(), timeout=15)
-            except TimeoutError:
-                await send({"type": "ping"})  # 心跳：保持连接不被中间层断开
-                continue
-            if msg.get("type") == "event":
-                if msg.get("job") in subs:
-                    await send(msg)
-            elif msg.get("type") == "job":
-                job = msg.get("job") or {}
-                if all_jobs["on"] or job.get("id") in subs:
-                    await send(msg)
-    except WebSocketDisconnect:
-        pass
-    except Exception:
-        pass
-    finally:
-        recv_task.cancel()
-        task_manager.unsubscribe(queue)
+        last_id = max(0, int(request.headers.get("last-event-id", "0")))
+    except (TypeError, ValueError):
+        last_id = 0
+
+    async def stream():
+        sent = last_id
+        queue = task_manager.subscribe()
+        try:
+            yield "retry: 2000\n\n"
+            # 先补发断线期间缓存的事件；订阅已建立，补发期间的新事件仍在 queue 里。
+            for msg in task_manager.events_since(last_id):
+                sent = max(sent, int(msg["id"]))
+                yield f"id: {msg['id']}\ndata: {json.dumps(msg, ensure_ascii=False)}\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    msg = await asyncio.wait_for(queue.get(), timeout=15)
+                except TimeoutError:
+                    yield 'data: {"type":"ping"}\n\n'
+                    continue
+                event_id = int(msg.get("id", 0))
+                if event_id and event_id <= sent:
+                    continue  # 补发阶段已经从历史里发过
+                if event_id:
+                    sent = event_id
+                    yield f"id: {event_id}\ndata: {json.dumps(msg, ensure_ascii=False)}\n\n"
+                else:
+                    yield f"data: {json.dumps(msg, ensure_ascii=False)}\n\n"
+        finally:
+            task_manager.unsubscribe(queue)
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )
 
 
 # ---------------- SPA 外壳 ----------------
@@ -672,11 +646,11 @@ if __name__ == "__main__":
 
     # CS 桌面客户端以 RELOAD=0 拉起本进程（生产模式）；开发时可用 RELOAD=1 python main.py。
     # 默认只绑 127.0.0.1（本地单用户，不对外；如需局域网访问可显式设 HOST=0.0.0.0）。
-    # 端口自适应（先复用已运行实例，再顺延）见 services/port_util.py；实际端口写入 data/.server.port。
+    # 端口自适应（先复用已运行实例；未设 PORT 时由 OS 自动分配、不占小端口）见 services/port_util.py。
     _reload = _os.getenv("RELOAD", "0") == "1"
     port_util.serve(
         "main:app" if _reload else app,
         host=_os.getenv("HOST", "127.0.0.1"),
-        preferred=env_int("PORT", port_util.DEFAULT_PORT),
+        preferred=port_util.preferred_port(),
         reload=_reload,
     )

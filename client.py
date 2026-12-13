@@ -15,7 +15,7 @@
 开发运行：
     pip install pywebview
     python client.py            # 自动起服务 + 开原生窗口
-    HOST=127.0.0.1 PORT=8010 python client.py   # 可选覆盖
+    HOST=127.0.0.1 PORT=8010 python client.py   # 可选覆盖（不设 PORT 时由 OS 自动分配端口）
 """
 
 import base64
@@ -25,14 +25,14 @@ import sys
 import time
 from pathlib import Path
 
-from paths import APP_NAME, data_dir, env_int, frozen, resource_root
+from paths import APP_NAME, data_dir, frozen, resource_root
 from services import port_util
 from services.logging_setup import setup_logging
 
 setup_logging()
 
 HOST = os.getenv("HOST", "127.0.0.1")
-PREFERRED_PORT = env_int("PORT", port_util.DEFAULT_PORT)  # 首选端口；被占用时服务端会顺延
+PREFERRED_PORT = port_util.preferred_port()  # 首选端口；未设 PORT 时为 0（自动模式，由 OS 分配）
 APP_TITLE = APP_NAME
 
 # 单实例锁：记录 PID，供二次启动检测（放数据目录，源码/打包模式位置一致）
@@ -185,7 +185,7 @@ class DesktopClient:
 
     # ---- 服务探测 / 生命周期 ----
     def discover(self) -> int | None:
-        """找正在运行的**自家**实例（端口文件优先，其次顺延扫描）；找到即记录实际端口。
+        """找正在运行的**自家**实例（端口文件优先；显式指定 PORT 时再顺延扫描）；找到即记录实际端口。
 
         除 `app` 标记外还比对数据目录：同一台机器上别的 checkout / 别的 `DATA_DIR`
         的实例不算「已经就绪」，否则窗口会连到另一套数据上。
@@ -205,10 +205,11 @@ class DesktopClient:
             {
                 "RELOAD": "0",
                 "HOST": HOST,
-                "PORT": str(PREFERRED_PORT),
                 "PARENT_PID": str(os.getpid()),
             }
         )  # 服务端据此监视本客户端存活
+        if PREFERRED_PORT > 0:
+            env["PORT"] = str(PREFERRED_PORT)  # 显式指定首选端口；未指定时由服务端自动分配
         if frozen():
             cmd, cwd = [sys.executable, "--server"], str(Path.home())
         else:
@@ -298,10 +299,14 @@ def main() -> int:
     if client.discover() is None:
         client.start_server()
         if not client.wait_ready():
-            last = PREFERRED_PORT + port_util.PORT_SPAN - 1
             _log(
-                f"Failed to start local service (no instance on {HOST}:{PREFERRED_PORT}-{last}). "
-                "You can try manually first: python main.py"
+                f"Failed to start local service (no instance found on {HOST}"
+                + (
+                    f":{PREFERRED_PORT}-{PREFERRED_PORT + port_util.PORT_SPAN - 1}"
+                    if PREFERRED_PORT > 0
+                    else ""
+                )
+                + "). You can try manually first: python main.py"
             )
             if sys.platform == "darwin":
                 _macos_osascript(

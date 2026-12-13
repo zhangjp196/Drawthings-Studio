@@ -84,7 +84,7 @@ def _load_snapshots(
 
 
 def snapshots_for(db: Session, ids: set[str]) -> list[dict]:
-    """按 id 集合取快照（WS 订阅时回推当前状态）。"""
+    """按 id 集合取快照（SSE 连接时回推当前状态）。"""
     if not ids:
         return []
     ids = set(ids)

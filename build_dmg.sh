@@ -18,7 +18,11 @@ APP="dist/${APP_NAME}.app"
 DMG="dist/${APP_NAME}.dmg"
 STAGE="build/dmg"
 RW_DMG="build/rw.dmg"
-MOUNT_POINT="/Volumes/${APP_NAME}"
+
+# macOS 26+ 上 `hdiutil create -srcfolder` / `-format UDRW` 已失效（报「目录非空」/「操作不被允许」），
+# 改用 diskutil：先建空白 RAW 映像 → 挂载 → 拷内容 → 转 UDZO。
+# 卷名由挂载点决定（默认 "untitled"），故用 DMG_VOLUME_NAME 显式指定可改名的卷。
+VOLUME_NAME="${DMG_VOLUME_NAME:-$APP_NAME}"
 
 # ---- 1/5 打包 .app ----
 if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
@@ -41,22 +45,40 @@ fi
 
 # ---- 3/5 准备 DMG 内容（.app + /Applications 替身）----
 echo "==> 3/5 准备内容"
-rm -rf "$STAGE" "$RW_DMG"
+rm -rf "$STAGE"
 mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 xattr -cr "$STAGE" 2>/dev/null || true  # 去掉扩展属性，避免带进 DMG
 
 # ---- 4/5 生成 DMG ----
+# 统一走「空白 RAW → 挂载 → 拷内容 → 转 UDZO」：不依赖已失效的 hdiutil create -srcfolder。
+echo "==> 4/5 生成 DMG（压缩）"
+rm -rf "$RW_DMG" "$DMG"
+APP_SIZE_MB=$(du -sm "$STAGE" | cut -f1)
+RAW_SIZE_MB=$(( APP_SIZE_MB + 64 ))  # 留余量：文件系统元数据 + .DS_Store 等
+
+# 4a. 空白 RAW 映像（diskutil 唯一可靠的建映像入口）
+diskutil image create blank --size "${RAW_SIZE_MB}mb" --format RAW "$RW_DMG" >/dev/null
+
+# 4b. 挂载并拷入内容（.app + /Applications 替身）
+#     挂到固定临时挂载点：默认会挂成 /Volumes/untitled，多块残留映像时会串号。
+MOUNT_POINT="/tmp/.dmg_mount_$$"
+ATTACH_OUT=$(diskutil image attach "$RW_DMG" -mountpoint "$MOUNT_POINT" 2>&1) \
+  || { echo "❌ 挂载失败：$ATTACH_OUT" >&2; exit 1; }
+[[ -d "$MOUNT_POINT" ]] || { echo "❌ 未能定位挂载点 $MOUNT_POINT" >&2; exit 1; }
+trap 'diskutil eject "$MOUNT_POINT" >/dev/null 2>&1 || true' EXIT
+
+cp -R "$STAGE/." "$MOUNT_POINT/"
+# 卷名：attach 指定不了名字，拷完直接改卷标（APFS/HFS+ 均支持）；改名后挂载点不变。
+diskutil rename "$MOUNT_POINT" "$VOLUME_NAME" >/dev/null 2>&1 \
+  || echo "   ⚠️ 卷名改为「$VOLUME_NAME」失败，挂载后仍显示默认名"
+
+# 4c. 可选：Finder 摆位（需授予「自动化」权限；失败不影响产物）
 if [[ "${DMG_LAYOUT:-0}" == "1" ]]; then
-  # 4a. 可写临时 DMG → Finder 摆位 → 压缩转换
-  echo "==> 4/5 生成 DMG（含 Finder 布局）"
-  hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDRW -fs HFS+ "$RW_DMG" >/dev/null
-  [[ -d "$MOUNT_POINT" ]] && hdiutil detach "$MOUNT_POINT" -force >/dev/null 2>&1 || true
-  hdiutil attach "$RW_DMG" -readwrite -noverify -noautoopen >/dev/null
   osascript <<APPLESCRIPT || echo "   ⚠️ Finder 布局失败（可能未授予自动化权限），已跳过"
 tell application "Finder"
-  tell disk "$APP_NAME"
+  tell disk "$VOLUME_NAME"
     open
     set current view of container window to icon view
     set toolbar visible of container window to false
@@ -75,16 +97,20 @@ tell application "Finder"
 end tell
 APPLESCRIPT
   sync
-  hdiutil detach "$MOUNT_POINT" -force >/dev/null 2>&1 || true
-  rm -f "$DMG"
-  hdiutil convert "$RW_DMG" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/null
-  rm -f "$RW_DMG"
-else
-  echo "==> 4/5 生成 DMG（压缩）"
-  rm -f "$DMG"
-  hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" \
-    -ov -format UDZO -imagekey zlib-level=9 "$DMG" >/dev/null
 fi
+
+# 4d. 卸载 → 转成压缩 UDZO（分发用只读映像）
+#     必须等卷真正卸载完再转换：卷还挂着时 diskutil 会报「资源暂时不可用」。
+for _ in 1 2 3 4 5; do
+  diskutil eject "$MOUNT_POINT" >/dev/null 2>&1 || true
+  [[ -d "$MOUNT_POINT" ]] || break
+  sleep 1
+done
+[[ -d "$MOUNT_POINT" ]] && { echo "❌ 卷未能卸载，无法转换 UDZO" >&2; exit 1; }
+trap - EXIT
+diskutil image create from --format UDZO "$RW_DMG" "$DMG" >/dev/null \
+  || { echo "❌ 转换 UDZO 失败" >&2; exit 1; }
+rm -f "$RW_DMG"
 
 # ---- 5/5 校验 + 可选公证 ----
 echo "==> 5/5 校验 + 公证"

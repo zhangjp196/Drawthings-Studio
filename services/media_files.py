@@ -257,6 +257,15 @@ def export_pdf(title: str, fallback: str, files: list[tuple[Path, bool]]) -> tup
     return str(ppath), fname
 
 
+def export_text(title: str, fallback: str, text: str) -> tuple[str, str]:
+    """把合并后的小说文本写成 TXT 文件（微创作「小说」作品导出）。"""
+    base = safe_file_base(title or fallback, fallback)
+    fname = f"{base}_novel.txt"
+    tpath = export_dir() / fname
+    tpath.write_text(text or "", encoding="utf-8")
+    return str(tpath), fname
+
+
 __all__ = [
     "cleanup_message_media",
     "is_video_url",
@@ -271,4 +280,5 @@ __all__ = [
     "save_images_pdf",
     "export_zip",
     "export_pdf",
+    "export_text",
 ]

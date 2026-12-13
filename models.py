@@ -116,6 +116,7 @@ class Project(Base):
         String(20), default="planning"
     )  # planning|chaptered（无「完结/锁定」态：作品始终可继续编辑生成）
     global_prompt = Column(Text, default="")  # 全局要求（风格 + 要点/约束）：注入到每次 LLM 调用
+    characters = Column(Text, default="")  # 全局角色（JSON：id/name/description/image），全季共享
     res_width = Column(Integer, default=0)  # 默认分辨率宽（0=跟随智能体/出图端）
     res_height = Column(Integer, default=0)  # 默认分辨率高（0=跟随智能体/出图端）
     auto_score = Column(
@@ -142,8 +143,8 @@ class Season(Base):
     """季（篇章/弧）：统一世界观下的独立故事段（类似七龙珠的赛亚人篇/弗利萨篇）。
 
     一个项目下可有多个季；每季有自己的 大纲 / 新增角色 / 章节数量设定 / 章节。
-    项目层的 global_prompt（全局要求）为全局共享；**角色只挂在季上**（无项目层核心角色），
-    后一季生成角色时会沿用前面各季已建立的人物。
+    项目层的 global_prompt（全局要求）与 characters（全局角色）为全局共享；
+    季角色只保存该季新增、且不在全局角色中的人物。
     季内章节按 Chapter.index（扁平全局序号）连续排列，季内展示序号由分组位置计算。
     """
 
@@ -205,6 +206,9 @@ class MicroWork(Base):
     一个作品下存在**多个独立会话**（各自独立的历史对话）。
     配置（LLM / DrawThings / 产出类型 / 负向提示词）随作品保存，供其下所有会话共用；
     drawthings_config_id 为空 = 纯对话模式。
+
+    work_kind = 创作类型：visual（视觉创作：图片/视频，默认）| novel（小说：纯文字创作，
+    不使用 DrawThings，生成工具不注册；作品文本可整体导出 TXT）。
     """
 
     __tablename__ = "micro_works"
@@ -212,6 +216,7 @@ class MicroWork(Base):
     id = Column(String(12), primary_key=True)
     title = Column(String(200), default="")  # 作品标题（留空自动取）
     llm_config_id = Column(String(12), nullable=False)
+    work_kind = Column(String(10), default="visual")  # 创作类型：visual | novel
     drawthings_config_id = Column(String(12), default="")  # 空 = 纯对话
     dt_model_image = Column(String(200), default="")  # 功能级模型：本作品出图模型（空=跟随 DrawThings 配置）
     dt_model_video = Column(

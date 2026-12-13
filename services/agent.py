@@ -8,14 +8,19 @@ base_url / api_key / model 来自用户所选的 LLMConfig。
 """
 
 import base64
+import json
+import logging
 import threading
 from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
 import httpx2
+from httpx2 import HTTPStatusError, TimeoutException, TransportError
+from json_repair import loads as repair_json_loads
 from pydantic import BaseModel
 from pydantic_ai import Agent, ModelSettings
+from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
 from pydantic_ai.messages import (
     ImageUrl,
     ModelMessage,
@@ -28,8 +33,12 @@ from pydantic_ai.messages import (
 from pydantic_ai.models import Model
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.retries import AsyncHTTPX2TenacityTransport, RetryConfig, wait_retry_after
+from tenacity import retry_if_exception_type, stop_after_attempt
 
 from models import LLMConfig
+
+from .llm_options import compress_text, context_limit_from_error, estimate_tokens
 
 _LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "0.0.0.0", "::1")
 
@@ -111,6 +120,33 @@ def llm_model_settings(cfg: LLMConfig) -> ModelSettings | None:
     return ModelSettings(**settings) if settings else None
 
 
+_RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+
+
+def _retryable_response(response) -> None:
+    """仅把限流/服务端 5xx 转成异常交给 tenacity；4xx 保持原样。"""
+    if response.status_code in _RETRYABLE_STATUS:
+        response.raise_for_status()
+
+
+def _llm_http_client(trust_env: bool) -> httpx2.AsyncClient:
+    """带网络抖动重试的 LLM HTTP 客户端（429/5xx/超时/连接错误）。
+
+    使用 pydantic-ai 官方 tenacity 传输：优先尊重 Retry-After，否则指数退避，
+    最多 4 次。这样一次网络抖动不会直接让整章生成失败。
+    """
+    transport = AsyncHTTPX2TenacityTransport(
+        RetryConfig(
+            retry=retry_if_exception_type((HTTPStatusError, TimeoutException, TransportError)),
+            wait=wait_retry_after(max_wait=30),
+            stop=stop_after_attempt(4),
+            reraise=True,
+        ),
+        validate_response=_retryable_response,
+    )
+    return httpx2.AsyncClient(transport=transport, timeout=600.0, trust_env=trust_env)
+
+
 def build_model(cfg: LLMConfig) -> OpenAIChatModel:
     """由 LLMConfig 构造 Pydantic AI 模型（OpenAI 兼容协议）。
 
@@ -138,7 +174,7 @@ def build_model(cfg: LLMConfig) -> OpenAIChatModel:
         api_key=cfg.api_key or "sk-local",
         # openai 3.x 基于 httpx2，pydantic-ai 也把 httpx 客户端视为 legacy；
         # 这里传 httpx2.AsyncClient 以使用官方推荐客户端（不再有迁移告警）。
-        http_client=httpx2.AsyncClient(timeout=600.0, trust_env=host not in _LOOPBACK_HOSTS),
+        http_client=_llm_http_client(host not in _LOOPBACK_HOSTS),
     )
     model = OpenAIChatModel(cfg.model, provider=provider, settings=llm_model_settings(cfg))
     if cid:
@@ -169,22 +205,25 @@ def image_data_uri(path: str) -> str:
     """
     p = Path(path)
     suffix = p.suffix.lstrip(".").lower() or "png"
+    raw = p.read_bytes()
     try:
         import io as _io
 
         from PIL import Image
 
         with Image.open(p) as im:
-            if im.format != "GIF" and max(im.size) > 1024:
+            # 大尺寸或大文件都重编码：有些 384×640 的 PNG 也有 1MB+，
+            # 原样 base64 会被模型当作文本计入上下文（几十万 token）。
+            if im.format != "GIF" and (max(im.size) > 1024 or len(raw) > 300_000):
                 im = im.convert("RGB")
                 im.thumbnail((1024, 1024))
                 buf = _io.BytesIO()
-                im.save(buf, format="JPEG", quality=85)
+                im.save(buf, format="JPEG", quality=82, optimize=True)
                 data = base64.b64encode(buf.getvalue()).decode()
                 return f"data:image/jpeg;base64,{data}"
     except Exception:
         pass  # 读不了（损坏/非图片）→ 原样读取，由调用方/模型端兜底
-    data = base64.b64encode(p.read_bytes()).decode()
+    data = base64.b64encode(raw).decode()
     return f"data:image/{suffix};base64,{data}"
 
 
@@ -288,6 +327,236 @@ class ScoreOut(BaseModel):
     note: str = ""
 
 
-def make_agent(model: Model, system: str, output_type: type = str) -> Agent:
-    """构造单用途 Agent（系统提示词 + 输出类型）。"""
-    return Agent(model, instructions=system, output_type=output_type)
+_STRUCTURED_ATTEMPTS = 3
+_JSON_ATTEMPTS = 3
+_STRUCTURED_MAX_TOKENS = 4096
+
+
+def _has_image(prompt) -> bool:
+    return isinstance(prompt, list) and any(isinstance(part, ImageUrl) for part in prompt)
+
+
+def _strip_images(prompt):
+    if isinstance(prompt, list):
+        texts = [part for part in prompt if isinstance(part, str)]
+        return "\n".join(texts)
+    return prompt
+
+
+def _text_only(prompt) -> str:
+    return _strip_images(prompt) if isinstance(prompt, list) else str(prompt or "")
+
+
+def _is_context_too_long(exc: ModelHTTPError) -> bool:
+    body = str(getattr(exc, "body", "") or exc).lower()
+    return "too long" in body or "context length" in body or "maximum context" in body
+
+
+class _StructuredAgent:
+    """结构化输出代理：工具输出失败时自动回退到「纯文本 JSON + 本地校验」。
+
+    小模型（尤其本地推理）有时不调用输出工具，直接写一大段正文；pydantic-ai
+    的重试提示反而可能让它继续解释错误。这里在最终失败后换一种请求方式：
+    明确要求只输出 JSON，再用 Pydantic 校验，避免整批章节规划直接失败。
+    """
+
+    def __init__(self, primary: Agent, fallback: Agent, output_type: type):
+        self._primary = primary
+        self._fallback = fallback
+        self._output_type = output_type
+
+    async def __aenter__(self):
+        await self._primary.__aenter__()
+        return self
+
+    async def __aexit__(self, *exc):
+        return await self._primary.__aexit__(*exc)
+
+    async def run(self, *args, **kwargs):
+        """先做多次全新的结构化请求，再用 JSON 文本请求 + 校验反馈修复。
+
+        不使用 pydantic-ai 的“带历史 tool call”自动重试：LM Studio 等本地引擎会
+        以 400 拒绝这种请求。每次重试都从干净上下文开始，最后才退回纯文本 JSON。
+        对“只缺某个必填字段”的输出，会让模型只补缺失字段并与已有内容合并。
+        若带图请求因 context 太长被拒，自动去掉图片按文本重试。
+        """
+        original = args[0] if args else kwargs.get("prompt", "")
+        original_text = _text_only(original)
+        current = original
+        # 主动压缩：超过 10 万 token 的文本先压到 6 万，避免把明显超限的请求发出去。
+        if estimate_tokens(_text_only(current)) > 100_000:
+            current = compress_text(_text_only(current), 60_000)
+            logging.getLogger("drawthings").warning("提示词过长，已主动压缩到约 6 万 token")
+        last_error = None
+        compressed = False
+        attempts = _STRUCTURED_ATTEMPTS + (1 if _has_image(current) else 0) + (0 if compressed else 1)
+        for _ in range(attempts):
+            try:
+                return await self._call(self._primary, current, args, kwargs)
+            except ModelHTTPError as exc:
+                if _is_context_too_long(exc):
+                    if _has_image(current):
+                        current = _strip_images(current)
+                        logging.getLogger("drawthings").warning("提示词超出上下文，去掉参考图后重试")
+                        continue
+                    if not compressed:
+                        limit = context_limit_from_error(exc) or 32_000
+                        compressed_text = compress_text(_text_only(current), max(512, int(limit * 0.55)))
+                        if compressed_text != _text_only(current):
+                            current = compressed_text
+                            compressed = True
+                            logging.getLogger("drawthings").warning(
+                                "提示词超出上下文，已自动压缩到约 %s token 后重试", int(limit * 0.55)
+                            )
+                            continue
+                if exc.status_code != 400:
+                    raise
+                last_error = exc
+                logging.getLogger("drawthings").warning("结构化输出失败，换新请求重试：%s", exc)
+            except UnexpectedModelBehavior as exc:
+                last_error = exc
+                logging.getLogger("drawthings").warning("结构化输出失败，换新请求重试：%s", exc)
+        partial = None
+        prompt = current
+        last_parse = None
+        for _ in range(_JSON_ATTEMPTS):
+            try:
+                result = await self._call(self._fallback, prompt, args, kwargs)
+            except ModelHTTPError as exc:
+                if _is_context_too_long(exc):
+                    if _has_image(prompt):
+                        prompt = _strip_images(prompt)
+                        logging.getLogger("drawthings").warning("提示词超出上下文，去掉参考图后重试")
+                        continue
+                    if not compressed:
+                        limit = context_limit_from_error(exc) or 32_000
+                        compressed_text = compress_text(_text_only(prompt), max(512, int(limit * 0.55)))
+                        if compressed_text != _text_only(prompt):
+                            prompt = compressed_text
+                            compressed = True
+                            logging.getLogger("drawthings").warning(
+                                "提示词超出上下文，已自动压缩到约 %s token 后重试", int(limit * 0.55)
+                            )
+                            continue
+                raise
+            try:
+                return _StructuredResult(self._parse(result.output))
+            except _InvalidOutput as parse_exc:
+                last_parse = parse_exc
+                logging.getLogger("drawthings").warning("JSON 输出未通过校验：%s", parse_exc)
+                if parse_exc.data and parse_exc.missing:
+                    partial = {**partial, **parse_exc.data} if partial else parse_exc.data
+                    missing = [f for f in parse_exc.missing if f not in partial]
+                    if not missing:
+                        try:
+                            return _StructuredResult(self._output_type.model_validate(partial))
+                        except Exception as merge_exc:
+                            last_parse = merge_exc
+                            prompt = self._repair_prompt(original_text, result.output, merge_exc)
+                            continue
+                    schema = self._output_type.model_json_schema()
+                    props = schema.get("properties", {})
+                    subset = {
+                        "type": "object",
+                        "properties": {k: props[k] for k in missing if k in props},
+                        "required": [k for k in missing if k in props],
+                    }
+                    prompt = (
+                        f"已有 JSON 只缺少这些必填字段：{'、'.join(missing)}。\n"
+                        f"已有内容：{json.dumps(partial, ensure_ascii=False)}\n"
+                        "只输出一个 JSON 对象，包含缺失字段即可，不要重复已有字段、"
+                        f"不要 Markdown 或解释。格式：{json.dumps(subset, ensure_ascii=False)}"
+                    )
+                else:
+                    prompt = self._repair_prompt(original_text, result.output, parse_exc)
+                continue
+            except Exception as parse_exc:
+                last_parse = parse_exc
+                logging.getLogger("drawthings").warning("JSON 输出未通过校验：%s", parse_exc)
+                prompt = self._repair_prompt(original_text, result.output, parse_exc)
+                continue
+        raise UnexpectedModelBehavior(
+            f"模型多次输出不合规，已自动重试 {_STRUCTURED_ATTEMPTS + _JSON_ATTEMPTS} 次仍失败：{last_parse}"
+        ) from last_error
+
+    @staticmethod
+    async def _call(agent, prompt, args, kwargs):
+        if args:
+            return await agent.run(prompt, *args[1:], **kwargs)
+        run_kwargs = dict(kwargs)
+        run_kwargs.pop("prompt", None)
+        return await agent.run(prompt, **run_kwargs)
+
+    @staticmethod
+    def _repair_prompt(original, previous, error):
+        return (
+            f"上一次输出未通过校验：{error}\n"
+            "请重新输出完整、严格的 JSON 对象：必须包含 Schema 的全部必填字段，"
+            "不要 Markdown、解释或省略字段。\n"
+            f"原始要求：\n{original}\n上一次输出：\n{previous}"
+        )
+
+    def _parse(self, text: str):
+        """用 json-repair 处理代码块、前后说明、尾逗号、弯引号与截断输出。"""
+        try:
+            data = repair_json_loads(str(text or ""))
+        except Exception as exc:
+            raise _InvalidOutput(f"JSON 修复失败：{exc}") from exc
+        if not isinstance(data, dict):
+            raise _InvalidOutput("模型没有返回 JSON 对象")
+        try:
+            return self._output_type.model_validate(data)
+        except Exception as exc:
+            missing = []
+            errors = getattr(exc, "errors", lambda: [])()
+            for item in errors:
+                if item.get("type") == "missing" and item.get("loc"):
+                    missing.append(str(item["loc"][0]))
+            raise _InvalidOutput(str(exc), data, missing) from exc
+
+
+class _InvalidOutput(ValueError):
+    def __init__(self, message: str, data=None, missing=None):
+        super().__init__(message)
+        self.data = data
+        self.missing = missing or []
+
+
+class _StructuredResult:
+    """最小结果包装：调用方只需要 `.output`。"""
+
+    def __init__(self, output):
+        self.output = output
+
+
+def make_agent(model: Model, system: str, output_type: type = str, retries: int = 0) -> Agent:
+    """构造单用途 Agent（系统提示词 + 输出类型）。
+
+    字符串输出直接透传；Pydantic 结构化输出首次失败即回退到全新 JSON 文本请求。
+    结构化输出默认不重试：部分本地引擎会拒绝包含历史 tool call 的重试请求。
+    """
+    if output_type is str:
+        return Agent(model, instructions=system, output_type=str, retries=retries)
+    primary = Agent(
+        model,
+        instructions=system,
+        output_type=output_type,
+        retries=retries,
+        model_settings=ModelSettings(max_tokens=_STRUCTURED_MAX_TOKENS),
+    )
+    schema = json.dumps(output_type.model_json_schema(), ensure_ascii=False)
+    required = output_type.model_json_schema().get("required", [])
+    required_hint = "、".join(required) if required else "（见 Schema）"
+    fallback_system = (
+        f"{system}\n\n【必须遵守的输出格式】只输出一个 JSON 对象，不要 Markdown 代码块、"
+        f"解释或任何前后缀。必须包含全部必填字段：{required_hint}。"
+        f"必须符合以下 JSON Schema：\n{schema}"
+    )
+    fallback = Agent(
+        model,
+        instructions=fallback_system,
+        output_type=str,
+        retries=0,
+        model_settings=ModelSettings(max_tokens=_STRUCTURED_MAX_TOKENS),
+    )
+    return _StructuredAgent(primary, fallback, output_type)

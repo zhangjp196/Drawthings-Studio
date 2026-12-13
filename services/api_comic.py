@@ -187,6 +187,15 @@ def project_view(request: Request, project_id: str, db: Session = Depends(get_db
             "origin": project.origin,
             "status": project.status,
             "global_prompt": project.global_prompt or "",
+            "characters": [
+                {
+                    "id": c["id"],
+                    "name": c["name"],
+                    "description": c["description"],
+                    "image_url": _media_url(c["image"]),
+                }
+                for c in chars_from_raw(project.characters)
+            ],
             "res_width": project.res_width or 0,
             "res_height": project.res_height or 0,
             "auto_score": project.auto_score or 0,
@@ -386,7 +395,7 @@ async def project_action(request: Request, project_id: str, db: Session = Depend
     if project is None:
         raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
     season = None
-    if step in ("chapters", "generate", "season_arc", "season_chars"):
+    if step in ("chapters", "generate", "season_arc", "episode_arc", "season_chars", "episode_chars"):
         sid = str(body.get("season_id") or "")
         season = pipeline.comic._get_season(db, project, sid) if sid else None
         if season is None:
@@ -395,11 +404,15 @@ async def project_action(request: Request, project_id: str, db: Session = Depend
                 detail=L(lang, "请指定有效的季 (season_id)", "Please provide a valid season_id"),
             )
     try:
-        if step == "season_arc":
+        if step == "global_chars":
+            project = await pipeline.comic.step_project_chars(
+                db, project, lang, extra_prompt=str(body.get("extra_prompt") or "")
+            )
+        elif step in ("season_arc", "episode_arc"):
             project = await pipeline.comic.step_season_arc(
                 db, project, season, lang, extra_prompt=str(body.get("extra_prompt") or "")
             )
-        elif step == "season_chars":
+        elif step in ("season_chars", "episode_chars"):
             project = await pipeline.comic.step_season_chars(
                 db, project, season, lang, extra_prompt=str(body.get("extra_prompt") or "")
             )
@@ -429,7 +442,7 @@ async def project_tasks(request: Request, project_id: str, db: Session = Depends
 
     body：`{ step: 'generate' | 'chapters' | 'score', season_id, indices?, count_min?, count_max?, mode? }`
     任务由 `services/task_manager` 脱离请求运行：切页 / 刷新 / 断线都不会取消；
-    客户端先订阅 `/ws` 再提交，进度事件实时推送。
+    客户端先订阅 `/api/events` 再提交，进度事件实时推送。
     """
     lang = _lang(request)
     body = await _json_body(request)
@@ -869,7 +882,7 @@ async def project_import_apply(request: Request, project_id: str, db: Session = 
 async def project_gen_single(request: Request, project_id: str, index: int, db: Session = Depends(get_db)):
     """生成指定章节（季内）—— 提交后台任务，立即返回 {job_id}。body 需 season_id。
 
-    两步连贯（① 重写提示词 ② 生图/生视频）在后台执行，单章事件经 /ws 推送。
+    两步连贯（① 重写提示词 ② 生图/生视频）在后台执行，单章事件经 /api/events 推送。
     """
     lang = _lang(request)
     body = await _json_body(request)
@@ -1506,6 +1519,67 @@ async def season_char_gen_desc(
             detail=L(lang, f"【生成角色描述】失败：{e}", f"[Generate character description] failed: {e}"),
         )
     return {"ok": True, "description": desc}
+
+
+@router.patch("/{project_id}/characters")
+async def project_characters_save(request: Request, project_id: str, db: Session = Depends(get_db)):
+    """保存全局角色（项目级；季角色只保存本季新增且不在全局中的人物）。"""
+    lang = _lang(request)
+    body = await _json_body(request)
+    project = _comic_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    raw = body.get("characters")
+    if not isinstance(raw, list):
+        raise HTTPException(status_code=400, detail=L(lang, "角色列表格式错误", "Invalid character list"))
+    try:
+        chars = pipeline.comic.save_project_chars(db, project, raw)
+    except Exception as e:
+        raise HTTPException(
+            status_code=400, detail=L(lang, f"保存全局角色失败：{e}", f"Save global characters failed: {e}")
+        )
+    return {"ok": True, "characters": chars}
+
+
+@router.post("/{project_id}/characters/{char_id}/gen-desc")
+async def project_character_gen_desc(
+    request: Request, project_id: str, char_id: str, db: Session = Depends(get_db)
+):
+    """AI 生成单个全局角色的形象/性格描述（纯文本）。"""
+    lang = _lang(request)
+    project = _comic_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    try:
+        desc = await pipeline.comic.gen_project_char_description(db, project, char_id, lang)
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail=L(lang, f"【生成角色描述】失败：{e}", f"[Generate character description] failed: {e}"),
+        )
+    return {"ok": True, "description": desc}
+
+
+@router.post("/{project_id}/characters/{char_id}/move")
+async def project_character_move(
+    request: Request, project_id: str, char_id: str, db: Session = Depends(get_db)
+):
+    """全局角色 <-> 指定季角色 迁移；body: {season_id, to: 'global'|'season'}。"""
+    lang = _lang(request)
+    body = await _json_body(request)
+    project = _comic_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    season = pipeline.comic._get_season(db, project, str(body.get("season_id") or ""))
+    if season is None:
+        raise HTTPException(status_code=404, detail=L(lang, "季不存在", "Season not found"))
+    try:
+        char = pipeline.comic.move_character(
+            db, project, season, char_id, to_global=str(body.get("to") or "") == "global"
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"ok": True, "character": char}
 
 
 @router.post("/{project_id}/outline")

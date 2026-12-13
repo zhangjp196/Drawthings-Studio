@@ -32,7 +32,7 @@
   const root = {
     template: `
       <el-config-provider :locale="elLocale">
-      <div class="ds-shell">
+      <div class="ds-shell" :class="{ 'nav-collapsed': navCollapsed }">
         <aside class="ds-sidebar">
           <router-link to="/" class="ds-brand" title="Drawthings Studio">
             <span class="ds-brand-mark"><img src="/static/spa/brand-icon.svg" alt="" aria-hidden="true" style="display:block;width:100%;height:100%;border-radius:inherit" /></span>
@@ -48,6 +48,7 @@
               <span class="ds-nav-label">{{ I18N.t(n.key) }}</span>
             </router-link>
           </nav>
+          <button type="button" class="ds-collapse" :title="I18N.t('nav.collapse')" :aria-expanded="!navCollapsed" @click="toggleNav">{{ navCollapsed ? '»' : '«' }}</button>
         </aside>
 
         <header class="ds-topbar">
@@ -90,7 +91,7 @@
           <div class="ds-status-right">
             <span class="optional">{{ I18N.t('status.local') }}</span>
             <span class="optional">{{ lang.toUpperCase() }}</span>
-            <span>v0.4.4</span>
+            <span>v0.4.10</span>
           </div>
         </footer>
       </div>
@@ -127,6 +128,14 @@
       const theme = ref(Theme.current());
       Theme.onChange(v => { theme.value = v; });
 
+      // 侧栏折叠（参考 0.2 的紧凑布局），按浏览器持久化
+      const navCollapsed = ref(false);
+      try { navCollapsed.value = localStorage.getItem('dsNavCollapsed') === '1'; } catch (e) {}
+      function toggleNav() {
+        navCollapsed.value = !navCollapsed.value;
+        try { localStorage.setItem('dsNavCollapsed', navCollapsed.value ? '1' : '0'); } catch (e) {}
+      }
+
       const path = () => router.currentRoute.value.path;
       function studioMatch(kind) {
         if (path() === '/projects') return (router.currentRoute.value.query.kind || '') === kind;
@@ -160,9 +169,13 @@
         return 'Drawthings Studio';
       });
 
-      // WS 连接状态不是响应式的：低频轮询同步到状态栏（1s，开销可忽略）
+      // SSE 连接状态：事件驱动（onOpen/onClose 回调即时同步状态栏），不再轮询
       const wsOk = ref(false);
-      setInterval(() => { wsOk.value = !!(window.WS && WS.connected); }, 1000);
+      if (window.SSE) {
+        wsOk.value = SSE.connected;
+        SSE.onOpen(() => { wsOk.value = true; });
+        SSE.onClose(() => { wsOk.value = false; });
+      }
 
       // ---- ⌘K 命令面板 ----
       const cmdOpen = ref(false);
@@ -212,7 +225,7 @@
       const lang = ref(I18N.current());
       I18N.onChange(v => { lang.value = v; });
       return {
-        I18N, Theme, theme, navs, running, openTasks, pageTitle, wsOk,
+        I18N, Theme, theme, navs, navCollapsed, toggleNav, running, openTasks, pageTitle, wsOk,
         cmdOpen, cmdQuery, cmdSel, cmdInput, filtered, cmdGo, onCmdKey,
         elLocale: computed(() => (lang.value === 'en' ? window.ElementPlusLocaleEn : window.ElementPlusLocaleZhCn)),
         lang,

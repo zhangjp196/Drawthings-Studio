@@ -6,7 +6,7 @@
 
 ## Overview
 
-A local, all-in-one app: **FastAPI (JSON API + WebSocket) backend + a Vue 3 / Element Plus single-page frontend (SPA)**.
+A local, all-in-one app: **FastAPI (JSON API + SSE) backend + a Vue 3 / Element Plus single-page frontend (SPA)**.
 Two shapes: **BS** (open it in a browser) and **CS** (`python client.py` native desktop client: auto-starts the server + a native window, no browser — see "Desktop client (CS)" below).
 The frontend uses **local, build-free vendor files** (Vue / vue-router / Element Plus are all downloaded into `static/vendor/` and loaded as UMD),
 so it runs fully offline; FastAPI falls back to serving the SPA shell, so refreshing on any route works (history routing).
@@ -61,7 +61,7 @@ With it on, each chapter's prompt is auto-written as an **edit instruction based
 
 The project page is organized into **three tabs — Outline / Chapters / Complete** — you can switch between them at any time (the Chapters tab has a one-click "Back to outline").
 
-The project flow uses locally bundled Vue Flow to show season or episode progress and chapter or clip status. Select a season or episode to see its items, click a node to open it, and pan or zoom the canvas. Large lists are paginated; current project tasks appear above the canvas. The creation workflow provides direct access to covers, outlines, characters, chapters or clips, generation, previews and exports. Config Management visualizes connection status; models and LoRAs are selected within each work. Micro-creation keeps its conversations, works and configuration.
+Project progress is shown through season or episode switching and chapter or clip lists; models and LoRAs are selected within each work. Micro-creation keeps its conversations, works and configuration.
 
 - **First image**: the project page lets you **upload a first image** or **generate one from a prompt** (leave the prompt empty and the LLM writes one from the project name + global requirements).
   The first image is the reference for chapter 1 (comic = img2img reference; drama = the first video frame;
@@ -84,7 +84,7 @@ The project flow uses locally bundled Vue Flow to show season or episode progres
   The season outline, season characters and the chapter plan (title / summary / count) are all **manually editable**;
   you can also "Regenerate season outline" or "Rebuild chapters from outline" (re-plans the chapters only).
   The character sheet keeps the cast consistent across chapters (fed into each chapter's prompt).
-- **② Chapters**: produce the content for the planned chapters. **One-click generate** — "Generate all scripts / Generate all media / Regenerate all frames" (per-chapter progress pushed over WebSocket; the batch runs as a background job);
+- **② Chapters**: produce the content for the planned chapters. **One-click generate** — "Generate all scripts / Generate all media / Regenerate all frames" (per-chapter progress pushed over SSE; the batch runs as a background job);
   each chapter's accordion card (**shows only its photo** by default; click to expand, one open at a time, auto-expands when generated) supports **per-chapter steps**:
   "Generate script" (writes script/prompt/resolution, using the global requirements + characters + that chapter's summary) → "Generate media",
   plus **Regenerate media / Save prompt / adjust resolution / Move up / Move down / Delete**.
@@ -107,9 +107,9 @@ The project flow uses locally bundled Vue Flow to show season or episode progres
   > **Season characters must not be empty**: an empty model result is rejected, and **chapter planning fails fast** when the
   > season has no characters (otherwise every chapter would invent its own cast). Each season character can take a
   > **reference image** (keeps the look consistent across chapters and seasons) and an **AI-generated** look/personality description.
-- **Per-chapter progress for long steps (background tasks + WebSocket)**: "Generate all scripts / Generate all media / Regenerate all frames" are long steps
+- **Per-chapter progress for long steps (background tasks + SSE)**: "Generate all scripts / Generate all media / Regenerate all frames" are long steps
   (the LLM writes chapter by chapter / media renders chapter by chapter; blocking calls run in a thread pool so the event loop stays responsive).
-  They run as **background jobs detached from the HTTP request**: progress (chapter x/y "title") is pushed over `/ws`, so switching pages or
+  They run as **background jobs detached from the HTTP request**: progress (chapter x/y "title") is pushed over `/api/events`, so switching pages or
   refreshing no longer stops them, and the result auto-refreshes; a single chapter can still generate its script/media or regenerate from its own card buttons.
 - **Generation jobs (observable / cancellable)**: each long step (chapter planning / generation / single-chapter generation)
   runs as a **job** (`running → done | error | interrupted | cancelled`) with a progress note; `GET /api/comics|dramas/{id}/jobs`
@@ -131,12 +131,18 @@ A lightweight, no-project creation desk (sidebar "Quick Create") — **a Quick C
     and can be **collapsed/expanded** (collapse via «, expand via the left-edge vertical tab, state remembered per work);
     **right side** is the current session's chat; a config-settings dialog (applies to all sessions) + return to work list / delete work,
     with each session's history and context fully independent.
+- **Work kind — visual or novel**: each work picks a kind when created (switchable in settings). **Visual** works keep the
+  DrawThings integration (image/video generation tools registered as usual); **novel** works are pure-text creation —
+  no DrawThings client is built, no generation tool is registered, the assistant writes topics / outlines / chapters
+  directly, and the work's session texts can be merged in session order and **exported as a TXT file**
+  (`GET /api/micro/{work}/text/export`). The work list filters by kind (novel / generation / chat-only);
+  a novel work keeps its DrawThings settings when switched back to visual.
 - **Chat history persisted**: user messages and assistant replies (including generated media and prompts) are stored in SQLite
   (`micro_works` / `micro_sessions` / `micro_messages`), so they survive refreshes; multi-turn context is pulled from the database (last 20 messages).
   Assistant replies are stored as **ordered content blocks** (`micro_messages.parts`: text / generation / error), so text and generated
   results keep their exact chronological order, one reply can contain several images/videos, and a refresh matches the streaming exactly.
   Untitled sessions/works are auto-named from the first user message; old databases (the legacy per-session config structure) are migrated on startup.
-- **Unified chat + streaming output (WebSocket)**: multi-turn conversation with the chosen LLM (ideation / scripting / prompts), with replies displayed token by token.
+- **Unified chat + streaming output (SSE)**: multi-turn conversation with the chosen LLM (ideation / scripting / prompts), with replies displayed token by token.
   A generation block settles by event id from "generating (spinner)" to "✓ Generated / ⚠ Failed"; the prompt is collapsed by default (click "Prompt" to expand) and shown only once.
 - **Chat area interaction**: the message area adapts to the viewport height (no more brittle offset); opening a session / images loading
   auto-pins to the bottom, while scrolling up stops the follow and reveals a "↓ Back to bottom" button; the session sidebar collapses
@@ -290,7 +296,7 @@ use structured output (Pydantic models), while Quick Create uses streaming + too
 │   └── spa/             # single-page frontend (UMD, no bundler)
 │       ├── index.html   #   shell: left sidebar + toolbar + <router-view> + pre-paint theme/lang
 │       ├── css/app.css  #   app styles (Element Plus theme variable mapping + layout + chat area)
-│       └── js/          #   app.js (entry/router) api.js (fetch) ws.js (WS bus) tasks.js (job store/runner) events.js (event constants) theme.js i18n.js (zh/en dict) md.js (Markdown)
+│       └── js/          #   app.js (entry/router) api.js (fetch) sse.js (SSE bus) tasks.js (job store/runner) events.js (event constants) theme.js i18n.js (zh/en dict) md.js (Markdown)
 │                        #   views/ (routed views + sub-components: micro-block / micro-session-list / micro-chat / micro-works-gallery; per-track comic/drama: chapter-card-*, create-form-*, chapter-list-*, chapter-toolbar-*, season-preview-*, season-export-*, gen-dialog-*, pdf-dialog-comic)
 └── data/                # app.db (SQLite) media/ (images/videos)
 ```
@@ -307,7 +313,7 @@ use structured output (Pydantic models), while Quick Create uses streaming + too
   `/micro` work list · `/micro/:id(/:sid)` work chat. Unknown paths fall back to the SPA shell from FastAPI,
   so deep-link refreshes work (the frontend router re-matches; unmatched routes redirect home).
 - **Data**: every page calls `/api/*` through `static/spa/js/api.js` (fetch wrapper); long tasks are submitted through
-  `Tasks.run` (`js/tasks.js`) which returns a `job_id` and receives events over `ws.js` (`/ws`), updating ordered content blocks
+  `Tasks.run` (`js/tasks.js`) which returns a `job_id` and receives events over `sse.js` (`/api/events`), updating ordered content blocks
   (text / generation / media) by event id. Tasks are detached from the page, so navigation never cancels them.
 - **Components**: lists use `el-table`+filters+`el-pagination`, dialogs use `el-dialog`, deletes use `el-popconfirm`,
   steps use `el-steps`, first/chapter images use `el-image` (teleported preview), image zoom uses `el-image-viewer`,
@@ -360,7 +366,7 @@ A local single-user app, small data (hundreds of rows for configs/projects/chapt
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env          # only adjust the data directory if needed
-python main.py                # visit http://127.0.0.1:8010 (shifts to the next free port if busy)
+python main.py                # visit the URL printed at startup (port is auto-assigned, no low ports)
 python client.py              # (optional) CS desktop client: auto-start server + native window, no browser
 ```
 
@@ -369,7 +375,7 @@ python client.py              # (optional) CS desktop client: auto-start server 
 
 ## Desktop client (CS)
 
-By default the app runs **BS**-style (open `http://127.0.0.1:8010` in a browser); it can also run **CS**-style — a native desktop app, no browser:
+By default the app runs **BS**-style (open the URL printed at startup in a browser); it can also run **CS**-style — a native desktop app, no browser:
 
 ```bash
 pip install pywebview        # already in requirements.txt
@@ -379,14 +385,14 @@ python client.py             # auto-starts the local server + opens a native win
 What the client does:
 
 - **One-click launch**: probes `/api/health` (which carries an `app` identity marker); if the server isn't running it auto-starts it (subprocess, production mode, no reload); if already running it just connects (no duplicate server);
-- **Port auto-shift**: `PORT` is only the *preferred* port. If it's taken by something else, the server picks the next free port (up to 20) and writes it to `data/.server.port`; the client discovers it from that file (falling back to a scan) and loads the right URL — no manual `PORT` juggling. If an existing instance of this app is already running, it is reused instead of starting a second server (two processes writing the same SQLite would be worse than a port clash);
+- **Port auto-selection**: by default the server does **not** occupy low port numbers — it asks the OS for a free ephemeral port (macOS/Linux 49152+, Windows dynamic range), which almost never collides with other software. The actual port is written to `data/.server.port`; the client discovers it from that file and loads the right URL — no manual `PORT` juggling. Set `PORT` explicitly to pin a preferred port (the server then shifts to the next free one, up to 20, if it's taken). If an existing instance of this app is already running, it is reused instead of starting a second server (two processes writing the same SQLite would be worse than a port clash);
 - **Native window**: loads the same SPA (features / bilingual / theme fully consistent with the browser version);
 - **Native OS features**:
   - ZIP/PDF export goes through the **system "Save As" dialog** (the frontend detects `window.pywebview` and switches automatically; in a browser it stays a regular download);
   - system notifications, external links open in the system browser;
 - **Single instance**: a PID lock prevents duplicate windows (cleaned up on exit).
 
-Env vars: `HOST` (default `127.0.0.1` — local only, not exposed) / `PORT` (preferred port, default `8010`; auto-shifts when busy) / `RELOAD` (default `0`; use `RELOAD=1` for dev hot-reload) / `LOG_LEVEL` (default `INFO`). A `.env` file is loaded automatically (see "Environment variables").
+Env vars: `HOST` (default `127.0.0.1` — local only, not exposed) / `PORT` (optional preferred port; unset = auto-assign a free ephemeral port, no low ports) / `RELOAD` (default `0`; use `RELOAD=1` for dev hot-reload) / `LOG_LEVEL` (default `INFO`). A `.env` file is loaded automatically (see "Environment variables").
 
 > This shape is **local single-user only** (no multi-user accounts, no remote access); API keys and data stay on this machine.
 > Packaging: `./build_app.sh` builds `dist/Drawthings Studio.app` in one step (see below).
@@ -440,7 +446,7 @@ Build a **directly distributable** DMG on top of the `.app` (contains the `.app`
 |----------|-------------|---------|
 | `DATA_DIR` | Directory for the database and media files | `./data` |
 | `HOST` | Listen address (loopback only by default; `0.0.0.0` for LAN) | `127.0.0.1` |
-| `PORT` | Preferred listen port; if it is taken by another program the server shifts to the next free one (up to 20) and records it in `data/.server.port` (non-numeric values fall back to the default with a warning) | `8010` |
+| `PORT` | Optional preferred listen port. Unset (default): the OS auto-assigns a free ephemeral port (49152+ on macOS/Linux) — no low ports occupied; actual port recorded in `data/.server.port`. Set: if taken, the server shifts to the next free one (up to 20); non-numeric values fall back to auto-assignment with a warning | *(auto)* |
 | `RELOAD` | Dev hot-reload (`1` = on; the desktop client always uses `0`) | `0` |
 | `LOG_LEVEL` | Log level: `DEBUG` / `INFO` / `WARNING` / `ERROR` | `INFO` |
 

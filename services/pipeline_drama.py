@@ -30,7 +30,6 @@ from pathlib import Path
 
 from PIL import Image
 from pydantic import BaseModel
-from pydantic_ai.messages import ImageUrl
 from sqlalchemy import or_
 
 from config_store import ConfigStore
@@ -47,12 +46,10 @@ from .agent import (
     ScriptOut,
     SeasonArcOut,
     build_model,
-    image_data_uri,
     make_agent,
-    supports_vision,
 )
 from .capabilities import _model_override, dt_client, prompt_language, ref_video_enabled
-from .drawthings import MAX_VIDEO_SECONDS, concat_videos, extract_last_frame
+from .drawthings import MAX_VIDEO_SECONDS, concat_videos
 from .drawthings_options import SAMPLERS, validate_generation_options
 from .jobs import JobCancelled
 from .llm_options import clip_for_context
@@ -245,6 +242,11 @@ class DramaPipeline:
         # 按**名字**去重（而非 id）：每集生成角色时 id 都是新 UUID，同一个人物会被重复登记；
         # 后面的集覆盖前面的描述，保留最新的设定。
         merged: dict[str, dict] = {}
+        global_names = set()
+        for c in chars_from_raw(project.characters):
+            key = (c.get("name") or "").strip() or c["id"]
+            merged[key] = dict(c)
+            global_names.add(key)
         rows = (
             db.query(Season)
             .filter(Season.project_id == project.id, Season.number <= season.number)
@@ -253,9 +255,64 @@ class DramaPipeline:
         )
         for s in rows:
             for c in chars_from_raw(s.characters):
-                key = (c.get("name") or "").strip()
-                merged[key if key else c["id"]] = dict(c)
+                key = (c.get("name") or "").strip() or c["id"]
+                if key in global_names:
+                    continue
+                merged[key] = dict(c)
         return list(merged.values())
+
+    def project_chars(self, project: Project) -> list[dict]:
+        return chars_from_raw(project.characters)
+
+    def save_project_chars(self, db, project: Project, characters: list[dict]) -> list[dict]:
+        existing = {c["id"]: c for c in chars_from_raw(project.characters)}
+        result = []
+        for item in characters:
+            if not isinstance(item, dict):
+                continue
+            cid = str(item.get("id") or "").strip() or uuid.uuid4().hex[:12]
+            old = existing.get(cid) or {}
+            img = (old.get("image") or "").strip()
+            if img and not Path(img).is_file():
+                img = ""
+            result.append(
+                {
+                    "id": cid,
+                    "name": str(item.get("name") or "").strip(),
+                    "description": str(item.get("description") or "").strip(),
+                    "image": img,
+                }
+            )
+        project.characters = chars_to_raw(result)
+        # 全局角色优先：清掉各季里同名的旧副本，保证「季角色不在全局中」。
+        global_names = {c["name"] for c in result if c.get("name")}
+        for season_row in db.query(Season).filter(Season.project_id == project.id).all():
+            kept = [
+                c
+                for c in chars_from_raw(season_row.characters)
+                if (c.get("name") or "").strip() not in global_names
+            ]
+            season_row.characters = chars_to_raw(kept)
+        self._save(db, project)
+        return result
+
+    def move_character(self, db, project: Project, season: Season, char_id: str, to_global: bool) -> dict:
+        global_chars = chars_from_raw(project.characters)
+        season_chars = chars_from_raw(season.characters)
+        source = season_chars if to_global else global_chars
+        target = global_chars if to_global else season_chars
+        char = next((c for c in source if c["id"] == char_id), None)
+        if char is None:
+            raise ValueError("角色不存在")
+        name = (char.get("name") or "").strip()
+        source.remove(char)
+        if name and any((c.get("name") or "").strip() == name for c in target):
+            raise ValueError("目标范围已存在同名角色")
+        target.append(char)
+        project.characters = chars_to_raw(global_chars)
+        season.characters = chars_to_raw(season_chars)
+        self._save(db, project)
+        return char
 
     def _first_episode_chars(self, db, project: Project) -> list[dict]:
         """开篇集的角色（作品封面用）：取第 1集的角色；还没有任何季时返回空。
@@ -264,20 +321,19 @@ class DramaPipeline:
         seasons = self._load_seasons(db, project)
         return self._combined_chars(db, project, seasons[0]) if seasons else []
 
-    def _require_season_chars(self, season: Season, lang: str = "zh") -> list[dict]:
-        """本集角色不得为空：角色是各段提示词保持人物一致的唯一依据。
-
-        角色为空仍继续拆章，会让后续每段都凭空生成人物 —— 故在此直接拦下。"""
-        chars = chars_from_raw(season.characters)
-        if not chars:
+    def _require_season_chars(self, project: Project, season: Season, lang: str = "zh") -> list[dict]:
+        """本集可用角色 = 全局角色 + 本集角色；两者都为空才拦下。"""
+        global_chars = chars_from_raw(project.characters)
+        season_chars = chars_from_raw(season.characters)
+        if not global_chars and not season_chars:
             raise RuntimeError(
                 L(
                     lang,
-                    "本集还没有角色，请先生成或填写本集角色再继续",
-                    "This episode has no characters — generate or fill them in first",
+                    "还没有角色，请先生成或填写全局/本集角色再继续",
+                    "No characters yet — generate or fill global/episode characters first",
                 )
             )
-        return chars
+        return global_chars + season_chars
 
     def _require_episode_arc(self, season: Season, lang: str = "zh") -> str:
         """取本集大纲；为空即抛错（拆章 / 集角色等步骤必须先有本集大纲）。
@@ -443,6 +499,38 @@ class DramaPipeline:
         )
 
     # ---------------- 企划（每步独立生成：本集大纲 / 角色设定）+ 章节规划 ----------------
+    async def gen_project_char_description(self, db, project: Project, char_id: str, lang: str = "zh") -> str:
+        """AI 生成单个全局角色的形象/性格描述（纯文本）。"""
+        chars = chars_from_raw(project.characters)
+        char = next((c for c in chars if c["id"] == char_id), None)
+        if char is None:
+            raise ValueError("角色不存在")
+        llm_cfg = self._llm_cfg(db, project, lang)
+        arcs = [
+            (s.arc or "").strip()
+            for s in db.query(Season).filter(Season.project_id == project.id).order_by(Season.number).all()
+            if (s.arc or "").strip()
+        ]
+        system = "你是资深短剧策划。为一个全局角色写 形象/性格/核心动机（2-4 句），供所有集保持角色一致；只根据文字信息描述。"
+        user = f"作品主题：{project.origin}"
+        if (project.global_prompt or "").strip():
+            user += f"\n全局要求：{project.global_prompt.strip()}"
+        if arcs:
+            user += "\n各集大纲：\n" + "\n".join(f"- {a}" for a in arcs)
+        user += f"\n角色名字：{char.get('name') or ''}\n请写出这个角色的形象 / 性格 / 核心动机。"
+        agent = make_agent(build_model(llm_cfg), system, output_type=CharDescOut)
+        async with agent:
+            data = (await agent.run(user)).output
+        desc = (data.description or "").strip()
+        if not desc:
+            raise RuntimeError(
+                L(lang, "模型未返回角色描述，请重试", "The model returned no description — please retry")
+            )
+        char["description"] = desc
+        project.characters = chars_to_raw(chars)
+        self._save(db, project)
+        return desc
+
     async def step_episode_arc(
         self, db, project: Project, season: Season, lang: str = "zh", extra_prompt: str = ""
     ) -> Project:
@@ -548,6 +636,63 @@ class DramaPipeline:
                 parts.append(f"{label}（后续的集）：{arc}\n  → 本集为其铺垫，不要抢跑它的剧情")
         return ("全篇已有剧情线（其他集的大纲）：\n" + "\n".join(parts)) if parts else ""
 
+    async def step_project_chars(
+        self, db, project: Project, lang: str = "zh", extra_prompt: str = ""
+    ) -> Project:
+        """「生成全局角色」：基于作品主题 + 全局要求 + 各集大纲，生成全剧共享的核心角色。"""
+        llm_cfg = self._llm_cfg(db, project, lang)
+        gprompt = (project.global_prompt or "").strip()
+        arcs = [
+            (s.arc or "").strip()
+            for s in db.query(Season).filter(Season.project_id == project.id).order_by(Season.number).all()
+            if (s.arc or "").strip()
+        ]
+        existing = chars_from_raw(project.characters)
+        system = (
+            "你是资深短剧策划。根据作品主题、全局要求与各集大纲，列出贯穿全剧的核心角色："
+            "每个角色给出 名字 + 形象/性格/核心动机（每人 2-4 句），供所有集保持人物一致。"
+            "至少给出一个角色；不要重复同名人物。"
+        )
+        user = f"作品主题：{project.origin}"
+        if gprompt:
+            user += f"\n全局要求（风格 + 务必遵循的要点）：{gprompt}"
+        if arcs:
+            user += "\n各集大纲：\n" + "\n".join(f"- {a}" for a in arcs)
+        if existing:
+            user += "\n已有全局角色（请沿用其设定，仅补充缺失人物）：\n" + chars_to_text(existing)
+        if (extra_prompt or "").strip():
+            user += f"\n额外要求：{extra_prompt.strip()}"
+        agent = make_agent(build_model(llm_cfg), system, output_type=CharsOut)
+        async with agent:
+            data = (await agent.run(user)).output
+        old_by_name = {(c.get("name") or "").strip(): c for c in existing}
+        chars = []
+        seen = set()
+        for c in data.characters or []:
+            name = (c.name or "").strip()
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            old = old_by_name.get(name) or {}
+            chars.append(
+                {
+                    "id": old.get("id") or uuid.uuid4().hex[:12],
+                    "name": name,
+                    "description": (c.description or "").strip(),
+                    "image": old.get("image") or "",
+                }
+            )
+        if not chars:
+            raise RuntimeError(
+                L(
+                    lang,
+                    "模型未返回全局角色，请重试",
+                    "The model returned no global characters — please retry",
+                )
+            )
+        self.save_project_chars(db, project, chars)
+        return project
+
     async def step_episode_chars(
         self, db, project: Project, season: Season, lang: str = "zh", extra_prompt: str = ""
     ) -> Project:
@@ -590,7 +735,14 @@ class DramaPipeline:
             for c in (data.characters or [])
             if ((c.name or "").strip() or (c.description or "").strip())
         ]
-        if not chars:
+        global_names = {
+            (c.get("name") or "").strip()
+            for c in chars_from_raw(project.characters)
+            if (c.get("name") or "").strip()
+        }
+        # 全局角色已独立保存；本季只保留不在全局中的新增人物。
+        chars = [c for c in chars if (c.get("name") or "").strip() not in global_names]
+        if not chars and not global_names:
             raise RuntimeError(
                 L(
                     lang,
@@ -621,7 +773,7 @@ class DramaPipeline:
         name = (char.get("name") or "").strip()
         system = (
             "你是资深短剧策划。为一个角色写 形象/性格/核心动机（2-4 句），供后续各段保持角色一致。"
-            "若附带了角色参考图，请以图片为依据描述外形（服饰 / 相貌 / 气质等），让文字设定与图片一致。"
+            "只根据文字信息描述外形（服饰 / 相貌 / 气质等）。"
         )
         agent = make_agent(build_model(llm_cfg), system, output_type=CharDescOut)
         user_text = f"项目名称（主题）：{project.origin}"
@@ -632,13 +784,8 @@ class DramaPipeline:
         if arc:
             user_text += f"\n本集大纲：\n{arc}"
         user_text += "\n请写出这个角色的形象 / 性格 / 核心动机。"
-        # 参考图：角色有图且 LLM 勾选了视觉时才附带（多模态入图）
-        img = (char.get("image") or "").strip()
-        prompt: str | list = user_text
-        if img and supports_vision(llm_cfg) and Path(img).is_file():
-            prompt = [ImageUrl(url=await run_sync(image_data_uri, img)), user_text]
         async with agent:
-            data = (await agent.run(prompt)).output
+            data = (await agent.run(user_text)).output
         desc = (data.description or "").strip()
         if not desc:
             raise RuntimeError(
@@ -758,6 +905,12 @@ class DramaPipeline:
                         "image": img,
                     }
                 )
+            global_names = {
+                (c.get("name") or "").strip()
+                for c in chars_from_raw(project.characters)
+                if (c.get("name") or "").strip()
+            }
+            new_chars = [c for c in new_chars if (c.get("name") or "").strip() not in global_names]
             kept = {c["id"] for c in new_chars}
             for cid, c in existing.items():
                 if cid not in kept and c.get("image"):
@@ -805,7 +958,7 @@ class DramaPipeline:
         """「章节规划」：依据季大纲/风格/角色 + 章节数量范围（min~max）规划章节（标题 + 主题摘要）。
         会清空该季已有章节/媒体（按大纲重新拆章）。status → chaptered。"""
         self._require_episode_arc(season, lang)
-        self._require_season_chars(season, lang)
+        self._require_season_chars(project, season, lang)
         season.count_min, season.count_max = count_range(count_min, count_max)
         model = build_model(self._llm_cfg(db, project, lang))  # 复用同一模型（连接池），避免逐章重建
         n = await self._plan_clip_count(
@@ -903,7 +1056,7 @@ class DramaPipeline:
         - mode='append'（新增）：保留已有章节与其媒体，在现有章节末尾之后续规划 N 章（承接前序剧情）。
         status → chaptered。progress_cb(current,total,title) 每章开始前；chapter_done_cb(chapter) 每章规划完成后。"""
         self._require_episode_arc(season, lang)
-        self._require_season_chars(season, lang)
+        self._require_season_chars(project, season, lang)
         season.count_min, season.count_max = count_range(count_min, count_max)
         model = build_model(self._llm_cfg(db, project, lang))  # 复用同一模型（连接池），避免逐章重建
         if mode == "append":
@@ -1200,6 +1353,7 @@ class DramaPipeline:
         extra_prompt: str = "",
     ) -> Chapter:
         """为第 i 章（季内序号）单独写剧本/提示词（供「按章生成」与「批量生成」复用）。
+        每次调用只处理一章、只发一次独立 LLM 请求；批量生成由外层逐章循环。
         chapters 为该季的章节列表；i 为季内 0 起序号。model 复用调用方构建的模型（避免逐章重建客户端）。
         extra_prompt：人工「重新生成」时填写的补充修正要求，会作为额外指令交给 LLM 写进 prompt。"""
         llm_cfg, dt_cfg = self._script_agent_context(db, project, lang)
@@ -1211,46 +1365,29 @@ class DramaPipeline:
         )
         prev = chapters[i - 1] if i > 0 else None
         context = ""
-        ref_img = None
+        has_ref = False
         if prev:
             context = (
                 f"上一章：{clip_for_context(prev.description, ctx_len, 0.25)}{self._ref_score_line(prev)}"
             )
-            prev_media = (prev.media_path or "").strip()
-            if prev_media:
-                ext = Path(prev_media).suffix.lower()
-                if ext in (".mp4", ".mov", ".webm", ".gif"):
-                    # 抽末帧走 ffmpeg 子进程：放线程池，避免阻塞事件循环
-                    ref_img = await run_sync(extract_last_frame, prev_media)
-                else:
-                    ref_img = prev_media
+            has_ref = bool((prev.media_path or "").strip())
         else:
             # 季内第 1 章：优先本季封面（若开启）；否则非第一季参考上一季末章；
             # 再否则（第一季且无封面）参考下一章（第 2 章，若已生成）
             season_cover = (season.first_image or "").strip()
             if season.cover_as_first_ref and season_cover and Path(season_cover).is_file():
-                context = "附本季封面（本季第 1 章视觉基准）：它是本季的视觉基准（角色形象/风格），请保持主角与风格与其一致。"
-                ref_img = season_cover
+                context = "本集封面（本集第 1 段视觉基准）：出图会参考本集封面，请保持主角与风格与其一致。"
+                has_ref = True
             elif season.number > 1:
                 prev_last = self._prev_episode_last_clip(db, project, season)
                 if prev_last and prev_last.media_path:
                     context = f"上一季末章：{clip_for_context(prev_last.description, ctx_len, 0.25)}{self._ref_score_line(prev_last)}"
-                    pm = (prev_last.media_path or "").strip()
-                    ext = Path(pm).suffix.lower()
-                    if ext in (".mp4", ".mov", ".webm", ".gif"):
-                        ref_img = await run_sync(extract_last_frame, pm)
-                    else:
-                        ref_img = pm
+                    has_ref = bool((prev_last.media_path or "").strip())
             elif i + 1 < len(chapters):
                 nxt = chapters[i + 1]
                 if (nxt.media_path or "").strip():
                     context = f"下一章：{nxt.description}{self._ref_score_line(nxt)}"
-                    nm = nxt.media_path.strip()
-                    ext = Path(nm).suffix.lower()
-                    if ext in (".mp4", ".mov", ".webm", ".gif"):
-                        ref_img = await run_sync(extract_last_frame, nm)
-                    else:
-                        ref_img = nm
+                    has_ref = bool((nxt.media_path or "").strip())
         chars = chars_to_text(self._combined_chars(db, project, season))
         gprompt = (project.global_prompt or "").strip()
         base = (ch.summary or ch.description or "").strip() or "（按大纲与上一章自然续写）"
@@ -1261,30 +1398,16 @@ class DramaPipeline:
             + f"视频模型：{_model_override(project, 'dt_model_video') or str(getattr(dt_cfg, 'model_video', '') or '').strip() or '未指定'}\n"
             + f"本章主题摘要：{base}\n\n{context}"
         )
-        # 图生视频模式（勾选「支持参考图片」且本章有参考帧）：提示词写成基于参考帧的修改指令，
-        # 避免从头完整描述导致重绘覆盖参考画面（功能级开关优先，配置兜底）
-        # 冗余防错：先把参考帧读成 data URI（文件丢失 / 损坏 → 退化为纯文本续写，不中断本章）
-        ref_uri = None
-        if ref_img and not supports_vision(llm_cfg):
-            # LLM 未勾选视觉：不带参考图（提示词纯文本续写），DrawThings 侧参考仍由 ref_video_enabled 决定
-            ref_img = None
-        if ref_img:
-            # 读图 + base64 放线程池（大图编码耗时可观）
-            try:
-                ref_uri = await run_sync(image_data_uri, ref_img)
-            except Exception as e:
-                logger.warning("参考图读取失败，本次不带参考图（%s）：%s", ref_img, e)
-        if ref_uri and ref_video_enabled(dt_cfg, project):
+        # LLM 只处理文本：参考帧仅交给 DrawThings 做图生视频，不进入 LLM 上下文。
+        if has_ref and ref_video_enabled(dt_cfg, project):
             user += (
-                "\n【图生视频模式】附图是本次生成的参考帧（上一章画面），视频将基于它生成。"
-                "prompt 必须写成针对参考帧的修改指令：先用一句话点明需与参考帧保持一致的元素"
-                "（角色外形、服装、场景、画风、光照、机位），再具体描述本章的变化（新动作 / 新情节 / 新运镜）；"
-                "不要从头重新描述整个画面。"
+                "\n【图生视频模式】本章出图会以上一章画面/本集封面作为参考帧（你不会看到图片）。"
+                "prompt 必须写成针对参考帧的修改指令：先说明需与参考帧保持一致的角色外形、服装、场景、"
+                "画风、光照与机位，再描述本章的新动作 / 新情节 / 新运镜；不要从头重写整个画面。"
             )
         if (extra_prompt or "").strip():
             user += "\n【人工补充修正要求（务必在 prompt 中落实，修正以下画面问题）】" + extra_prompt.strip()
-        prompt_content: str | list = [ImageUrl(url=ref_uri), user] if ref_uri else user
-        data = (await agent.run(prompt_content)).output
+        data = (await agent.run(user)).output
         ch.description = data.description
         ch.prompt = data.prompt
         ch.negative_prompt = (getattr(data, "negative_prompt", "") or "").strip()
@@ -1332,44 +1455,20 @@ class DramaPipeline:
             "除 JSON 外不要输出任何文字。"
         )
 
-    async def _score_clip(
-        self, db, project: Project, season: Season, ch: Chapter, model, vision: bool = True
-    ) -> tuple[int, str]:
-        """自动评分：对本章已生成的视频（抽末帧）打 0-100 分，返回 (分数, 评语)。
-        vision=False（LLM 未勾选视觉）时退化为纯文本评估（按场景描述与提示词打分）。"""
+    async def _score_clip(self, db, project: Project, season: Season, ch: Chapter, model) -> tuple[int, str]:
+        """自动评分：仅用文本（标题/场景/提示词）评估，不把视频帧送入 LLM 上下文。"""
         gprompt = (project.global_prompt or "").strip()
         user = (
             f"章节标题：{ch.title}\n"
             f"场景描述：{ch.description or ch.summary or ''}\n"
             f"出视频提示词：{ch.prompt}\n"
             f"全局要求（风格 + 务必遵循的要点）：{gprompt}"
+            "\n当前仅提供文本信息，请按场景描述与出视频提示词评估内容质量与一致性，"
+            "输出 JSON：score（0-100 整数）与 note（一句话评语，注明「未看图，按文本评估」）。"
         )
-        media = (ch.media_path or "").strip()
-        if not (media and Path(media).is_file()):
-            raise ValueError("本章还没有生成视频，无法评分")
-        ext = Path(media).suffix.lower()
-        if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
-            frame = media
-        else:
-            # 视频抽末帧（需 ffmpeg）；取不到帧时**跳过评分并报错**，
-            # 绝不退回「视频缺失→打 0 分」，否则会误判低分触发反复重做。
-            frame = await run_sync(extract_last_frame, media)
-        if not (frame and Path(frame).is_file()):
-            raise ValueError("无法读取本章视频帧用于评分（需安装 ffmpeg 抽取末帧）；已跳过自动评分")
-        if vision:
-            prompt = [
-                ImageUrl(url=await run_sync(image_data_uri, frame)),
-                user
-                + "\n请对附带的视频末帧画面评分（标准见系统提示词）。输出 JSON：score（0-100 整数）与 note（一句话评语）。",
-            ]
-        else:
-            prompt = user + (
-                "\n当前模型不支持看图，请仅按场景描述与出视频提示词评估内容质量与一致性，"
-                "输出 JSON：score（0-100 整数）与 note（一句话评语，注明「未看图，按文本评估」）。"
-            )
         agent = make_agent(model, self._score_system(project), output_type=ScoreOut)
         async with agent:
-            data = (await agent.run(prompt)).output
+            data = (await agent.run(user)).output
         score = max(0, min(100, int(data.score or 0)))
         return score, (data.note or "").strip()[:300]
 
@@ -1385,9 +1484,7 @@ class DramaPipeline:
         try:
             llm_cfg = self._llm_cfg(db, project, lang)
             model = build_model(llm_cfg)
-            score, note = await self._score_clip(
-                db, project, season, ch, model, vision=supports_vision(llm_cfg)
-            )
+            score, note = await self._score_clip(db, project, season, ch, model)
         except ValueError:
             raise
         except Exception as e:
@@ -1441,14 +1538,25 @@ class DramaPipeline:
                 stop_batch = False
                 scored_ok = False
                 score_min = int(project.score_min or 60)
+                script_failed = False
                 for rd in range(rounds):
                     if rd:
                         # 上一轮评分低于阈值 → 重做（重新生成提示词 + 视频）
                         if score_cb:
                             await score_cb(ch, None, "redo", rd)
-                    await self._gen_one_clip_script(
-                        db, project, season, i, ch, chapters, lang, model=model, extra_prompt=extra_prompt
-                    )
+                    # 单章脚本失败不拖垮整批：标记该章错误后继续后续片段，任务照常收尾。
+                    try:
+                        await self._gen_one_clip_script(
+                            db, project, season, i, ch, chapters, lang, model=model, extra_prompt=extra_prompt
+                        )
+                    except JobCancelled:
+                        raise
+                    except Exception as exc:
+                        logger.warning("第 %s 段脚本生成失败，继续后续片段：%s", i + 1, exc)
+                        ch.status = "error"
+                        ch.error = str(exc)
+                        script_failed = True
+                        break
                     # 第 2 步：生图 / 生视频（参考上一章图；季内第 1 章参考上一季末章）
                     if i == 0:
                         season_cover = (season.first_image or "").strip()
@@ -1500,9 +1608,7 @@ class DramaPipeline:
                     if score_cb:
                         await score_cb(ch, None, "scoring", rd)
                     try:
-                        score, note = await self._score_clip(
-                            db, project, season, ch, model, vision=supports_vision(llm_cfg)
-                        )
+                        score, note = await self._score_clip(db, project, season, ch, model)
                         ch.score, ch.score_note = score, note
                         scored_ok = True
                     except Exception as e:
@@ -1514,6 +1620,11 @@ class DramaPipeline:
                         await score_cb(ch, (ch.score or 0), (ch.score_note or ""), rd)
                     if (ch.score or 0) >= score_min:
                         break  # 达到阈值：本章完成
+                if script_failed:
+                    if chapter_done_cb:
+                        await chapter_done_cb(ch)
+                    db.commit()
+                    continue
                 if auto_score and scored_ok and (ch.score or 0) < score_min and stop_on_low:
                     # 「低于阈值停止生成」：本章低于阈值 → 停止本批后续生成
                     stop_batch = True

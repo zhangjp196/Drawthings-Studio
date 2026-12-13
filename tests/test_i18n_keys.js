@@ -21,7 +21,14 @@ test('dialog and work LoRA translations exist in both languages', () => {
     'mc.tabGeneral', 'mc.tabImage', 'mc.tabVideo', 'd.scoreAutoHint',
     'cfg.loraInherit', 'cfg.loraWorkHint',
     'cfg.temperature', 'cfg.temperatureHint', 'cfg.temperatureInvalid',
-    'cfg.contextLength', 'cfg.contextLengthHint', 'cfg.contextLengthInvalid'];
+    'cfg.contextLength', 'cfg.contextLengthHint', 'cfg.contextLengthInvalid',
+    'tc.filterAll', 'tc.filterRunning', 'tc.filterFailed',
+    'p.globalChars', 'p.charToGlobal', 'p.charToSeason', 'p.charMoveTarget',
+    'p.tabBasic', 'p.tabCover', 'p.globalCharsGen', 'p.chDetailTab',
+    'clip.copy', 'clip.cut', 'clip.paste', 'clip.copyImage', 'clip.saveImage'];
+  keys.push('mc.kind', 'mc.kindVisual', 'mc.kindNovel', 'mc.kindNovelHint',
+    'mc.typeNovel', 'mc.tagNovel',
+    'mw.tagNovel', 'mw.phNovel', 'mw.tabNovelExport', 'mw.exportTxt', 'mw.novelExportHint');
   for (const lang of ['zh', 'en']) {
     ctx.I18N.set(lang);
     for (const key of keys) assert.notEqual(ctx.I18N.t(key), key, `${lang} missing ${key}`);

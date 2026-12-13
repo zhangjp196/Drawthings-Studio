@@ -39,15 +39,18 @@ from services.drawthings import MAX_SIDE_LIMIT, MAX_VIDEO_SECONDS, extract_last_
 from services.media_files import (
     cleanup_message_media,
     export_pdf,
+    export_text,
     export_zip,
     is_video_url,
     media_path_from_url,
     save_data_uri_images,
 )
 from services.micro_agent import (
+    is_novel_work,
     is_video_path,
     llm_score_media,
     norm_score_mode,
+    norm_work_kind,
     run_micro_chat,
     run_regenerate,
 )
@@ -85,15 +88,22 @@ def _new_job(
 def _work_paged(
     db: Session, page: int, size: int = MC_PAGE_SIZE, q: str = "", kind: str = "", sort_desc: bool = True
 ) -> tuple[int, int, list[MicroWork]]:
-    """按条件（标题关键词 / 类型）+ 排序取作品列表，分页：返回 (页码, 总数, 当前页作品)。"""
+    """按条件（标题关键词 / 类型）+ 排序取作品列表，分页：返回 (页码, 总数, 当前页作品)。
+
+    kind：novel = 小说作品；gen = 视觉作品且选了 DrawThings；chat = 视觉作品未选（纯对话）。
+    旧数据 work_kind 为 NULL 时按 visual 处理（coalesce）。
+    """
     query = db.query(MicroWork)
     if q:
         query = query.filter(MicroWork.title.ilike(f"%{q}%"))
-    if kind == "gen":
-        query = query.filter(MicroWork.drawthings_config_id != "")
+    visual_only = func.coalesce(MicroWork.work_kind, "visual") != "novel"  # 旧数据 NULL 一律按 visual
+    if kind == "novel":
+        query = query.filter(MicroWork.work_kind == "novel")
+    elif kind == "gen":
+        query = query.filter(visual_only, MicroWork.drawthings_config_id != "")
     elif kind == "chat":
         query = query.filter(
-            or_(MicroWork.drawthings_config_id.is_(None), MicroWork.drawthings_config_id == "")
+            visual_only, or_(MicroWork.drawthings_config_id.is_(None), MicroWork.drawthings_config_id == "")
         )
     total = query.count()
     total_pages = max((total + size - 1) // size, 1)
@@ -105,6 +115,20 @@ def _work_paged(
         .all()
     )
     return page, total, rows
+
+
+def _work_or_404(db: Session, work_id: str, lang: str) -> MicroWork:
+    work = db.get(MicroWork, work_id)
+    if not work:
+        raise HTTPException(status_code=404, detail=L(lang, "作品不存在", "Work not found"))
+    return work
+
+
+def _sess_or_404(db: Session, work_id: str, session_id: str, lang: str) -> MicroSession:
+    session = db.get(MicroSession, session_id)
+    if not session or session.micro_id != work_id:
+        raise HTTPException(status_code=404, detail=L(lang, "会话不存在", "Session not found"))
+    return session
 
 
 def _session_counts(db: Session, session_ids: list[str]) -> dict:
@@ -134,6 +158,7 @@ def _micro_work_view(db: Session, work: MicroWork) -> dict:
             "id": work.id,
             "title": work.title,
             "llm_config_id": work.llm_config_id,
+            "work_kind": norm_work_kind(work.work_kind),
             "drawthings_config_id": work.drawthings_config_id,
             "dt_loras_image": work.dt_loras_image,
             "dt_loras_video": work.dt_loras_video,
@@ -221,6 +246,7 @@ def micro_works(
                 "id": w.id,
                 "title": w.title,
                 "llm_config_id": w.llm_config_id,
+                "work_kind": norm_work_kind(w.work_kind),
                 "drawthings_config_id": w.drawthings_config_id,
                 "updated_at": w.updated_at,
                 "session_count": counts.get(w.id, 0),
@@ -255,6 +281,7 @@ async def micro_create(request: Request, db: Session = Depends(get_db)):
         id=uuid.uuid4().hex[:12],
         title=title[:200],
         llm_config_id=llm_config_id,
+        work_kind=norm_work_kind(body.get("work_kind")),
         drawthings_config_id=str(body.get("drawthings_config_id") or "").strip(),
         dt_loras_image=_dt_loras_field(body, "dt_loras_image") if "dt_loras_image" in body else [],
         dt_loras_video=_dt_loras_field(body, "dt_loras_video") if "dt_loras_video" in body else [],
@@ -283,9 +310,7 @@ async def micro_create(request: Request, db: Session = Depends(get_db)):
 @router.get("/{work_id}")
 def micro_work_page(request: Request, work_id: str, db: Session = Depends(get_db)):
     """作品（不含消息）：前端自动选中最近更新的会话。"""
-    work = db.get(MicroWork, work_id)
-    if not work:
-        raise HTTPException(status_code=404, detail=L(_lang(request), "作品不存在", "Work not found"))
+    work = _work_or_404(db, work_id, _lang(request))
     return _micro_work_view(db, work)
 
 
@@ -294,9 +319,7 @@ def micro_work_page(request: Request, work_id: str, db: Session = Depends(get_db
 @router.get("/{work_id}/works")
 def micro_works_gallery(request: Request, work_id: str, db: Session = Depends(get_db)):
     """作品（= 该作品下所有会话里助手生成的媒体：图/视频）。按生成时间倒序。"""
-    work = db.get(MicroWork, work_id)
-    if not work:
-        raise HTTPException(status_code=404, detail=L(_lang(request), "作品不存在", "Work not found"))
+    work = _work_or_404(db, work_id, _lang(request))
     sess_title = {s.id: s.title for s in work.sessions}
     msgs = (
         db.query(MicroMessage)
@@ -349,9 +372,7 @@ def micro_assets(
     比「作品画廊」粒度更细（同一消息内多次生成 = 多条资产），并带参数快照，
     供跨轮/跨会话复用为参考图、按资产维度导出或统计。
     """
-    work = db.get(MicroWork, work_id)
-    if not work:
-        raise HTTPException(status_code=404, detail=L(_lang(request), "作品不存在", "Work not found"))
+    _work_or_404(db, work_id, _lang(request))
     q = db.query(Asset).filter(Asset.micro_id == work_id)
     if kind in ("image", "video"):
         q = q.filter(Asset.kind == kind)
@@ -385,9 +406,7 @@ def micro_jobs(
     request: Request, work_id: str, active: int = 0, limit: int = 20, db: Session = Depends(get_db)
 ):
     """生成任务列表（Job）：可按 active=1 只看运行中；用于可观测与「停止生成」。"""
-    work = db.get(MicroWork, work_id)
-    if not work:
-        raise HTTPException(status_code=404, detail=L(_lang(request), "作品不存在", "Work not found"))
+    _work_or_404(db, work_id, _lang(request))
     q = db.query(GenerationJob).filter(GenerationJob.micro_id == work_id)
     if active:
         q = q.filter(GenerationJob.status == "running")
@@ -438,9 +457,7 @@ def micro_job_cancel(request: Request, work_id: str, job_id: str, db: Session = 
 async def micro_works_delete(request: Request, work_id: str, db: Session = Depends(get_db)):
     """批量删除作品（= 对应的助手媒体消息 + 媒体文件），可跨该作品多个会话。"""
     lang = _lang(request)
-    work = db.get(MicroWork, work_id)
-    if not work:
-        raise HTTPException(status_code=404, detail=L(lang, "作品不存在", "Work not found"))
+    work = _work_or_404(db, work_id, lang)
     body = await _json_body(request)
     ids = []
     for x in body.get("ids") or []:
@@ -475,9 +492,7 @@ def micro_works_export(
     """导出所选作品媒体（按 ids 顺序）：format=zip（图 + 视频）/ pdf（仅图片）。
     前端按「图片 / 视频」分区各自支持 单个 / 勾选 / 全部 导出。"""
     lang = _lang(request)
-    work = db.get(MicroWork, work_id)
-    if not work:
-        raise HTTPException(status_code=404, detail=L(lang, "作品不存在", "Work not found"))
+    work = _work_or_404(db, work_id, lang)
     id_list: list[int] = []
     for x in (ids or "").split(","):
         x = x.strip()
@@ -528,14 +543,66 @@ def micro_works_export(
     return FileResponse(path, filename=fname, media_type="application/zip")
 
 
+def _work_text_blocks(db: Session, work: MicroWork) -> list[tuple[str, str]]:
+    """小说文本导出：收集该作品下各会话的助手文本块（按会话创建顺序），返回 [(会话标题, 文本)]。
+
+    会话按 created_at 升序（创作顺序）；消息按 index 升序。只取助手文本块（小说正文），
+    旧数据无 parts 时回退 content；用户消息与生成块不计入。
+    """
+    blocks: list[tuple[str, str]] = []
+    for s in sorted(work.sessions, key=lambda x: x.created_at or ""):
+        rows = (
+            db.query(MicroMessage)
+            .filter(MicroMessage.session_id == s.id, MicroMessage.role == "assistant")
+            .order_by(MicroMessage.index.asc())
+            .all()
+        )
+        texts: list[str] = []
+        for m in rows:
+            parts = load_parts(m.parts)
+            if parts:
+                texts.extend(b.get("text", "") for b in parts if b.get("type") == "text" and b.get("text"))
+            elif m.content:
+                texts.append(m.content)
+        if texts:
+            blocks.append((s.title or "", "\n".join(texts)))
+    return blocks
+
+
+@router.get("/{work_id}/text/export")
+def micro_work_text_export(request: Request, work_id: str, db: Session = Depends(get_db)):
+    """小说作品：全部会话文本按会话顺序合并导出 TXT（仅 novel 类型作品）。"""
+    lang = _lang(request)
+    work = _work_or_404(db, work_id, lang)
+    if not is_novel_work(work):
+        raise HTTPException(
+            status_code=400,
+            detail=L(lang, "文本导出仅支持小说作品", "Text export is only available for novel works"),
+        )
+    blocks = _work_text_blocks(db, work)
+    if not blocks:
+        raise HTTPException(
+            status_code=400, detail=L(lang, "没有可导出的文本内容", "No text content to export")
+        )
+    if len(blocks) == 1:
+        text = blocks[0][1]
+    else:
+        text = "\n\n".join(
+            f"## {title or L(lang, '未命名会话', 'Untitled session')}\n\n{body}" for title, body in blocks
+        )
+    try:
+        path, fname = export_text(work.title or work.id, work.id, text)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=L(lang, f"导出 TXT 失败：{e}", f"Export TXT failed: {e}"))
+    return FileResponse(path, filename=fname, media_type="text/plain; charset=utf-8")
+
+
 @router.post("/{work_id}/settings")
 async def micro_work_settings(request: Request, work_id: str, db: Session = Depends(get_db)):
     """修改作品选项（标题/LLM/DrawThings），作用于其下全部会话。"""
     lang = _lang(request)
     body = await _json_body(request)
-    work = db.get(MicroWork, work_id)
-    if not work:
-        raise HTTPException(status_code=404, detail=L(lang, "作品不存在", "Work not found"))
+    work = _work_or_404(db, work_id, lang)
     cs = ConfigStore(db)
     llm_config_id = str(body.get("llm_config_id") or "")
     if not cs.get_llm(llm_config_id):
@@ -544,6 +611,8 @@ async def micro_work_settings(request: Request, work_id: str, db: Session = Depe
         )
     work.title = str(body.get("title") or "").strip()[:200]
     work.llm_config_id = llm_config_id
+    if "work_kind" in body:  # 创作类型可切换：novel 时 DrawThings 参数保留但运行时忽略
+        work.work_kind = norm_work_kind(body.get("work_kind"))
     work.drawthings_config_id = str(body.get("drawthings_config_id") or "").strip()
     if "dt_model_image" in body:
         work.dt_model_image = str(body.get("dt_model_image") or "").strip()[:200]
@@ -569,9 +638,7 @@ async def micro_work_settings(request: Request, work_id: str, db: Session = Depe
 async def micro_session_create(request: Request, work_id: str, db: Session = Depends(get_db)):
     """在作品下新建一个独立会话。"""
     body = await _json_body(request)
-    work = db.get(MicroWork, work_id)
-    if not work:
-        raise HTTPException(status_code=404, detail=L(_lang(request), "作品不存在", "Work not found"))
+    work = _work_or_404(db, work_id, _lang(request))
     s = MicroSession(
         id=uuid.uuid4().hex[:12],
         micro_id=work_id,
@@ -588,9 +655,7 @@ async def micro_session_create(request: Request, work_id: str, db: Session = Dep
 @router.post("/{work_id}/delete")
 def micro_work_delete(request: Request, work_id: str, db: Session = Depends(get_db)):
     """删除作品（级联删除全部会话与消息），顺带清理已生成的媒体文件。"""
-    work = db.get(MicroWork, work_id)
-    if not work:
-        raise HTTPException(status_code=404, detail=L(_lang(request), "作品不存在", "Work not found"))
+    work = _work_or_404(db, work_id, _lang(request))
     cleanup_message_media(
         db.query(MicroMessage)
         .join(MicroSession, MicroMessage.session_id == MicroSession.id)
@@ -605,11 +670,8 @@ def micro_work_delete(request: Request, work_id: str, db: Session = Depends(get_
 @router.get("/{work_id}/{session_id}")
 def micro_session_page(request: Request, work_id: str, session_id: str, db: Session = Depends(get_db)):
     """作品 + 选中会话的消息历史。"""
-    work = db.get(MicroWork, work_id)
-    session = db.get(MicroSession, session_id)
-    if not work or not session or session.micro_id != work_id:
-        raise HTTPException(status_code=404, detail=L(_lang(request), "会话不存在", "Session not found"))
-    view = _micro_work_view(db, work)
+    session = _sess_or_404(db, work_id, session_id, _lang(request))
+    view = _micro_work_view(db, session.work)
     msgs = []
     for m in session.messages:
         imgs = []
@@ -643,12 +705,10 @@ async def micro_session_rename(
 ):
     """重命名会话。"""
     body = await _json_body(request)
-    session = db.get(MicroSession, session_id)
-    if not session or session.micro_id != work_id:
-        raise HTTPException(status_code=404, detail=L(_lang(request), "会话不存在", "Session not found"))
+    session = _sess_or_404(db, work_id, session_id, _lang(request))
     session.title = str(body.get("title") or "").strip()[:200]
     session.updated_at = _now()
-    db.get(MicroWork, work_id).updated_at = _now()
+    _work_or_404(db, work_id, _lang(request)).updated_at = _now()
     db.commit()
     return {"ok": True}
 
@@ -656,34 +716,27 @@ async def micro_session_rename(
 @router.post("/{work_id}/{session_id}/delete")
 def micro_session_delete(request: Request, work_id: str, session_id: str, db: Session = Depends(get_db)):
     """删除作品下的一个会话（含全部消息），顺带清理媒体文件。"""
-    session = db.get(MicroSession, session_id)
-    if not session or session.micro_id != work_id:
-        raise HTTPException(status_code=404, detail=L(_lang(request), "会话不存在", "Session not found"))
+    session = _sess_or_404(db, work_id, session_id, _lang(request))
     cleanup_message_media(session.messages)
     db.delete(session)  # 级联删除消息
-    db.get(MicroWork, work_id).updated_at = _now()
+    _work_or_404(db, work_id, _lang(request)).updated_at = _now()
     db.commit()
     return {"ok": True}
 
 
-# ---------------- 对话 / 重跑 / 评分（后台任务 + WS 事件） ----------------
+# ---------------- 对话 / 重跑 / 评分（后台任务 + SSE 事件） ----------------
 @router.post("/{work_id}/{session_id}/chat")
 async def micro_chat(request: Request, work_id: str, session_id: str, db: Session = Depends(get_db)):
-    """微创作对话 —— 提交后台任务，立即返回 {job_id}；文本/生成事件经 /ws 推送。
+    """微创作对话 —— 提交后台任务，立即返回 {job_id}；文本/生成事件经 /api/events 推送。
 
     用户消息（可附图，仅视觉模型）先落库；需要出图/出视频时由模型 function call
     自动调用 DrawThings；对话结束后助手消息（文本 + 生成媒体）落库。历史取自数据库（最近 20 条）。
     任务脱离 HTTP 连接运行：切页 / 刷新 / 断网都不会中断本轮生成。
     """
     lang = _lang(request)
-    session = db.get(MicroSession, session_id)
-    if not session or session.micro_id != work_id:
-        raise HTTPException(status_code=404, detail=L(lang, "会话不存在", "Session not found"))
+    session = _sess_or_404(db, work_id, session_id, lang)
     work = session.work
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail=L(lang, "请求体需为 JSON", "Body must be JSON"))
+    body = await _json_body(request)
     message = str(body.get("message") or "").strip()
     cs = ConfigStore(db)
     llm_cfg = cs.get_llm(work.llm_config_id or "")
@@ -797,6 +850,19 @@ def _history_for(db: Session, session_id: str, before_index: int, limit: int = 2
     return history
 
 
+def _job_inputs(db: Session, job_id: str, work_id: str, session_id: str = ""):
+    """后台任务输入（control/job/work/session）；任一缺失则清理并返回 None（调用方直接返回）。"""
+    control = jobs.get(job_id)
+    job = db.get(GenerationJob, job_id)
+    work = db.get(MicroWork, work_id)
+    session = db.get(MicroSession, session_id) if session_id else None
+    if control is None or job is None or work is None or (session_id and session is None):
+        jobs.pop(job_id)
+        db.close()
+        return None
+    return control, job, work, session
+
+
 def _make_job_updater(db: Session, job: GenerationJob, work: MicroWork):
     """任务状态更新器：写库 + 广播快照（任务中心实时刷新）。"""
 
@@ -845,16 +911,12 @@ async def _run_micro_chat_job(
     quoted_ref: str,
     lang: str,
 ) -> None:
-    """后台执行一轮微创作对话（独立会话；事件经 WS 广播）。"""
+    """后台执行一轮微创作对话（独立会话；事件经 SSE 广播）。"""
     db = SessionLocal()
-    control = jobs.get(job_id)
-    job = db.get(GenerationJob, job_id)
-    session = db.get(MicroSession, session_id)
-    work = db.get(MicroWork, work_id)
-    if job is None or control is None or session is None or work is None:
-        jobs.pop(job_id)
-        db.close()
+    inputs = _job_inputs(db, job_id, work_id, session_id)
+    if inputs is None:
         return
+    control, job, work, session = inputs
     _job = _make_job_updater(db, job, work)
     cs = ConfigStore(db)
     llm_cfg = cs.get_llm(work.llm_config_id or "")
@@ -907,14 +969,9 @@ async def micro_regenerate(request: Request, work_id: str, session_id: str, db: 
     body: {prompt, media, width, height, seconds, ref_url}（来自 tool 内容块的参数快照）。
     """
     lang = _lang(request)
-    session = db.get(MicroSession, session_id)
-    if not session or session.micro_id != work_id:
-        raise HTTPException(status_code=404, detail=L(lang, "会话不存在", "Session not found"))
+    session = _sess_or_404(db, work_id, session_id, lang)
     work = session.work
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail=L(lang, "请求体需为 JSON", "Body must be JSON"))
+    body = await _json_body(request)
     prompt = str(body.get("prompt") or "").strip()
     if not prompt:
         raise HTTPException(
@@ -1014,14 +1071,10 @@ async def _run_micro_regenerate_job(
 ) -> None:
     """后台执行一次重跑（跳过 LLM，按参数直接生成）。"""
     db = SessionLocal()
-    control = jobs.get(job_id)
-    job = db.get(GenerationJob, job_id)
-    session = db.get(MicroSession, session_id)
-    work = db.get(MicroWork, work_id)
-    if job is None or control is None or session is None or work is None:
-        jobs.pop(job_id)
-        db.close()
+    inputs = _job_inputs(db, job_id, work_id, session_id)
+    if inputs is None:
         return
+    control, job, work, session = inputs
     _job = _make_job_updater(db, job, work)
     cs = ConfigStore(db)
     llm_cfg = cs.get_llm(work.llm_config_id or "")
@@ -1078,14 +1131,9 @@ async def _run_micro_regenerate_job(
 async def micro_score(request: Request, work_id: str, session_id: str, db: Session = Depends(get_db)):
     """LLM 评分 —— 提交后台任务，立即返回 {job_id}；结果经 media_score 事件推送并写回内容块。"""
     lang = _lang(request)
-    session = db.get(MicroSession, session_id)
-    if not session or session.micro_id != work_id:
-        raise HTTPException(status_code=404, detail=L(lang, "会话不存在", "Session not found"))
+    session = _sess_or_404(db, work_id, session_id, lang)
     work = session.work
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail=L(lang, "请求体需为 JSON", "Body must be JSON"))
+    body = await _json_body(request)
     url = str(body.get("url") or "").strip()
     if not url:
         raise HTTPException(status_code=400, detail=L(lang, "缺少媒体地址", "Missing media URL"))
@@ -1117,13 +1165,10 @@ async def _run_micro_score_job(
 ) -> None:
     """后台评分：抽末帧（视频）→ LLM 打分 → 写回内容块 → 广播 media_score。"""
     db = SessionLocal()
-    control = jobs.get(job_id)
-    job = db.get(GenerationJob, job_id)
-    work = db.get(MicroWork, work_id)
-    if job is None or control is None or work is None:
-        jobs.pop(job_id)
-        db.close()
+    inputs = _job_inputs(db, job_id, work_id)
+    if inputs is None:
         return
+    control, job, work, _ = inputs
     _job = _make_job_updater(db, job, work)
     try:
         llm_cfg = ConfigStore(db).get_llm(work.llm_config_id or "")

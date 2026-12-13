@@ -6,6 +6,7 @@
 """
 
 import math
+import re
 
 from i18n import L
 
@@ -103,3 +104,95 @@ def clip_for_context(text: str, context_length: int, share: float = 0.25) -> str
     if len(text) <= limit:
         return text
     return text[: max(0, limit - 12)].rstrip() + "…（已截断）"
+
+
+def context_limit_from_error(error) -> int:
+    """从服务端 400 文案中解析最大上下文（如 425924 > 131044）。"""
+    text = str(error or "")
+    patterns = (
+        r"(\d+)\s*tokens?\s*>\s*(\d+)\s*(?:maximum\s*)?context",
+        r"maximum\s*context(?:\s*length)?\s*[:=]?\s*(\d+)",
+        r"context\s*length\s*(?:is|:)?\s*(\d+)",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match:
+            value = int(match.group(match.lastindex or 1))
+            if value > 0:
+                return value
+    return 0
+
+
+def compress_text(text: str, max_tokens: int) -> str:
+    """把长提示词压到预算内：优先保留全局要求/本章摘要/人工修正等关键段。
+
+    长段落保留首尾并标注省略；只压缩用户提示词素材，不改系统提示词里的
+    输出 Schema / 规则。
+    """
+    text = str(text or "")
+    if not text or max_tokens <= 0 or estimate_tokens(text) <= max_tokens:
+        return text
+    budget = max(256, int(max_tokens))
+    blocks = [block.strip() for block in re.split(r"\n{2,}", text) if block.strip()]
+    if not blocks:
+        blocks = [text]
+    priority_heads = (
+        "全局要求",
+        "角色设定",
+        "本章主题",
+        "上一章",
+        "下一章",
+        "上一季",
+        "图生图",
+        "图生视频",
+        "人工补充",
+        "出图模型",
+        "视频模型",
+    )
+    high = [i for i, block in enumerate(blocks) if block.startswith(priority_heads)]
+    low = [i for i in range(len(blocks)) if i not in high]
+    kept: dict[int, str] = {}
+    used = 0
+
+    def take(index: int, cap: int | None = None) -> None:
+        nonlocal used
+        block = blocks[index]
+        cost = estimate_tokens(block)
+        remaining = budget - used
+        if remaining <= 16:
+            return
+        limit = min(remaining, cap or remaining)
+        if cost <= limit:
+            kept[index] = block
+            used += cost
+            return
+        if limit < 64:
+            return
+        # 按 token 比例换成字符预算：中文约 1 token/字，英文约 4 字符/token。
+        ratio = limit / max(1, cost)
+        chars = max(80, int(len(block) * ratio) - 16)
+        head = int(chars * 0.7)
+        tail = max(0, chars - head)
+        part = block[:head].rstrip() + "\n…（上下文已自动压缩）…\n"
+        if tail:
+            part += block[-tail:].lstrip()
+        kept[index] = part
+        used += estimate_tokens(part)
+
+    # 关键段先占预算；每段最多占一半，避免一个长段挤掉其余关键段。
+    for index in high:
+        take(index, max(64, budget // 2))
+    for index in low:
+        take(index, max(64, budget // 3))
+
+    result = "\n\n".join(kept[i] for i in sorted(kept))
+    # 极端情况下仍超预算：从低优先级尾部丢弃，直到回到预算内。
+    for index in sorted(low, reverse=True):
+        if estimate_tokens(result) <= budget:
+            break
+        kept.pop(index, None)
+        result = "\n\n".join(kept[i] for i in sorted(kept))
+    if estimate_tokens(result) > budget:
+        chars = max(128, int(budget) - 16)
+        result = result[:chars].rstrip() + "\n…（上下文已自动压缩）…"
+    return result or text[: max(128, budget)] + "…（上下文已自动压缩）"

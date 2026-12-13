@@ -95,7 +95,6 @@ _DEPRECATED_COLUMNS = {
     "llm_configs": ("mode",),
     "projects": (
         "cover_as_first_ref",  # 已移除：封面不再作为第 1 章参考
-        "characters",  # 已移除：角色只挂在季上（各季 characters）
         "arc",  # 已移除：整体故事大纲并入「生成本季大纲」（总纲不再单独存）
         "scope",  # 已移除：风格并入 global_prompt（单一「全局要求」字段）
         "count_mode",
@@ -177,6 +176,44 @@ def _backup_db(reason: str) -> Path | None:
         return None
 
 
+# micro_works / micro_messages 的新列定义（单一来源）：_migrate 补列与结构改名后的
+# 修复补列共用同一份 map，避免两处漂移。
+_MICRO_WORKS_COLS = {
+    "dt_loras_image": "JSON",
+    "dt_loras_video": "JSON",
+    "work_kind": "VARCHAR(10) DEFAULT 'visual'",
+    "dt_model_image": "VARCHAR(200) DEFAULT ''",
+    "dt_model_video": "VARCHAR(200) DEFAULT ''",
+    "dt_ref_image": "VARCHAR(1) DEFAULT ''",
+    "dt_ref_video": "VARCHAR(1) DEFAULT ''",
+    "dt_max_steps_image": "INTEGER DEFAULT 0",
+    "dt_max_steps_video": "INTEGER DEFAULT 0",
+    "dt_max_side": "INTEGER DEFAULT 0",
+    "dt_max_seconds": "INTEGER DEFAULT 0",
+    "score_mode": "VARCHAR(10) DEFAULT 'image'",
+    "auto_score": "INTEGER DEFAULT 0",
+}
+_MICRO_MESSAGES_COLS = {
+    "images": "TEXT",
+    "created_at": "VARCHAR(40) DEFAULT ''",
+    "duration": "REAL DEFAULT 0",
+    "parts": "TEXT",
+    "status": "VARCHAR(12) DEFAULT 'done'",
+}
+
+
+def _add_missing_columns(table: str, cols: dict) -> None:
+    """PRAGMA 差集补列（幂等）。"""
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        existing = {row[1] for row in conn.execute(text(f"PRAGMA table_info({table})"))}
+        for name, ddl in cols.items():
+            if name not in existing:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+        conn.commit()
+
+
 def _migrate_micro_structure() -> None:
     """微创作三级结构迁移（独立 sqlite3 连接，因为需要两条 PRAGMA + 单事务原子性）。
 
@@ -247,6 +284,10 @@ def _migrate_micro_structure() -> None:
             raise
     finally:
         conn.close()
+    # 改名后的 micro_works 仍是旧 micro_sessions schema（_migrate 的补列发生在空表
+    # 被删除之前，已随表丢失）：此处按同一 map 修复补齐。提前 return（无旧结构 /
+    # 已是新结构）与异常路径都不会执行到这里。
+    _add_missing_columns("micro_works", _MICRO_WORKS_COLS)
 
 
 def _needs_migration() -> bool:
@@ -331,6 +372,7 @@ def _migrate():
             "first_image": "VARCHAR(500) DEFAULT ''",
             "first_image_base": "VARCHAR(500) DEFAULT ''",
             "global_prompt": "TEXT DEFAULT ''",
+            "characters": "TEXT DEFAULT ''",
             "res_width": "INTEGER DEFAULT 0",
             "res_height": "INTEGER DEFAULT 0",
             "auto_score": "INTEGER DEFAULT 0",
@@ -348,30 +390,11 @@ def _migrate():
             "dt_max_side": "INTEGER DEFAULT 0",
             "dt_max_seconds": "INTEGER DEFAULT 0",
         },
-        "micro_works": {
-            "dt_loras_image": "JSON",
-            "dt_loras_video": "JSON",
-            "dt_model_image": "VARCHAR(200) DEFAULT ''",
-            "dt_model_video": "VARCHAR(200) DEFAULT ''",
-            "dt_ref_image": "VARCHAR(1) DEFAULT ''",
-            "dt_ref_video": "VARCHAR(1) DEFAULT ''",
-            "dt_max_steps_image": "INTEGER DEFAULT 0",
-            "dt_max_steps_video": "INTEGER DEFAULT 0",
-            "dt_max_side": "INTEGER DEFAULT 0",
-            "dt_max_seconds": "INTEGER DEFAULT 0",
-            "score_mode": "VARCHAR(10) DEFAULT 'image'",
-            "auto_score": "INTEGER DEFAULT 0",
-        },
+        "micro_works": _MICRO_WORKS_COLS,
         "project_jobs": {
             "result": "TEXT DEFAULT ''",
         },
-        "micro_messages": {
-            "images": "TEXT",
-            "created_at": "VARCHAR(40) DEFAULT ''",
-            "duration": "REAL DEFAULT 0",
-            "parts": "TEXT",
-            "status": "VARCHAR(12) DEFAULT 'done'",
-        },
+        "micro_messages": _MICRO_MESSAGES_COLS,
     }
     with engine.connect() as conn:
         for table, cols in new_cols.items():
@@ -429,6 +452,32 @@ def _migrate():
                 conn.execute(text("INSERT OR REPLACE INTO app_flags (k, v) VALUES ('proj_chars_to_s1','1')"))
         except Exception:
             pass  # 旧库尚无相关表：忽略
+        # 恢复项目级全局角色：旧库曾把核心角色并入第 1 季；这里再把第 1 季角色提升为
+        # 全局角色（仅当项目全局角色为空），避免升级后「全局角色」页为空。
+        try:
+            done = conn.execute(text("SELECT v FROM app_flags WHERE k='s1_chars_to_global'")).scalar()
+            if not done:
+                rows = conn.execute(
+                    text(
+                        "SELECT p.id, COALESCE(p.characters, ''), s.id, COALESCE(s.characters, '') "
+                        "FROM projects p JOIN seasons s ON s.project_id = p.id AND s.number = 1"
+                    )
+                ).fetchall()
+                for pid, pchars, sid, schars in rows:
+                    if not (pchars or "").strip() and (schars or "").strip():
+                        conn.execute(
+                            text("UPDATE projects SET characters = :c WHERE id = :pid"),
+                            {"c": schars, "pid": pid},
+                        )
+                        conn.execute(
+                            text("UPDATE seasons SET characters = '' WHERE id = :sid"),
+                            {"sid": sid},
+                        )
+                conn.execute(
+                    text("INSERT OR REPLACE INTO app_flags (k, v) VALUES ('s1_chars_to_global','1')")
+                )
+        except Exception:
+            pass  # 旧库尚无相关表/列：忽略
         # 最大分辨率 / 最大秒数从 drawthing_configs 迁到功能级（projects / micro_works）：
         # 先按各行**实际关联**的 DrawThings 配置播种，再由下面的 deprecated 删掉旧列 —— 顺序有依赖。
         try:
@@ -587,16 +636,23 @@ def _mark_interrupted_streams():
     残留的 running 生成任务同样标记 interrupted。"""
     from sqlalchemy import text
 
+    now = datetime.now(UTC).isoformat()
+    error = "服务重启，任务已中断，请重试"
     with engine.connect() as conn:
         conn.execute(text("UPDATE micro_messages SET status='interrupted' WHERE status='streaming'"))
-        try:
-            conn.execute(text("UPDATE generation_jobs SET status='interrupted' WHERE status='running'"))
-        except Exception:
-            pass  # 表尚未创建（首次启动）
-        try:
-            conn.execute(text("UPDATE project_jobs SET status='interrupted' WHERE status='running'"))
-        except Exception:
-            pass
+        for table in ("generation_jobs", "project_jobs"):
+            try:
+                # 后台任务只活在进程内：重启后不可能继续，补上原因与结束时间，
+                # 避免任务中心显示「中断」却没有说明、也没有结束时间。
+                conn.execute(
+                    text(
+                        f"UPDATE {table} SET status='interrupted', error=:error, "
+                        "updated_at=:now, finished_at=:now WHERE status='running'"
+                    ),
+                    {"error": error, "now": now},
+                )
+            except Exception:
+                pass  # 表尚未创建（首次启动）
         conn.commit()
 
 

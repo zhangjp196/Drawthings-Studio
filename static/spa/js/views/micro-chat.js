@@ -9,6 +9,7 @@ Views.microChat = {
     id: { type: String, required: true },
     sid: { type: String, default: '' },
     vision: { type: Boolean, default: false },
+    novel: { type: Boolean, default: false },
     hasSession: { type: Boolean, default: false },
     msgs: { type: Array, default: () => [] },
   },
@@ -102,7 +103,7 @@ Views.microChat = {
     const chatInner = ref(null);
     // 任务脱离本组件运行：切页 / 切换会话不会中断生成，回来后仍可看到进度与持久化结果
     const stream = reactive({ parts: [] });
-    const ph = computed(() => (props.vision ? I18N.t('mw.phVision') : I18N.t('mw.phPlain')));
+    const ph = computed(() => (props.novel ? I18N.t('mw.phNovel') : props.vision ? I18N.t('mw.phVision') : I18N.t('mw.phPlain')));
 
     // 右键「引用」：把任意媒体（上传的图 / 生成的图 / 生成的视频）作为下一轮生成的参考
     const quoted = ref(null);  // { url, kind }
@@ -272,7 +273,7 @@ Views.microChat = {
     }
 
     // ---------- 通用任务流处理 ----------
-    // 提取 send/rerun 共同的逻辑：提交后台任务 → WS 事件分发 → 结束清理
+    // 提取 send/rerun 共同的逻辑：提交后台任务 → SSE 事件分发 → 结束清理
     async function runTask(url, payload, handlers = {}) {
       let failed = false;
       try {

@@ -6,8 +6,9 @@
 
 1. **先认亲**：读 `data/.server.port` → 再从首选端口起扫 `PORT_SPAN` 个端口，
    逐个探 `/api/health` 并校验 `app` 标记；命中即复用，不再起新进程。
-2. **再顺延**：确认没有自家实例后，才从首选端口往后找一个能绑定的端口
-   （不随机分配：端口可预期，便于排查、书签和文档）。
+2. **再选端口**：确认没有自家实例后自动选一个能绑定的端口。**默认不占用小端口号**：
+   未显式设置 `PORT` 时由操作系统从临时端口范围（macOS/Linux 49152+、Windows 动态
+   段）分配，几乎不会与其他程序冲突；设了 `PORT` 则尊重用户指定、被占时顺延。
 3. **记下来**：实际端口写入 `data/.server.port`（进程正常退出时清理；被信号 / `kill -9`
    杀掉时残留的记录由 pid 存活校验在下次启动时作废），客户端据此发现端口，不必每次全量扫描。
 
@@ -27,7 +28,6 @@ from pathlib import Path
 from paths import data_dir
 
 APP_MARKER = "drawthings-studio"
-DEFAULT_PORT = 8010
 PORT_SPAN = 20  # 顺延上限：本机单用户应用不会出现这么大的端口密度
 PORT_FILE = ".server.port"
 PROBE_TIMEOUT = 0.8  # 单次健康探测上限（本机 refused 是立即返回，正常不会等满）
@@ -37,6 +37,28 @@ log = logging.getLogger("drawthings.port")
 
 # 健康探测必须绕过系统代理：本机 127.0.0.1 走 http_proxy 会直接失败（企业网络常见）
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def _env_preferred() -> int:
+    """首选端口：环境变量 `PORT`；未设置 / 非数字返回 0（= 自动模式，由 OS 分配）。
+
+    自动模式不占用小端口号：OS 从临时端口范围（macOS/Linux 49152+、Windows 动态段）
+    分配，几乎不会与其他程序冲突；显式设置 `PORT` 时仍尊重用户指定。
+    """
+    raw = os.environ.get("PORT", "")
+    if not str(raw).strip():
+        return 0
+    try:
+        p = int(str(raw).strip())
+    except ValueError:
+        log.warning("PORT=%r 不是有效整数，改用自动端口分配 / invalid PORT, auto-assigning", raw)
+        return 0
+    return p if 0 < p < 65536 else 0
+
+
+def preferred_port() -> int:
+    """供调用方读取的首选端口（0 = 自动）。"""
+    return _env_preferred()
 
 
 # ---------------- 地址工具 ----------------
@@ -155,17 +177,23 @@ def clear_port_file() -> None:
 # ---------------- 发现 / 选端口 ----------------
 def find_own_port(
     host: str = "127.0.0.1",
-    preferred: int = DEFAULT_PORT,
+    preferred: int = 0,
     span: int = PORT_SPAN,
     own_data_dir: str | Path | None = None,
 ) -> int | None:
-    """找正在运行的自家实例端口（可按数据目录隔离）；没有返回 None。"""
+    """找正在运行的自家实例端口（可按数据目录隔离）；没有返回 None。
+
+    `preferred` 为 0（自动模式）时跳过顺延扫描：端口由 OS 分配、不可预期，
+    全量扫描不现实——此时只依赖端口文件发现（服务启动时会写入）。
+    """
     info = read_port_file()
     if info:
         port = info["port"]
         if probe_own(host, port, own_data_dir=own_data_dir):
             return port
         clear_port_file()  # 记录失效（实例已退 / 端口被别的程序接手）
+    if preferred <= 0:
+        return None
     for port in range(preferred, preferred + span):
         if probe_own(host, port, timeout=SCAN_TIMEOUT, own_data_dir=own_data_dir):
             return port
@@ -191,8 +219,18 @@ def can_bind(host: str, port: int) -> bool:
     return True
 
 
-def pick_port(host: str = "127.0.0.1", preferred: int = DEFAULT_PORT, span: int = PORT_SPAN) -> int:
-    """从首选端口顺延，返回第一个可绑定的端口；整段都被占则抛 OSError。"""
+def pick_port(host: str = "127.0.0.1", preferred: int = 0, span: int = PORT_SPAN) -> int:
+    """选一个可绑定的端口；`preferred <= 0`（自动模式）时由 OS 从临时端口范围分配。
+
+    显式指定 `preferred` 时从该端口顺延，整段都被占则抛 OSError。
+    """
+    if preferred <= 0:
+        sock = _try_bind(host, 0)  # port 0 = 让 OS 挑空闲的临时端口（macOS/Linux 49152+）
+        if sock is None:
+            raise OSError(f"无法从 {host} 自动分配端口 / cannot auto-assign a port on {host}")
+        port = int(sock.getsockname()[1])
+        sock.close()
+        return port
     for port in range(preferred, preferred + span):
         if can_bind(host, port):
             if port != preferred:
@@ -217,12 +255,12 @@ def bind_socket(host: str, port: int, backlog: int = 128) -> socket.socket:
 def serve(
     app: object,
     host: str = "127.0.0.1",
-    preferred: int = DEFAULT_PORT,
+    preferred: int = 0,
     span: int = PORT_SPAN,
     *,
     reload: bool = False,
 ) -> int:
-    """起 uvicorn：复用自家实例 → 顺延选端口 → 预绑定 → 记录端口文件。
+    """起 uvicorn：复用自家实例 → 自动选端口（默认 OS 分配，不占小端口）→ 预绑定 → 记录端口文件。
 
     `app` 为 FastAPI 实例；`reload=True` 时必须是 import string（如 "main:app"，
     热重载由 uvicorn 自己建 socket，只剩极小的探测窗口）。
@@ -244,10 +282,10 @@ def serve(
     os.environ["PORT"] = str(port)  # /api/health、启动日志都读真实端口
     write_port_file(host, port)
     log.info(
-        "本地服务监听 http://%s:%s（首选 %s）/ serving on http://%s:%s",
+        "本地服务监听 http://%s:%s（%s）/ serving on http://%s:%s",
         _url_host(host),
         port,
-        preferred,
+        f"首选 {preferred}" if preferred > 0 else "自动分配端口",
         _url_host(host),
         port,
     )

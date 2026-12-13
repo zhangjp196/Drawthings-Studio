@@ -4,7 +4,6 @@
 // - 新建/编辑弹框（动态字段，类型由所在分区决定，不再可选）
 window.Views = window.Views || {};
 Views.configs = {
-  components: { ConfigFlow: Views.configFlow },
   template: `
     <div class="page cfg-page">
       <div class="ds-page-head">
@@ -21,8 +20,6 @@ Views.configs = {
           </button>
         </aside>
         <div class="cfg-main">
-      <config-flow :llms="llmItems" :dts="dtItems" :statuses="dtStatus" @edit="openFlowEdit" />
-
       <section class="cfg-sec" id="sec-basic">
         <div class="cfg-sec-head">
           <div class="cfg-sec-title">
@@ -623,12 +620,6 @@ Views.configs = {
       dlg.value = true;
     }
 
-    function openFlowEdit(target) {
-      const items = target.type === 'llm' ? llmItems.value : dtItems.value;
-      const row = items.find(item => item.id === target.id);
-      if (row) openEdit(target.type, row);
-    }
-
     function openEdit(type, row) {
       invalidateLoras();
       invalidateDtModels();
@@ -754,12 +745,15 @@ Views.configs = {
 
     const fmt = (s) => (s || '').slice(0, 19).replace('T', ' ');
     let statusTimer = null;
+    function onReconnect() { checkAllStatus(); }
     onMounted(() => {
+      window.addEventListener('dsh:reconnected', onReconnect);
       load(); loadBasic(); scrollByQuery();
       // 在线徽标轮询：30s 一次（后端有 3s 结果缓存，多个配置同端点只建一次连）；页面隐藏时不打扰
       statusTimer = setInterval(() => { if (!document.hidden) checkAllStatus(); }, 30000);
     });
     onBeforeUnmount(() => {
+      window.removeEventListener('dsh:reconnected', onReconnect);
       offLang && offLang();
       offTheme && offTheme();
       if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
@@ -768,7 +762,7 @@ Views.configs = {
       llmItems, dtItems, llmCount, dtCount, llmMax, dtMax, dlg, saving, f, generation, generationAdvanced, configTab, loraChoices, loadingLoras, fetchLoras, editId, modelOpts, loadingModels,
       lang, theme, s, savingBasic, setLang, setTheme, saveBasic,
       urlPh, urlHint, load, openNew, openEdit, fetchModels, save, del, fmt, scrollSection, sections, activeSec,
-      dtStatus, openFlowEdit, checkingStatus, checkAllStatus, checkStatusOne, statusText, statusClass, statusTip,
+      dtStatus, checkingStatus, checkAllStatus, checkStatusOne, statusText, statusClass, statusTip,
       dtModelChoices, loadingDtModels, fetchDtModels,
       mtBusy, orphanReport, scanOrphans, purgeOrphans, backupDb, cleanExports,
     };

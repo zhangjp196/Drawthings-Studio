@@ -2,7 +2,7 @@
 
 这些是启动路径上的关键判断，且都容易在改端口逻辑时悄悄退化：
 - 只回 200 的「别人家」服务不能被当成自家实例（否则客户端会连错服务、或起第二个写同一 SQLite）；
-- 端口顺延必须跳过已占用的端口；
+- 端口顺延必须跳过已占用的端口；自动模式由 OS 分配、不占小端口号；
 - 端口文件要能发现、能清理，且 pid 失效时自动作废。
 """
 
@@ -82,7 +82,37 @@ class TestProbe:
         assert port_util.probe_own("127.0.0.1", own_server, own_data_dir="/tmp/other-data") is False
 
 
+class TestPreferredPort:
+    """PORT 环境变量解析：未设置 / 非法 → 自动模式（0），不占小端口号。"""
+
+    def test_unset_is_auto(self, monkeypatch):
+        monkeypatch.delenv("PORT", raising=False)
+        assert port_util.preferred_port() == 0
+
+    def test_blank_is_auto(self, monkeypatch):
+        monkeypatch.setenv("PORT", "  ")
+        assert port_util.preferred_port() == 0
+
+    def test_non_numeric_is_auto(self, monkeypatch):
+        monkeypatch.setenv("PORT", "abc")
+        assert port_util.preferred_port() == 0
+
+    def test_out_of_range_is_auto(self, monkeypatch):
+        monkeypatch.setenv("PORT", "70000")
+        assert port_util.preferred_port() == 0
+
+    def test_explicit_value_respected(self, monkeypatch):
+        monkeypatch.setenv("PORT", "8123")
+        assert port_util.preferred_port() == 8123
+
+
 class TestPickPort:
+    def test_auto_mode_uses_ephemeral_range(self):
+        # 自动模式（preferred=0）：OS 分配的端口应在临时端口范围（macOS/Linux 49152+），不占小端口号
+        port = port_util.pick_port("127.0.0.1", preferred=0)
+        assert port >= 1024
+        # macOS / Linux 的临时端口从 49152 起；Windows 动态段 ≥ 49152（部分旧系统 1025+，故只断言 > 1024）
+
     def test_keeps_preferred_when_free(self):
         port = _free_port()
         assert port_util.pick_port("127.0.0.1", port, span=5) == port
@@ -129,8 +159,12 @@ class TestFindOwn:
         assert port_util.find_own_port("127.0.0.1", own_server) == own_server
 
     def test_finds_instance_by_scanning(self, own_server, data_dir):
-        # 端口文件缺失/失效时，仍能靠扫描（+ app 标记）发现
+        # 显式指定 preferred 时：端口文件缺失/失效，仍能靠扫描（+ app 标记）发现
         assert port_util.find_own_port("127.0.0.1", own_server) == own_server
+
+    def test_auto_mode_skips_scan(self, own_server, data_dir):
+        # 自动模式（preferred=0）：不扫描（OS 分配的端口不可预期），只靠端口文件
+        assert port_util.find_own_port("127.0.0.1", preferred=0) is None
 
     def test_ignores_foreign_instance(self, foreign_server, data_dir):
         assert port_util.find_own_port("127.0.0.1", foreign_server, span=1) is None

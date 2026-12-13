@@ -1,6 +1,24 @@
 # -*- mode: python ; coding: utf-8 -*-
+import sys
+import tomllib
+from pathlib import Path
+
 from PyInstaller.utils.hooks import collect_all
 from PyInstaller.utils.hooks import copy_metadata, collect_data_files
+
+# 版本号唯一来源：pyproject.toml（SPECPATH 由 PyInstaller 注入 = spec 所在目录 = 项目根；
+# runpy 等非常规执行时回退 cwd），避免与 pyproject 双处手改漂移。
+try:
+    _spec_root = Path(SPECPATH)
+except NameError:
+    _spec_root = Path.cwd()
+VERSION = tomllib.loads((_spec_root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+
+# 平台分支：同一份 spec 在三平台原生 runner 上各自构建（PyInstaller 不支持交叉编译）。
+IS_MAC = sys.platform == "darwin"
+IS_WIN = sys.platform.startswith("win")
+# 图标：macOS 用 .icns、Windows 用 .ico；Linux 冻结产物无桌面图标概念（None = 用默认）。
+ICON = "assets/Drawthings.icns" if IS_MAC else ("assets/Drawthings.ico" if IS_WIN else None)
 
 datas = [('static', 'static')]
 binaries = []
@@ -54,7 +72,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['assets/Drawthings.icns'],
+    icon=ICON,
 )
 coll = COLLECT(
     exe,
@@ -65,10 +83,12 @@ coll = COLLECT(
     upx_exclude=[],
     name='Drawthings Studio',
 )
-app = BUNDLE(
-    coll,
-    name='Drawthings Studio.app',
-    icon='assets/Drawthings.icns',
-    bundle_identifier='com.drawthings.studio',
-    version='0.4.4',
-)
+# macOS 专属 .app 包装；Windows/Linux 产物为 COLLECT 目录（exe / 可执行文件 + 依赖）。
+if IS_MAC:
+    app = BUNDLE(
+        coll,
+        name='Drawthings Studio.app',
+        icon='assets/Drawthings.icns',
+        bundle_identifier='com.drawthings.studio',
+        version=VERSION,
+    )

@@ -1,0 +1,54 @@
+name: Package
+
+# 三平台原生打包（PyInstaller 不支持交叉编译，每个平台必须在各自原生 runner 上构建）。
+# 打包参数一律在 "Drawthings Studio.spec" 内按平台分支（AGENTS.md：spec 是打包唯一依据，不用额外 CLI 参数）。
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # pywebview 的 Linux 后端依赖 WebKitGTK + GI introspection 数据（构建期收集用）。
+      - name: Linux system deps (pywebview / WebKitGTK)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          # constraints.txt 锁定精确版本（与本地开发环境一致），保证三平台构建可复现
+          pip install -c constraints.txt -r requirements.txt
+          pip install -c constraints.txt pyinstaller
+
+      - name: Build (spec 平台分支：mac .app / win .exe / linux 目录)
+        run: pyinstaller "Drawthings Studio.spec"
+
+      - name: Package artifact
+        shell: bash
+        run: |
+          mkdir -p dist-artifact
+          case "$RUNNER_OS" in
+            macOS)   ditto -c -k --sequesterRsrc --keepParent "dist/Drawthings Studio.app" dist-artifact/Drawthings-Studio-macos.zip ;;
+            Windows) 7z a dist-artifact/Drawthings-Studio-windows.zip "dist/Drawthings Studio" ;;
+            Linux)   tar -czf dist-artifact/Drawthings-Studio-linux.tar.gz -C dist "Drawthings Studio" ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Drawthings-Studio-${{ runner.os }}
+          path: dist-artifact/*

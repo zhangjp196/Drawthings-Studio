@@ -1,10 +1,15 @@
 // 全局任务中心（右下角悬浮 dock + 抽屉）：展示所有后台任务（生成/规划/评分/对话），可取消。
-// 数据来自全局 Tasks store（WS 推送 + /api/tasks 兜底），与具体页面无关，路由切换不销毁。
+// 数据来自全局 Tasks store（SSE 推送 + /api/tasks 兜底），与具体页面无关，路由切换不销毁。
 window.Views = window.Views || {};
 Views.taskCenter = {
   template: `
-    <el-drawer v-model="open" :title="I18N.t('tc.title')" size="420px" append-to-body class="tc-drawer">
+    <el-drawer v-model="open" :title="I18N.t('tc.title')" :size="drawerSize" append-to-body class="tc-drawer">
       <div class="tc-hint muted small">{{ I18N.t('tc.hint') }}</div>
+      <div class="tc-filters">
+        <button type="button" :class="{ on: filter === 'all' }" @click="filter = 'all'">{{ I18N.t('tc.filterAll') }} · {{ counts.all }}</button>
+        <button type="button" :class="{ on: filter === 'running' }" @click="filter = 'running'">{{ I18N.t('tc.filterRunning') }} · {{ counts.running }}</button>
+        <button type="button" :class="{ on: filter === 'failed' }" @click="filter = 'failed'">{{ I18N.t('tc.filterFailed') }} · {{ counts.failed }}</button>
+      </div>
       <div class="tc-list">
         <div v-for="j in jobs" :key="j.id" class="tc-row" :class="'st-' + j.status">
           <div class="tc-row-top">
@@ -25,13 +30,26 @@ Views.taskCenter = {
   `,
   setup() {
     const open = computed({ get: () => Tasks.ui.centerOpen, set: (v) => { Tasks.ui.centerOpen = v; } });
-    const jobs = computed(() =>
+    const drawerSize = ref(window.innerWidth < 600 ? '100%' : '420px');
+    function onResize() { drawerSize.value = window.innerWidth < 600 ? '100%' : '420px'; }
+    const filter = ref('all');
+    const allJobs = computed(() =>
       Tasks.store.order
         .map((id) => Tasks.store.jobs[id])
         .filter(Boolean)
         .slice(0, 50)
     );
-    const running = computed(() => jobs.value.filter((j) => j.status === 'running').length);
+    const counts = computed(() => ({
+      all: allJobs.value.length,
+      running: allJobs.value.filter((j) => j.status === 'running').length,
+      failed: allJobs.value.filter((j) => j.status === 'error' || j.status === 'interrupted').length,
+    }));
+    const jobs = computed(() => allJobs.value.filter((j) => {
+      if (filter.value === 'running') return j.status === 'running';
+      if (filter.value === 'failed') return j.status === 'error' || j.status === 'interrupted';
+      return true;
+    }));
+    const running = computed(() => counts.value.running);
     function statusText(s) {
       const t = I18N.t('tc.status.' + s);
       return t && t !== 'tc.status.' + s ? t : (s || '');
@@ -41,7 +59,11 @@ Views.taskCenter = {
       return t && t !== 'tc.kind.' + k ? t : (k || '');
     }
     async function cancel(j) { await Tasks.cancel(j.id); }
-    onMounted(() => Tasks.refresh());
-    return { open, jobs, running, statusText, kindText, cancel };
+    onMounted(() => {
+      Tasks.refresh();
+      window.addEventListener('resize', onResize);
+    });
+    onBeforeUnmount(() => window.removeEventListener('resize', onResize));
+    return { open, drawerSize, filter, counts, jobs, running, statusText, kindText, cancel };
   },
 };

@@ -27,7 +27,7 @@ Views.chapterCardComic = {
           <div v-else class="ch-thumbph"><span class="ph-ico"><ds-icon name="comic" /></span></div>
         </div>
         <div class="ch-headtitle">
-          <b>{{ I18N.t('p.ch', chapter.index + 1) }} · {{ chapter.title }}</b>
+          <b>{{ I18N.t('p.ch', chapter.index + 1) }} · {{ displayTitle }}</b>
           <span class="sub muted small">{{ summary || chapter.description || I18N.t('p.chPending') }}</span>
         </div>
         <span class="ch-tags">
@@ -47,24 +47,20 @@ Views.chapterCardComic = {
           <el-alert v-if="chapter.status === 'error'" type="error" :closable="false" class="mb8" :title="I18N.t('p.chFail', chapter.error)" />
           <div class="muted small">{{ I18N.t('p.chPlanTitle') }}</div>
           <el-input v-model="title" size="small" :readonly="false" :placeholder="I18N.t('p.chPlanTitle')" />
-          <div class="ch-tabs">
-            <button type="button" class="ch-tab" :class="{ active: dTab === 'summary' }"
-                    @click="dTab = 'summary'">{{ I18N.t('p.chPlanSummary') }}</button>
-            <button type="button" class="ch-tab" :class="{ active: dTab === 'script' }"
-                    @click="dTab = 'script'">{{ I18N.t('p.chScript') }}</button>
-            <button type="button" class="ch-tab" :class="{ active: dTab === 'prompt' }"
-                    @click="dTab = 'prompt'">{{ I18N.t('p.chPromptTab') }}</button>
-          </div>
-          <div class="ch-tab-body">
-            <el-input v-if="dTab === 'summary'" v-model="summary" type="textarea" :rows="5" :readonly="false" :placeholder="I18N.t('p.chPlanSummary')" />
-            <p v-else-if="dTab === 'script'" class="desc">{{ chapter.description || '—' }}</p>
-            <template v-else>
+          <el-tabs v-model="dTab" class="ch-tabs">
+            <el-tab-pane :label="I18N.t('p.chPlanSummary')" name="summary">
+              <el-input v-model="summary" type="textarea" :rows="5" :readonly="false" :placeholder="I18N.t('p.chPlanSummary')" />
+            </el-tab-pane>
+            <el-tab-pane :label="I18N.t('p.chScript')" name="script">
+              <p class="desc">{{ chapter.description || '—' }}</p>
+            </el-tab-pane>
+            <el-tab-pane :label="I18N.t('p.chPromptTab')" name="prompt">
               <div class="muted small mb8">{{ I18N.t('p.chPrompt') }}</div>
               <el-input v-model="prompt" type="textarea" :rows="5" :readonly="false" />
               <div class="muted small mb8" style="margin-top:8px;">{{ I18N.t('p.chNegativePrompt') }}</div>
               <el-input v-model="negativePrompt" type="textarea" :rows="3" />
-            </template>
-          </div>
+            </el-tab-pane>
+          </el-tabs>
           <div class="res-row">
             <span class="muted small">{{ I18N.t('p.chResolution') }}</span>
             <span>{{ defW }}×{{ defH }}</span>
@@ -110,9 +106,19 @@ Views.chapterCardComic = {
       </el-dialog>
     </el-card>
   `,
+  computed: {
+    displayTitle() {
+      const raw = String(this.chapter.title || '').trim();
+      if (!raw) return '';
+      // 旧数据标题可能已带「第N章：」前缀，避免卡片再显示一次。
+      return raw.replace(/^第\s*\d+\s*[章节集段]\s*[：:、.\-—]?\s*/, '').trim() || raw;
+    },
+  },
   setup(props, { emit }) {
     const busy = ref('');
-    const dTab = ref('summary');                 // 卡片内子页签：summary | script | prompt
+    const savedTab = (() => { try { return localStorage.getItem('chDetailTab'); } catch (e) { return ''; } })();
+    const dTab = ref(['summary', 'script', 'prompt'].includes(savedTab) ? savedTab : 'summary'); // 卡片内子页签；跨章节保持
+    watch(dTab, (v) => { try { localStorage.setItem('chDetailTab', v); } catch (e) {} });
     const title = ref(props.chapter.title || '');
     const summary = ref(props.chapter.summary || '');
     const prompt = ref(props.chapter.prompt || '');

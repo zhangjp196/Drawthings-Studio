@@ -56,6 +56,29 @@ MC_SYSTEM = (
     "始终用用户所用的语言回答（用户用中文提问则答中文，用英文提问则答英文）。"
 )
 
+# 小说（纯文字）作品的系统提示词：不使用任何生成工具，输出 Markdown 文本
+MC_SYSTEM_NOVEL = (
+    "你是小说创作助手，擅长选题、大纲、人物设定、情节安排与正文章节写作，回答简洁、具体。"
+    "用户只是提问时直接文本回答；用户要求写小说 / 续写 / 大纲 / 人物设定时，"
+    "直接输出正文或结构化内容（用 Markdown 排版：标题、段落、对话）。"
+    "本作品是纯文字小说创作，没有可用的生成工具：用户要求生成图片/视频时，"
+    "说明当前不支持生成媒体，但可以代为撰写详细的视觉提示词供其后续使用。"
+    "始终用用户所用的语言回答（用户用中文提问则答中文，用英文提问则答英文）。"
+)
+
+WORK_KINDS = ("visual", "novel")  # 微创作作品创作类型：视觉创作 | 小说（纯文字）
+
+
+def is_novel_work(work) -> bool:
+    """作品是否为「小说」类型（兼容旧数据：无 work_kind 字段 = visual）。"""
+    return norm_work_kind(getattr(work, "work_kind", "")) == "novel"
+
+
+def norm_work_kind(value) -> str:
+    """创作类型归一化：仅 visual / novel，其余一律回退 visual。"""
+    v = str(value or "").strip().lower()
+    return v if v in WORK_KINDS else "visual"
+
 
 def build_instructions(
     can_image: bool,
@@ -70,6 +93,7 @@ def build_instructions(
     prompt_lang_video: str = "en",
     model_image: str = "",
     model_video: str = "",
+    work_kind: str = "visual",
 ) -> str:
     """按生效能力拼装系统提示词（生成类型 / 提示词语言 / 比例 / 时长 / 参考图模式 / 无生成服务）。
 
@@ -77,7 +101,10 @@ def build_instructions(
     已从 DrawThings 连接配置移到功能级，故由调用方传入而非读 dt_cfg。
     `prompt_lang_image` / `prompt_lang_video` = 图像 / 视频各自生效的提示词语言（'zh' | 'en'），
     由调用方用 `prompt_language(dt_cfg, kind, lang)` 解析后传入。
+    `work_kind` = "novel" 时返回小说提示词（忽略生成能力，纯文字创作）。
     """
+    if work_kind == "novel":
+        return MC_SYSTEM_NOVEL
     if not (can_image or can_video):
         return (
             MC_SYSTEM + "当前不出图/出视频：用户要求生成时，请说明暂时无法生成，"
@@ -580,7 +607,9 @@ async def run_micro_chat(
 
     try:
         # DrawThings 客户端（gRPC）+ 生效能力：功能级模型/参考图开关优先（作品自选），空 = 跟随配置
-        dt = dt_client(dt_cfg, data_dir, work)
+        # 小说作品：纯文字创作，不建 DrawThings 客户端 → 生成工具不注册
+        novel = is_novel_work(work)
+        dt = None if novel else dt_client(dt_cfg, data_dir, work)
         if dt is not None:
             dt.cancel_event = cancel_event  # 调用方中断时协作式停止生成
         _caps = caps(dt, dt_cfg, work)
@@ -600,6 +629,7 @@ async def run_micro_chat(
             prompt_lang_video=prompt_language(dt_cfg, "video", lang),
             model_image=dt.model_image if dt else "",
             model_video=dt.model_video if dt else "",
+            work_kind="novel" if novel else "visual",
         )
         model = build_model(llm_cfg)
         agent = Agent(model, instructions=instructions)
@@ -844,6 +874,14 @@ async def run_regenerate(
     persister = _MsgPersister(db, session, parts, last_media, t0, 0, assistant_id)
 
     try:
+        if is_novel_work(work):  # 小说作品无生成内容可重跑
+            msg = L(lang, "小说作品不支持重跑生成内容", "Novel works do not support re-generating media")
+            parts.append({"type": "error", "message": msg})
+            persister.save("interrupted")
+            persister.final = True
+            await out.put((E.ERROR, {"message": msg}))
+            await out.put((E.DONE, {}))
+            return
         dt = dt_client(dt_cfg, data_dir, work)
         if dt is not None:
             dt.cancel_event = cancel_event
@@ -910,7 +948,11 @@ async def run_regenerate(
 
 __all__ = [
     "MC_SYSTEM",
+    "MC_SYSTEM_NOVEL",
+    "WORK_KINDS",
     "build_instructions",
+    "is_novel_work",
+    "norm_work_kind",
     "latest_session_media_path",
     "run_micro_chat",
     "run_regenerate",

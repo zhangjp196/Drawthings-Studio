@@ -7,7 +7,16 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 
 function compile(file) {
-  const el = { textContent: '', children: [], set innerHTML(value) { this.textContent = value; } };
+  // Vue compile 的 decodeEntities 用 <div foo="..."> 解码属性实体，桩需支持该路径
+  const el = {
+    textContent: '',
+    children: [],
+    set innerHTML(value) {
+      this.textContent = value;
+      const m = value.match(/^<div foo="([\s\S]*)">$/);
+      this.children = m ? [{ getAttribute: () => m[1].replace(/&quot;/g, '"') }] : [];
+    },
+  };
   const ctx = { console, I18N: { t: k => k, isEn: () => false }, Views: {} };
   ctx.window = ctx;
   ctx.document = { createElement: () => el };
@@ -62,4 +71,38 @@ test('work settings reset the tab without touching form values', () => {
   assert.match(source, /cfgTab\.value = 'general';\s*cfgDlg\.value = true/);
   assert.match(source, /:disabled="!cfg\.dt"/);
   assert.match(source.slice(source.indexOf('watch(() => cfg.dt')), /cfgTab\.value = 'general'/);
+});
+
+test('novel kind selector drives creation dialog and work settings', () => {
+  for (const [file, name] of [['micro.js', 'micro'], ['micro-work.js', 'microWork']]) {
+    const { ctx, source } = compile(file);
+    const p = name === 'micro' ? 'f' : 'cfg';
+    const cn = name === 'micro' ? 'isNovel' : 'cfgNovel';
+    // 创作类型选择（视觉 / 小说）+ 小说提示
+    assert.match(source, new RegExp(`${p}\\.wkind`));
+    for (const key of ['mc.kind', 'mc.kindVisual', 'mc.kindNovel', 'mc.kindNovelHint']) {
+      assert.match(source, new RegExp(`I18N\\.t\\('${key.replace('.', '\\.')}'\\)`));
+    }
+    // 小说隐藏 DrawThings / 评分依据 / 图像与视频 tab
+    assert.match(source, new RegExp(`v-if="!${cn}" :label="I18N\\.t\\('mc\\.dt'\\)"`));
+    assert.match(source, new RegExp(`el-tab-pane v-if="!${cn}"[^>]*name="image"`));
+    assert.match(source, new RegExp(`el-tab-pane v-if="!${cn}"[^>]*name="video"`));
+    // 类型切到小说时回通用 tab
+    assert.match(source.slice(source.indexOf(`watch(${cn},`)), /\.value = 'general'/);
+    // 创建 / 保存携带 work_kind
+    assert.match(source, new RegExp(`work_kind: ${p}\\.wkind`));
+    assert.doesNotThrow(() => ctx.Vue.compile(source.match(/template: `([\s\S]*?)`,\n  (props|emits|components|setup)/)[1]));
+  }
+});
+
+test('micro-work settings hide scoring and pass novel flag to chat', () => {
+  const { source } = compile('micro-work.js');
+  assert.match(source, /v-if="!cfgNovel" :label="I18N\.t\('mc\.scoreMode'\)"/);
+  assert.match(source, /v-if="cfg\.dt && !cfgNovel"/);
+  assert.match(source, /:novel="isNovel"/);
+  assert.match(source, /I18N\.t\('mw\.tagNovel'\)/);
+  assert.match(source, /API\.download\(`\/api\/micro\/\$\{props\.id\}\/text\/export`\)/);
+  const chat = compile('micro-chat.js');
+  assert.match(chat.source, /novel: \{ type: Boolean, default: false \}/);
+  assert.match(chat.source, /props\.novel \? I18N\.t\('mw\.phNovel'\)/);
 });

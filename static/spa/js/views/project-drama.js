@@ -7,7 +7,7 @@
 window.Views = window.Views || {};
 Views.projectDrama = {
   props: ['id'],
-  components: { 'creation-flow': Views.dramaCreationFlow, 'project-flow': Views.dramaProjectFlow, 'first-image': Views.dramaFirstImage, 'season-cover': Views.dramaSeasonCover, 'chapter-card': Views.chapterCardDrama, 'season-preview': Views.dramaSeasonPreview, 'season-export': Views.dramaSeasonExport, 'chapter-list': Views.dramaChapterList, 'chapter-toolbar': Views.dramaChapterToolbar, 'plan-dialog': Views.dramaPlanDialog, 'gen-dialog': Views.dramaGenDialog, 'overlay-dialog': Views.dramaOverlayDialog, 'cover-dialog': Views.dramaCoverDialog, 'cfg-dialog': Views.dramaCfgDialog, 'video-dialog': Views.dramaVideoDialog, 'import-dialog': Views.dramaImportDialog },
+  components: { 'first-image': Views.dramaFirstImage, 'season-cover': Views.dramaSeasonCover, 'chapter-card': Views.chapterCardDrama, 'season-preview': Views.dramaSeasonPreview, 'season-export': Views.dramaSeasonExport, 'chapter-list': Views.dramaChapterList, 'chapter-toolbar': Views.dramaChapterToolbar, 'plan-dialog': Views.dramaPlanDialog, 'gen-dialog': Views.dramaGenDialog, 'overlay-dialog': Views.dramaOverlayDialog, 'cover-dialog': Views.dramaCoverDialog, 'cfg-dialog': Views.dramaCfgDialog, 'video-dialog': Views.dramaVideoDialog, 'import-dialog': Views.dramaImportDialog },
   template: `
     <div class="page" v-if="data">
       <div class="ds-crumbs">
@@ -38,9 +38,6 @@ Views.projectDrama = {
 
 
 
-      <creation-flow :project="data.project" :seasons="seasons" :chapters="data.chapters" :season-id="seasonId" @open-step="openCreationStep" />
-      <project-flow :seasons="seasons" :chapters="data.chapters" :project-id="id" @open-season="openFlowSeason" @open-chapter="openFlowChapter" />
-
       <!-- 季（篇章）选择栏：最左为独立的「总体」入口（固定，不随各季 tab 切换），其后为各季 -->
       <div class="season-bar">
         <button type="button" class="season-item season-overall" :class="{ active: isOverall }" @click="selectSeason('overall')">
@@ -62,12 +59,13 @@ Views.projectDrama = {
       <div v-if="isOverall" class="subtabs">
         <div class="subtabs-body">
           <el-card shadow="never">
+            <el-tabs v-model="oOverallTab" class="overall-tabs">
+              <el-tab-pane :label="I18N.t('p.tabBasic')" name="basic">
             <div class="actions outline-bar">
               <el-popconfirm :title="I18N.t('p.saveOutlineConfirm')" @confirm="saveStory">
                 <template #reference><el-button type="primary" :loading="busySave">{{ I18N.t('p.outSave') }}</el-button></template>
               </el-popconfirm>
-              <el-button :loading="busyFirst" @click="openCoverGenDlg('project')">{{ I18N.t('p.genFirst') }}</el-button>
-              <span class="muted" v-if="busySave || busyFirst" style="margin-left:10px;">{{ progress.text || I18N.t('p.busy') }}</span>
+              <span class="muted" v-if="busySave" style="margin-left:10px;">{{ progress.text || I18N.t('p.busy') }}</span>
             </div>
             <el-form label-position="top">
               <el-form-item :label="I18N.t('p.outTitle')" class="out-title">
@@ -85,9 +83,48 @@ Views.projectDrama = {
                 </div>
               </el-form-item>
             </el-form>
-            <div class="divider"></div>
+              </el-tab-pane>
+              <el-tab-pane :label="I18N.t('p.globalChars')" name="chars">
+            <div class="row-between" style="margin-bottom:10px; gap:10px; flex-wrap:wrap;">
+              <b>{{ I18N.t('p.globalChars') }}</b>
+              <div class="actions">
+                <el-button type="primary" :loading="actBusy" @click="openGenDlg('global_chars', I18N.t('p.globalCharsGen'))">{{ I18N.t('p.globalCharsGen') }}</el-button>
+                <el-select v-model="globalMoveSeason" size="small" style="width:150px" :placeholder="I18N.t('p.charMoveTarget')">
+                  <el-option v-for="s in seasons" :key="s.id" :label="s.title || I18N.t(data.project.kind === 'drama' ? 'd.ep' : 'p.season', s.number)" :value="s.id" />
+                </el-select>
+                <el-button type="primary" :loading="busySave" @click="saveGlobalChars">{{ I18N.t('p.globalCharsSave') }}</el-button>
+                <el-button @click="addGlobalChar">{{ I18N.t('p.charAddGlobal') }}</el-button>
+              </div>
+            </div>
+            <div v-for="(c, i) in globalChars" :key="'gc' + (c.id || i)" class="char-card">
+              <div class="row-between" style="margin-bottom:6px;">
+                <b class="muted small">{{ I18N.t('p.globalChars') }} {{ i + 1 }}</b>
+                <span>
+                  <el-button size="small" :loading="genDescBusy === (c.id || '')" @click="genGlobalCharDesc(i)">{{ I18N.t('p.charDescGen') }}</el-button>
+                  <el-button size="small" @click="moveGlobalToSeason(i)">{{ I18N.t('p.charToSeason') }}</el-button>
+                  <el-button size="small" type="danger" plain @click="delGlobalChar(i)">{{ I18N.t('p.charDel') }}</el-button>
+                </span>
+              </div>
+              <el-form label-position="top">
+                <el-form-item :label="I18N.t('p.charName')">
+                  <el-input v-model="c.name" size="small" :placeholder="I18N.t('p.charNamePh')" />
+                </el-form-item>
+                <el-form-item :label="I18N.t('p.charDesc')">
+                  <el-input v-model="c.description" type="textarea" :rows="3" :placeholder="I18N.t('p.charDescPh')" />
+                </el-form-item>
+              </el-form>
+            </div>
+            <el-empty v-if="!globalChars.length" :description="I18N.t('p.globalCharsEmpty')" :image-size="48" />
+              </el-tab-pane>
+              <el-tab-pane :label="I18N.t('p.tabCover')" name="cover">
+                <div class="actions outline-bar">
+                  <el-button :loading="busyFirst" @click="openCoverGenDlg('project')">{{ I18N.t('p.genFirst') }}</el-button>
+                  <span class="muted" v-if="busyFirst" style="margin-left:10px;">{{ progress.text || I18N.t('p.busy') }}</span>
+                </div>
             <first-image :project="data.project" :project-id="data.project.id" v-model:prompt="coverPrompt" @preview="openLb([$event], 0)" @reloaded="load"
                          @overlay="openOvlDlg('project')" />
+              </el-tab-pane>
+            </el-tabs>
           </el-card>
         </div>
       </div>
@@ -121,7 +158,7 @@ Views.projectDrama = {
                    </el-form>
                 </el-card>
                 <el-card v-else-if="oSub === 'chars'" shadow="never">
-                  <div class="actions outline-bar">
+                                    <div class="actions outline-bar">
                     <el-button type="primary" :loading="actBusy"  @click="openGenDlg('season_chars', I18N.t('d.epCharsGen'))">{{ I18N.t('d.epCharsGen') }}</el-button>
                     <el-popconfirm :title="I18N.t('d.epCharsSaveConfirm')" @confirm="saveSeasonChars">
                       <template #reference><el-button :loading="busySave" >{{ I18N.t('d.epCharsSave') }}</el-button></template>
@@ -131,7 +168,10 @@ Views.projectDrama = {
                   <div v-for="(c, i) in seasonChars" :key="'sc' + (c.id || i)" class="char-card">
                     <div class="row-between" style="margin-bottom:6px;">
                       <b class="muted small">{{ I18N.t('p.char', i + 1) }}</b>
-                      <el-button size="small" type="danger" plain @click="delSeasonChar(i)">{{ I18N.t('p.charDel') }}</el-button>
+                      <span>
+                        <el-button size="small" @click="moveSeasonToGlobal(i)">{{ I18N.t('p.charToGlobal') }}</el-button>
+                        <el-button size="small" type="danger" plain @click="delSeasonChar(i)">{{ I18N.t('p.charDel') }}</el-button>
+                      </span>
                     </div>
                     <el-form label-position="top">
                       <el-form-item :label="I18N.t('p.charName')">
@@ -162,6 +202,8 @@ Views.projectDrama = {
                     <el-button size="small" @click="addSeasonChar">{{ I18N.t('p.charAdd') }}</el-button>
                   </div>
                   <el-empty v-if="!seasonChars.length" :description="I18N.t('d.epCharsEmpty')" :image-size="48" />
+
+
                 </el-card>
                 <template v-else-if="oSub === 'cover'">
                   <div class="actions outline-bar">
@@ -193,18 +235,23 @@ Views.projectDrama = {
 
           <div class="md-layout ch-work">
             <!-- 中：选中片段详情（标题 + 摘要/剧本/提示词 三个子页签，一次「保存」提交） -->
-            <div class="md-detail">
+            <div class="md-detail ch-pane-wrap">
+              <div class="ch-pane-tabs" role="tablist">
+                <button type="button" class="ch-pane-tab" :class="{ active: chPane === 'detail' }" @click="chPane = 'detail'">{{ I18N.t('p.chDetailTab') }}</button>
+                <button type="button" class="ch-pane-tab" :class="{ active: chPane === 'preview' }" @click="chPane = 'preview'">{{ I18N.t('p.tabPreview') }}</button>
+              </div>
+              <div v-show="chPane === 'detail'">
               <chapter-card :key="curCh.index" v-if="curCh" :chapter="curCh" :project-id="data.project.id" :season-id="seasonId" :season-index="cur" :def-w="oW" :def-h="oH" :score-min="(data.project.score_min || 60)" :beats="epBeats" :clip-count="seasonChapters.length" :ref-kind="curRefKind(cur)" :expanded="true" :no-toggle="true" :is-first="cur === 0" :is-last="cur === seasonChapters.length - 1"
                             :llm-vision="!!data.project.llm_vision" @preview="openLb([$event], 0)" @reloaded="onChapterReloaded"
                             @saveplan="savePlan" @update:chapter="onChapterUpdate"
                             @update:score="onChapterScore" @update:clear="onChapterClear" />
               <el-empty v-else :description="I18N.t('d.clipPlanEmpty')" :image-size="54" />
+              </div>
+              <div v-show="chPane === 'preview'" class="ch-preview-wrap">
+                <season-preview :items="pvItems" :urls="pvUrls" :current="cur" :total="seasonChapters.length"
+                                @select="gotoChapter" />
+              </div>
             </div>
-
-            <!-- 右：本集预览（短剧专属子组件） -->
-            <season-preview :items="pvItems" :urls="pvUrls" :current="cur" :total="seasonChapters.length"
-                            @select="gotoChapter" />
-          </div>
         </el-tab-pane>
 
         <el-tab-pane :label="I18N.t('p.tabExport')" name="done">
@@ -218,7 +265,7 @@ Views.projectDrama = {
 
       <gen-dialog v-model="genDlg" v-model:extra="genDlgExtra" :title="genDlgTitle" :busy="actBusy" @confirm="confirmGen" />
 
-      <!-- 片段规划：数量 + 方式（新增 / 覆盖），确认后执行后台任务逐段规划（WS 推进度） -->
+      <!-- 片段规划：数量 + 方式（新增 / 覆盖），确认后执行后台任务逐段规划（SSE 推进度） -->
       <plan-dialog v-model="planDlg" v-model:count="planCount" v-model:mode="planMode" :title="planDlgTitle" :hint="planModeHint" :busy="actBusy" @confirm="confirmPlan" />
 
       <!-- 生成封面：勾选「包含标题」= 生成后自动叠加作品标题 / 季名 -->
@@ -272,6 +319,8 @@ Views.projectDrama = {
 
     // 企划子页签：总体模式 story（故事大纲）/ chars（角色）/ cover（封面）；季模式 arc（本季大纲）/ chars（季角色）/ plan（章节规划）
     const oSub = ref('arc');
+    const oOverallTab = ref('basic');
+    const chPane = ref('detail');
     // 季（篇章）：seasonId = 'overall' 表示选中「总体」（全局），否则为某季 id
     // 注意：必须声明在引用 seasonChapters 的 computed / watch 之前——
     // Vue 的 watch 注册时会立即执行一次 getter 取旧值，声明靠后会触发 TDZ ReferenceError
@@ -280,6 +329,8 @@ Views.projectDrama = {
     const seasonArcText = ref('');
     const seasonTitleText = ref('');
     const seasonChars = ref([]);
+    const globalChars = ref([]);
+    const globalMoveSeason = ref('');
     const seasons = computed(() => (data.value?.seasons || []));
     const curSeason = computed(() => seasons.value.find(x => x.id === seasonId.value) || null);
     const seasonChapters = computed(() => {
@@ -485,6 +536,10 @@ Views.projectDrama = {
     async function load() {
       try {
         data.value = await API.get('/api/dramas/' + props.id);
+        globalChars.value = (data.value.project.characters || []).map(c => ({ id: c.id || '', name: c.name || '', description: c.description || '', image_url: c.image_url || '' }));
+        if (!globalMoveSeason.value || !(data.value.seasons || []).some(x => x.id === globalMoveSeason.value)) {
+          globalMoveSeason.value = (data.value.seasons || [])[0]?.id || '';
+        }
         syncOutlineForm();
         const s = data.value.seasons || [];
         // 保持当前选择（'overall' 或有效季 id）；无效则回落到「总体」
@@ -535,6 +590,8 @@ Views.projectDrama = {
       } else if (step === 'season_chars') {
         if (isOverall.value) return;
         doAction('season_chars', { season_id: seasonId.value, extra_prompt: extra });
+      } else if (step === 'global_chars') {
+        doAction('global_chars', { extra_prompt: extra });
       }
     }
     // 季（篇章）管理
@@ -549,31 +606,6 @@ Views.projectDrama = {
       // 总体模式没有「章节 / 完成」（两者都按具体季作用域），切到总体时回落到「企划」
       if (id === 'overall' && (tab.value === 'chapters' || tab.value === 'done')) tab.value = 'outline';
     }
-    function openCreationStep(step) {
-      if (step.target === 'project-cover') {
-        if (!isOverall.value) selectSeason('overall');
-      } else {
-        if (!seasons.value.some(s => s.id === step.seasonId)) return;
-        if (seasonId.value !== step.seasonId) selectSeason(step.seasonId);
-        if (['arc', 'chars', 'cover'].includes(step.target)) {
-          tab.value = 'outline'; oSub.value = step.target;
-        } else {
-          tab.value = step.target === 'export' ? 'done' : 'chapters';
-          if (step.target === 'preview') scoreFilter.value = '';
-        }
-      }
-      nextTick(() => {
-        const selector = step.target === 'preview' ? '.ch-work' : (isOverall.value ? '.subtabs' : '.proj-tabs');
-        document.querySelector(selector)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    }
-    function openFlowSeason(id) { selectSeason(id); tab.value = 'outline'; }
-    function openFlowChapter(id, index) {
-      selectSeason(id);
-      scoreFilter.value = '';
-      cur.value = index;
-      tab.value = 'chapters';
-    }
     async function addSeason() {
       try {
         await API.post(`/api/dramas/${props.id}/seasons`, { title: '' });
@@ -586,6 +618,63 @@ Views.projectDrama = {
       try {
         await API.del(`/api/dramas/${props.id}/seasons/${seasonId.value}`);
         ElementPlus.ElMessage.success(I18N.t('p.msgDone'));
+        await load();
+      } catch (e) { ElementPlus.ElMessage.error(e.message); }
+    }
+    function addGlobalChar() {
+      globalChars.value.push({ id: '', name: '', description: '', image_url: '' });
+    }
+    function delGlobalChar(i) {
+      globalChars.value.splice(i, 1);
+    }
+    async function saveGlobalChars() {
+      busySave.value = true;
+      try {
+        await API.patch(`/api/dramas/${props.id}/characters`, {
+          characters: globalChars.value.map(c => ({ id: c.id, name: c.name, description: c.description })),
+        });
+        ElementPlus.ElMessage.success(I18N.t('p.globalCharsSaved'));
+        await load();
+        return globalChars.value;
+      } catch (e) {
+        ElementPlus.ElMessage.error(e.message);
+        return null;
+      } finally { busySave.value = false; }
+    }
+    async function ensureGlobalCharSaved(i) {
+      let c = globalChars.value[i];
+      if (!c) return null;
+      if (c.id) return c;
+      await saveGlobalChars();
+      return globalChars.value[i] || null;
+    }
+    async function genGlobalCharDesc(i) {
+      const c = await ensureGlobalCharSaved(i);
+      if (!c || !c.id) return;
+      genDescBusy.value = c.id;
+      try {
+        const r = await API.post(`/api/dramas/${props.id}/characters/${c.id}/gen-desc`, {}, 0);
+        if (r && r.description) c.description = r.description;
+        ElementPlus.ElMessage.success(I18N.t('p.msgCharDescGenerated'));
+      } catch (e) {
+        ElementPlus.ElMessage.error(e.message);
+      } finally { genDescBusy.value = null; }
+    }
+    async function moveGlobalToSeason(i) {
+      const c = globalChars.value[i];
+      if (!c || !c.id || !globalMoveSeason.value) return;
+      try {
+        await API.post(`/api/dramas/${props.id}/characters/${c.id}/move`, { season_id: globalMoveSeason.value, to: 'season' });
+        ElementPlus.ElMessage.success(I18N.t('p.charMoved'));
+        await load();
+      } catch (e) { ElementPlus.ElMessage.error(e.message); }
+    }
+    async function moveSeasonToGlobal(i) {
+      const c = await ensureSeasonCharSaved(i);
+      if (!c || !c.id) return;
+      try {
+        await API.post(`/api/dramas/${props.id}/characters/${c.id}/move`, { season_id: seasonId.value, to: 'global' });
+        ElementPlus.ElMessage.success(I18N.t('p.charMoved'));
         await load();
       } catch (e) { ElementPlus.ElMessage.error(e.message); }
     }
@@ -748,7 +837,7 @@ Views.projectDrama = {
       }
     }
     async function planChapters(opts = {}) {
-      // 片段规划（逐段）：先定总段数再逐段规划（每段参考前段承接剧情），WS 实时逐个补入。
+      // 片段规划（逐段）：先定总段数再逐段规划（每段参考前段承接剧情），SSE 实时逐个补入。
       // 方式：append（新增）= 不清空，现有片段之后续加；replan（覆盖）= 未勾选=全集覆盖重规划，勾选=仅重写所选。
       // opts.mode 覆盖弹框方式；opts.indices 非空则只规划这些已有片段（批量重新规划，不清空其它/不新增）。
       if (!seasonId.value) {
@@ -901,7 +990,7 @@ Views.projectDrama = {
       finally { busySave.value = false; }
     }
 
-    // 批量（后台任务 + WS 进度）：任务脱离页面运行；停止走 Tasks.cancel，取消时静默刷新。
+    // 批量（后台任务 + SSE 进度）：任务脱离页面运行；停止走 Tasks.cancel，取消时静默刷新。
     // 批量生成时单章两步完成：实时把该章提示词/媒体/状态写回本地并跟随定位，页面逐个刷新（后续章节仍会参考它）
     // 自动评分事件：刷新进度文案（评分中 / 低于阈值重做中 / 评分结果）
     function applyScoreLive(d) {
@@ -948,7 +1037,7 @@ Views.projectDrama = {
       }
       if (visibleChapters.value.some(c => c.index === d.index)) cur.value = d.index;
     }
-    // 停止批量任务：取消后台任务（协作式停止，已完成片段照常保留）；结果经 WS 回来后刷新
+    // 停止批量任务：取消后台任务（协作式停止，已完成片段照常保留）；结果经 SSE 回来后刷新
     function stopGen() {
       if (activeJobId) {
         Tasks.cancel(activeJobId);
@@ -956,7 +1045,7 @@ Views.projectDrama = {
       }
     }
     // 生成画面：勾选章节则只生成它们，未勾选则生成全部（两步连贯、逐章进行、后章参考前章已生成图）
-    // 通用批量操作（生成/评分）：提交后台任务，WS 推事件，支持取消 / 进度 / 完成后刷新
+    // 通用批量操作（生成/评分）：提交后台任务，SSE 推事件，支持取消 / 进度 / 完成后刷新
     async function runBatchAction(step, busyRef, progressKey) {
       if (!seasonId.value) return;
       busyRef.value = true; progress.text = '';
@@ -1113,7 +1202,9 @@ Views.projectDrama = {
       lb.show = true;
     }
 
-    onMounted(load);
+    function onReconnect() { load(); }
+    onMounted(() => { load(); window.addEventListener('dsh:reconnected', onReconnect); });
+    onBeforeUnmount(() => window.removeEventListener('dsh:reconnected', onReconnect));
     watch(() => props.id, () => {
       // 同一路由切换不同项目：实例被复用（<component> 无 key），上一个项目的选中态 /
       // 当前片段 / 侧栏页签必须清掉，否则「生成全部/评分全部」会把上一个项目的序号提交给新项目
@@ -1124,9 +1215,9 @@ Views.projectDrama = {
       load();
     });
     return {
-      data, tab, oSub, isOverall, cur, curCh, selected, allSelected, scoreFilter, setScoreFilter, scoreFilterOptions, visibleChapters,
+      data, tab, oSub, oOverallTab, chPane, isOverall, cur, curCh, selected, allSelected, scoreFilter, setScoreFilter, scoreFilterOptions, visibleChapters,
       seasons, seasonId, seasonArcText, seasonTitleText, seasonChars, seasonChapters, seasonDoneCount, epBeats, curRefKind, setBatchSeconds, seasonCompleted,
-      selectSeason, openCreationStep, openFlowSeason, openFlowChapter, addSeason, delSeason, curSeason, addSeasonChar, delSeasonChar, genSeasonCharDesc, uploadSeasonCharImage, removeSeasonCharImage,
+      selectSeason, addSeason, delSeason, curSeason, addSeasonChar, delSeasonChar, genSeasonCharDesc, uploadSeasonCharImage, removeSeasonCharImage,
       actBusy, busySave, busyGenAll, busyScoreAll, exporting, busyFirst, busySeasonFirst, genDescBusy, coverPrompt, seasonCoverPrompt, progress,
       coverGenDlg, ovlDlg, ovlBusy, pvItems, pvUrls, gotoChapter, pickChapter,
       oGlobal, oW, oH, oTitle, saveTitle, planCount, planMode, planDlg, planDlgTitle, planModeHint, openPlanDlg, confirmPlan, planSelected, deleteSelected,

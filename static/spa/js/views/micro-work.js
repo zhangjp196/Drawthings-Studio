@@ -18,7 +18,7 @@ Views.microWork = {
     <div class="page mc-page" v-if="data">
       <div class="mc-head">
         <div>
-          <el-tag size="small" :type="tagType" effect="plain">{{ tagLabel }}</el-tag>
+          <el-tag size="small" :type="workTag.type" effect="plain">{{ workTag.label }}</el-tag>
           <h1 class="ptitle">{{ data.work.title || I18N.t('mw.unnamedWork') }}</h1>
         </div>
         <div class="proj-head-actions">
@@ -34,15 +34,24 @@ Views.microWork = {
         <button v-if="sideHidden" type="button" class="mc-expand" :title="I18N.t('mw.expandTitle')" @click="setSide(false)">{{ I18N.t('mw.expand') }}</button>
         <micro-session-list :sessions="data.sessions" :sid="sid" :collapsed="sideHidden"
                             @select="pick" @new="openSess" @rename="askRename" @delete="delSess" @collapse="setSide" />
-        <micro-chat :id="id" :sid="sid" :vision="!!data.work.vision" :has-session="hasSession" :msgs="msgs"
+        <micro-chat :id="id" :sid="sid" :novel="isNovel" :vision="!!data.work.vision" :has-session="hasSession" :msgs="msgs"
                     @sent="load" @preview="openLb" />
       </div>
       </div>
       </el-tab-pane>
 
       <!-- ============ 作品（该作品下所有会话生成的媒体，图片 / 视频 分区：导出 + 多选批量删除）============ -->
+      <!-- 小说作品：纯文字，此 tab 显示文本导出面板（全部会话文本合并为 TXT） -->
       <el-tab-pane :label="I18N.t('mw.tabWorks')" name="works">
-        <micro-works-gallery v-if="tab === 'works'" :id="id" @preview="openLb" @changed="load" />
+        <div class="mc-pane mc-pane-scroll" v-if="isNovel">
+          <div class="works-toolbar">
+            <b class="muted small">{{ I18N.t('mw.tabNovelExport') }}</b>
+            <div style="flex: 1"></div>
+            <el-button type="primary" plain :loading="txtBusy" @click="exportTxt">{{ I18N.t('mw.exportTxt') }}</el-button>
+          </div>
+          <p class="hint">{{ I18N.t('mw.novelExportHint') }}</p>
+        </div>
+        <micro-works-gallery v-else-if="tab === 'works'" :id="id" @preview="openLb" @changed="load" />
       </el-tab-pane>
 
       </el-tabs>
@@ -61,19 +70,26 @@ Views.microWork = {
                                :label="c.name + '（' + c.model + '）'" />
                   </el-select>
                 </el-form-item>
-                <el-form-item :label="I18N.t('mc.dt')">
+                <el-form-item :label="I18N.t('mc.kind')">
+                  <el-select v-model="cfg.wkind" style="width: 100%">
+                    <el-option :label="I18N.t('mc.kindVisual')" value="visual" />
+                    <el-option :label="I18N.t('mc.kindNovel')" value="novel" />
+                  </el-select>
+                  <div class="hint" v-if="cfgNovel">{{ I18N.t('mc.kindNovelHint') }}</div>
+                </el-form-item>
+                <el-form-item v-if="!cfgNovel" :label="I18N.t('mc.dt')">
                   <el-select v-model="cfg.dt" clearable style="width: 100%">
                     <el-option value="" :label="I18N.t('mw.dtNone')" />
                     <el-option v-for="c in data.drawthing_configs" :key="c.id" :value="c.id" :label="c.name" />
                   </el-select>
                 </el-form-item>
-                <el-form-item :label="I18N.t('mc.scoreMode')">
+                <el-form-item v-if="!cfgNovel" :label="I18N.t('mc.scoreMode')">
                   <el-select v-model="cfg.score_mode" style="width: 100%">
                     <el-option value="image" :label="I18N.t('mc.scoreModeImage')" />
                     <el-option value="prompt" :label="I18N.t('mc.scoreModePrompt')" />
                   </el-select>
                 </el-form-item>
-              <el-form-item v-if="cfg.dt" :label="I18N.t('cfg.maxSide')">
+              <el-form-item v-if="cfg.dt && !cfgNovel" :label="I18N.t('cfg.maxSide')">
                 <el-select v-model="cfg.side" style="width: 220px;">
                   <el-option :value="0" :label="I18N.t('cfg.maxSideNoneOpt')" />
                   <el-option :value="512" label="512" />
@@ -87,7 +103,7 @@ Views.microWork = {
                 <div class="hint">{{ I18N.t('cfg.maxSideHint') }}</div>
               </el-form-item>
             </el-tab-pane>
-            <el-tab-pane :label="I18N.t('mc.tabImage')" name="image" :disabled="!cfg.dt">
+              <el-tab-pane v-if="!cfgNovel" :label="I18N.t('mc.tabImage')" name="image" :disabled="!cfg.dt">
                 <el-form-item v-if="cfg.dt" :label="I18N.t('mc.dtModelImage')">
                   <el-select v-model="cfg.mi" filterable allow-create clearable style="width: 100%"
                              :placeholder="I18N.t('cf.dtModelPh')">
@@ -103,7 +119,7 @@ Views.microWork = {
                   <div class="hint">{{ I18N.t('cfg.maxStepsHint') }}</div>
                 </el-form-item>
             </el-tab-pane>
-            <el-tab-pane :label="I18N.t('mc.tabVideo')" name="video" :disabled="!cfg.dt">
+              <el-tab-pane v-if="!cfgNovel" :label="I18N.t('mc.tabVideo')" name="video" :disabled="!cfg.dt">
                 <el-form-item v-if="cfg.dt" :label="I18N.t('mc.dtModelVideo')">
                   <el-select v-model="cfg.mv" filterable allow-create clearable style="width: 100%"
                              :placeholder="I18N.t('cf.dtModelPh')">
@@ -183,7 +199,8 @@ Views.microWork = {
     const cfgTab = ref('general');
     // 「不启用」= 明确不出图 / 不出视频（区别于空串的「跟随配置默认」）
     const MODEL_NONE = '__none__';
-    const cfg = reactive({ loras_i: null, loras_v: null, title: '', llm: '', dt: '', mi: '', mv: '', ref_i: false, ref_v: false, steps_i: 0, steps_v: 0, side: 0, seconds: 0, score_mode: 'image', auto_score: false });
+    const cfg = reactive({ loras_i: null, loras_v: null, title: '', llm: '', wkind: 'visual', dt: '', mi: '', mv: '', ref_i: false, ref_v: false, steps_i: 0, steps_v: 0, side: 0, seconds: 0, score_mode: 'image', auto_score: false });
+    const cfgNovel = computed(() => cfg.wkind === 'novel');
     function openCfg() { syncCfg(); cfgTab.value = 'general'; cfgDlg.value = true; }  // 作品选项弹框：打开前同步当前值
     // 功能级模型：按所选 DrawThings 配置的端点拉取 app 已下载模型（图像 / 视频分开列）
     const dtModels = ref([]);
@@ -223,6 +240,7 @@ Views.microWork = {
       cfg.loras_v = w.dt_loras_video == null ? null : w.dt_loras_video.map(x => ({ ...x }));
       cfg.title = w.title;
       cfg.llm = w.llm_config_id;
+      cfg.wkind = w.work_kind || 'visual';
       cfg.dt = w.drawthings_config_id || '';
       cfg.score_mode = w.score_mode || 'image';
       cfg.auto_score = !!w.auto_score;
@@ -232,6 +250,7 @@ Views.microWork = {
       if (!value && cfgTab.value !== 'general') cfgTab.value = 'general';
       syncDtFields();
     });
+    watch(cfgNovel, v => { if (v) cfgTab.value = 'general'; });  // 切到小说回通用 tab（图像/视频 tab 已隐藏）
 
     // 图片放大（灯箱）：子组件 emit('preview', list, idx)
     const lb = reactive({ show: false, list: [], idx: 0 });
@@ -243,6 +262,21 @@ Views.microWork = {
       lb.show = true;
     }
     function intOf(v) { const n = parseInt(v, 10); return Number.isFinite(n) ? n : 0; }
+
+    // 小说作品：纯文字创作（无 DrawThings / 媒体画廊），作品 tab 改为文本导出面板
+    const isNovel = computed(() => !!data.value && data.value.work.work_kind === 'novel');
+    const txtBusy = ref(false);
+    async function exportTxt() {
+      txtBusy.value = true;
+      try {
+        await API.download(`/api/micro/${props.id}/text/export`);
+        API.notify(I18N.t('app.title'), I18N.t('p.exportDone'));
+      } catch (e) {
+        ElementPlus.ElMessage.error(e.message);
+      } finally {
+        txtBusy.value = false;
+      }
+    }
 
     // 持久化消息 -> 有序内容块（旧数据无 parts：文本在前、媒体在后，保持可读）
     function normalizeMsg(m) {
@@ -257,11 +291,13 @@ Views.microWork = {
       return Object.assign({}, m, { blocks });
     }
 
-    const tagLabel = computed(() => {
-      if (!data.value) return '';
-      return data.value.work.dt_name ? I18N.t('mw.tagGen') : I18N.t('mw.tagChat');
+    // 头部类型标签：小说 / 生成 / 纯对话，文案与颜色同源推导（不再比对翻译文本）
+    const workTag = computed(() => {
+      const w = data.value && data.value.work;
+      if (!w) return { label: '', type: 'info' };
+      if (w.work_kind === 'novel') return { label: I18N.t('mw.tagNovel'), type: 'warning' };
+      return w.dt_name ? { label: I18N.t('mw.tagGen'), type: 'primary' } : { label: I18N.t('mw.tagChat'), type: 'info' };
     });
-    const tagType = computed(() => tagLabel.value === I18N.t('mw.tagChat') ? 'info' : 'primary');
 
     async function load() {
       try {
@@ -339,6 +375,7 @@ Views.microWork = {
       try {
         await API.post(`/api/micro/${props.id}/settings`, {
           title: cfg.title, llm_config_id: cfg.llm,
+          work_kind: cfg.wkind,
           drawthings_config_id: cfg.dt,
           dt_model_image: cfg.mi, dt_model_video: cfg.mv,
           dt_loras_image: cfg.loras_i, dt_loras_video: cfg.loras_v,
@@ -365,13 +402,15 @@ Views.microWork = {
       lb.show = false;  // 切换后关闭灯箱，避免残留遮罩盖住新会话
       load();
     });
-    onMounted(load);
+    function onReconnect() { load(); }
+    onMounted(() => { load(); window.addEventListener('dsh:reconnected', onReconnect); });
+    onBeforeUnmount(() => window.removeEventListener('dsh:reconnected', onReconnect));
 
     return {
       data, msgs, hasSession, sideHidden, setSide, tab,
       sessDlg, sessTitle, createSess, renameDlg, renameTitle, askRename, doRename, delSess,
       cfgBusy, cfgDlg, cfgTab, openCfg, cfg, imgChoices, vidChoices, saveCfg, MODEL_NONE,
-      lb, openLb, tagLabel, tagType,
+      lb, openLb, workTag, cfgNovel, isNovel, txtBusy, exportTxt,
       router, pick, openSess, load,
     };
   },

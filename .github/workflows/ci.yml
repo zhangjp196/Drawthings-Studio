@@ -1,6 +1,6 @@
 name: CI
 
-# 质量关卡：lint / 单测 / 契约校验 / 前端语法及流程图回归。
+# 质量关卡：lint / 单测 / 契约校验 / 前端语法及界面回归。
 on:
   push:
     branches: [main, master]
@@ -16,10 +16,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install minimal deps (test import chain)
+      - name: Install deps (requirements + constraints 精确锁定，与打包环境同源)
         run: |
-          pip install --quiet "fastapi>=0.110" sqlalchemy pillow "pydantic-ai>=2.42" \
-            openai httpx "httpx2>=2.0" jinja2 python-multipart pytest ruff "drawthings-py[ffmpeg]>=0.4.0"
+          pip install -c constraints.txt -r requirements.txt
+          pip install -c constraints.txt pytest ruff
 
       - name: ruff lint
         run: python -m ruff check .
@@ -36,4 +36,4 @@ jobs:
       - name: JS syntax and flow tests
         run: |
           for f in $(git ls-files 'static/spa/**/*.js'); do node --check "$f"; done
-          node --test tests/test_project_flow.js tests/test_creation_flow.js tests/test_config_flow.js tests/test_config_tabs.js tests/test_project_cfg_tabs.js tests/test_micro_cfg_tabs.js tests/test_work_loras.js tests/test_i18n_keys.js
+          node --test tests/test_config_connection.js tests/test_config_tabs.js tests/test_project_cfg_tabs.js tests/test_micro_cfg_tabs.js tests/test_work_loras.js tests/test_i18n_keys.js tests/test_task_resilience.js tests/test_sse_client.js

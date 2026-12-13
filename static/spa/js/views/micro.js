@@ -23,6 +23,7 @@ Views.micro = {
             <el-option :label="I18N.t('mc.typeAll')" value="" />
             <el-option :label="I18N.t('mc.typeGen')" value="gen" />
             <el-option :label="I18N.t('mc.typeChat')" value="chat" />
+            <el-option :label="I18N.t('mc.typeNovel')" value="novel" />
           </el-select>
           <el-select v-model="flt.sort" style="width: 150px" @change="apply">
             <el-option :label="I18N.t('mc.sortNew')" value="desc" />
@@ -46,7 +47,8 @@ Views.micro = {
             </div>
             <div v-else class="wc-prev-empty"><ds-icon name="sparkle" /></div>
             <span class="wc-badge">
-              <el-tag v-if="w.drawthings_config_id" size="small" type="primary" effect="dark">{{ I18N.t('mc.tagGen') }}</el-tag>
+              <el-tag v-if="w.work_kind === 'novel'" size="small" type="warning" effect="dark">{{ I18N.t('mc.tagNovel') }}</el-tag>
+              <el-tag v-else-if="w.drawthings_config_id" size="small" type="primary" effect="dark">{{ I18N.t('mc.tagGen') }}</el-tag>
               <el-tag v-else size="small" type="info" effect="dark">{{ I18N.t('mc.tagChat') }}</el-tag>
             </span>
           </div>
@@ -74,6 +76,13 @@ Views.micro = {
                 <el-form-item :label="I18N.t('mc.fTitle')" required>
                   <el-input v-model="f.title" maxlength="200" :placeholder="I18N.t('mc.fTitlePh')" />
                 </el-form-item>
+                <el-form-item :label="I18N.t('mc.kind')">
+                  <el-select v-model="f.wkind" style="width: 100%">
+                    <el-option :label="I18N.t('mc.kindVisual')" value="visual" />
+                    <el-option :label="I18N.t('mc.kindNovel')" value="novel" />
+                  </el-select>
+                  <div class="hint" v-if="isNovel">{{ I18N.t('mc.kindNovelHint') }}</div>
+                </el-form-item>
                 <el-form-item :label="I18N.t('mc.llm')" required>
                   <el-select v-model="f.llm" :placeholder="I18N.t('mc.llmPh')" style="width: 100%">
                     <el-option v-for="c in llms" :key="c.id" :value="c.id"
@@ -81,7 +90,7 @@ Views.micro = {
                     <el-option v-if="!llms.length" value="" :label="I18N.t('mc.llmNone')" />
                   </el-select>
                 </el-form-item>
-                <el-form-item :label="I18N.t('mc.dt')">
+                <el-form-item v-if="!isNovel" :label="I18N.t('mc.dt')">
                   <el-select v-model="f.dt" clearable style="width: 100%">
                     <el-option value="" :label="I18N.t('mc.dtNone')" />
                     <el-option v-for="c in dts" :key="c.id" :value="c.id" :label="c.name" />
@@ -101,7 +110,7 @@ Views.micro = {
                 <div class="hint">{{ I18N.t('cfg.maxSideHint') }}</div>
               </el-form-item>
             </el-tab-pane>
-            <el-tab-pane :label="I18N.t('mc.tabImage')" name="image" :disabled="!f.dt">
+            <el-tab-pane v-if="!isNovel" :label="I18N.t('mc.tabImage')" name="image" :disabled="!f.dt">
                 <el-form-item v-if="f.dt" :label="I18N.t('mc.dtModelImage')">
                   <el-select v-model="f.mi" filterable allow-create clearable style="width: 100%"
                              :placeholder="I18N.t('cf.dtModelPh')">
@@ -117,7 +126,7 @@ Views.micro = {
                   <div class="hint">{{ I18N.t('cfg.maxStepsHint') }}</div>
                 </el-form-item>
             </el-tab-pane>
-            <el-tab-pane :label="I18N.t('mc.tabVideo')" name="video" :disabled="!f.dt">
+            <el-tab-pane v-if="!isNovel" :label="I18N.t('mc.tabVideo')" name="video" :disabled="!f.dt">
                 <el-form-item v-if="f.dt" :label="I18N.t('mc.dtModelVideo')">
                   <el-select v-model="f.mv" filterable allow-create clearable style="width: 100%"
                              :placeholder="I18N.t('cf.dtModelPh')">
@@ -160,7 +169,8 @@ Views.micro = {
     const saving = ref(false);
     // 「不启用」= 明确不出图 / 不出视频（区别于空串的「跟随配置默认」）
     const MODEL_NONE = '__none__';
-    const f = reactive({ loras_i: [], loras_v: [], title: '', llm: '', dt: '', mi: '', mv: '', ref_i: false, ref_v: false, steps_i: 0, steps_v: 0, side: 0, seconds: 0 });
+    const f = reactive({ loras_i: [], loras_v: [], title: '', llm: '', wkind: 'visual', dt: '', mi: '', mv: '', ref_i: false, ref_v: false, steps_i: 0, steps_v: 0, side: 0, seconds: 0 });
+    const isNovel = computed(() => f.wkind === 'novel');
     const tab = ref('works');  // 列表页 tab：作品集（默认）；预留后续扩展
 
     // 功能级模型：按所选 DrawThings 配置的端点拉取 app 已下载模型（图像 / 视频分开列）
@@ -193,6 +203,7 @@ Views.micro = {
       f.ref_v = !!c.ref_video;
       fetchModels();
     });
+    watch(isNovel, v => { if (v) newTab.value = 'general'; });  // 切到小说回通用 tab（图像/视频 tab 已隐藏）
 
     async function load() {
       try {
@@ -220,7 +231,7 @@ Views.micro = {
       newTab.value = 'general';
       // 全部字段重置（含数值项）：steps_i / steps_v / side / seconds 必须在列，
       // 否则上一个作品的数值会残留、且静默带进下一个作品
-      Object.assign(f, { loras_i: [], loras_v: [], title: '', llm: '', dt: '', mi: '', mv: '', ref_i: false, ref_v: false,
+      Object.assign(f, { loras_i: [], loras_v: [], title: '', llm: '', wkind: 'visual', dt: '', mi: '', mv: '', ref_i: false, ref_v: false,
                          steps_i: 0, steps_v: 0, side: 0, seconds: 0 });
       dlg.value = true;
       // 基础配置里的默认配置 → 预填（仅当对应配置仍存在时）
@@ -242,7 +253,8 @@ Views.micro = {
       try {
         const data = await API.post('/api/micro', {
           title: f.title, llm_config_id: f.llm,
-          drawthings_config_id: f.dt,
+          work_kind: f.wkind,
+          drawthings_config_id: isNovel.value ? '' : f.dt,
           dt_model_image: f.mi, dt_model_video: f.mv,
           dt_loras_image: f.loras_i, dt_loras_video: f.loras_v,
           dt_ref_image: f.ref_i ? 1 : 0, dt_ref_video: f.ref_v ? 1 : 0,
@@ -277,7 +289,7 @@ Views.micro = {
 
     onMounted(load);
     return {
-      works, llms, dts, total, totalPages, page, flt, dlg, newTab, saving, f, tab, imgChoices, vidChoices, MODEL_NONE,
+      works, llms, dts, total, totalPages, page, flt, dlg, newTab, saving, f, isNovel, tab, imgChoices, vidChoices, MODEL_NONE,
       load, apply, onSearch, reset, openNew, create, enter, isMediaVideo, del,
     };
   },

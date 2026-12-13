@@ -61,11 +61,11 @@ def run_server() -> int:
     """服务模式：进程内直接跑 uvicorn（生产模式，无热重载）。
 
     端口由 services/port_util 自适应：先复用已运行的自家实例（避免两个进程写同一 SQLite），
-    否则从 PORT 起顺延找空端口，并把实际端口写进 data/.server.port 供客户端发现。
+    否则自动选端口（未设 PORT 时由 OS 从临时端口范围分配、不占小端口号；设了则被占时顺延），
+    并把实际端口写进 data/.server.port 供客户端发现。
     """
     _redirect_logs()
     try:
-        from paths import env_int
         from services import port_util
         from services.logging_setup import setup_logging
 
@@ -77,7 +77,7 @@ def run_server() -> int:
         return port_util.serve(
             fastapi_app,
             host=os.getenv("HOST", "127.0.0.1"),
-            preferred=env_int("PORT", port_util.DEFAULT_PORT),
+            preferred=port_util.preferred_port(),
         )
     except BaseException:
         import traceback
