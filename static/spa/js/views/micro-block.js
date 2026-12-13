@@ -9,66 +9,60 @@ Views.microBlock = {
   },
   emits: ['preview', 'rerun', 'reference', 'score'],
   template: `
-    <div :class="'blk-' + b.type">
+    <div class="blk" :class="'blk-' + b.type">
       <template v-if="b.type === 'text'">
-        <div class="msg-text" v-html="html"></div>
+        <div class="md" v-html="html"></div>
       </template>
 
       <template v-else-if="b.type === 'tool'">
-        <div class="tool-block">
-          <div class="tool-head">
-            <span class="tool-chip" :class="{ ok: b.status === 'ok', error: b.status === 'error' }">
-              <span v-if="b.status === 'running'" class="typing"><i></i><i></i><i></i></span>
-              <span v-else-if="b.status === 'ok'">✓</span>
-              <span v-else class="warn">⚠</span>
-              <span>{{ statusLabel }}</span>
-            </span>
-            <button v-if="b.prompt" type="button" class="btn btn-ghost btn-sm" @click="showPrompt = !showPrompt">
-              {{ showPrompt ? I18N.t('mw.hidePrompt') : I18N.t('mw.prompt') }}
-            </button>
-            <button v-if="b.prompt && b.status !== 'running'" type="button" class="btn btn-ghost btn-sm" @click="$emit('rerun', b)">
-              {{ I18N.t('mw.rerun') }}
-            </button>
-            <button v-if="b.status === 'ok'" type="button" class="btn btn-ghost btn-sm" :disabled="b.scoring" @click="$emit('score', b)">
-              {{ b.scoring ? I18N.t('mw.scoring') : I18N.t('mw.scoreBtn') }}
-            </button>
+        <div class="tool-chip" :class="{ ok: b.status === 'ok', error: b.status === 'error' }">
+          <span v-if="b.status === 'running'" class="spinner"></span>
+          <span v-else-if="b.status === 'ok'" class="tick">✓</span>
+          <span v-else class="warn">⚠</span>
+          <span class="tool-label">{{ statusLabel }}</span>
+          <button v-if="b.prompt" type="button" class="tool-prompt-toggle" @click="showPrompt = !showPrompt">
+            {{ showPrompt ? I18N.t('mw.hidePrompt') : I18N.t('mw.prompt') }}
+          </button>
+          <button v-if="b.prompt && b.status !== 'running'" type="button" class="tool-prompt-toggle" @click="$emit('rerun', b)">
+            {{ I18N.t('mw.rerun') }}
+          </button>
+          <button v-if="b.status === 'ok'" type="button" class="tool-prompt-toggle" :disabled="b.scoring" @click="$emit('score', b)">
+            {{ b.scoring ? I18N.t('mw.scoring') : I18N.t('mw.scoreBtn') }}
+          </button>
+          <div v-if="b.width || b.height || b.seconds || b.model" class="tool-note">
+            {{ paramLine }}
           </div>
-          <div class="tool-body">
-            <div v-if="b.width || b.height || b.seconds || b.model" class="tool-note">
-              {{ paramLine }}
-            </div>
-            <div v-if="showPrompt && b.prompt" class="tool-note mono">{{ b.prompt }}</div>
-            <div v-if="b.status === 'running' && b.message" class="tool-note">{{ b.message }}</div>
-            <div v-if="b.scoring" class="tool-note">{{ I18N.t('mw.scoring') }}</div>
-            <div v-if="b.status === 'error' && b.message" class="tool-note err">{{ b.message }}</div>
-          </div>
+          <div v-if="showPrompt && b.prompt" class="tool-prompt">{{ b.prompt }}</div>
+          <div v-if="b.status === 'running' && b.message" class="tool-note">{{ b.message }}</div>
+          <div v-if="b.scoring" class="tool-note">{{ I18N.t('mw.scoring') }}</div>
+          <div v-if="b.status === 'error' && b.message" class="tool-err">{{ b.message }}</div>
         </div>
-        <div class="row" v-if="b.score || b.score_note">
-          <span class="hint">{{ I18N.t('mw.scoreLabel') }} {{ b.score }}</span>
-          <span class="hint" v-if="b.score_note">{{ b.score_note }}</span>
+        <div class="tool-score" v-if="b.score || b.score_note">
+          <span class="ts-val">{{ I18N.t('mw.scoreLabel') }} {{ b.score }}</span>
+          <span class="ts-note" v-if="b.score_note">{{ b.score_note }}</span>
         </div>
-        <div class="msg-imgs" v-if="b.status === 'ok' && b.url">
-          <video v-if="isVideo(b.url)" :src="b.url" controls preload="metadata" style="width: 200px; max-width: 100%; height: auto;"
+        <div class="msg-media" v-if="b.status === 'ok' && b.url">
+          <video v-if="isVideo(b.url)" :src="b.url" controls preload="metadata"
                  @contextmenu.prevent="$emit('reference', { url: b.url, kind: b.media || 'video', x: $event.clientX, y: $event.clientY, block: b })"></video>
-          <img v-else :src="b.url" :alt="I18N.t('mw.resultAlt')" loading="lazy" decoding="async" style="width: 200px; max-width: 100%; height: auto;"
-                @click="$emit('preview', [b.url], 0)"
+          <img v-else :src="b.url" :alt="I18N.t('mw.resultAlt')" loading="lazy" decoding="async"
+               @click="$emit('preview', [b.url], 0)"
                @contextmenu.prevent="$emit('reference', { url: b.url, kind: b.media || 'image', x: $event.clientX, y: $event.clientY, block: b })">
         </div>
       </template>
 
       <template v-else-if="b.type === 'media'">
-        <div class="msg-imgs" v-if="b.url">
-          <video v-if="isVideo(b.url)" :src="b.url" controls preload="metadata" style="width: 200px; max-width: 100%; height: auto;"
+        <div class="msg-media" v-if="b.url">
+          <video v-if="isVideo(b.url)" :src="b.url" controls preload="metadata"
                  @contextmenu.prevent="$emit('reference', { url: b.url, kind: 'video', x: $event.clientX, y: $event.clientY, block: b })"></video>
-          <img v-else :src="b.url" :alt="I18N.t('mw.resultAlt')" loading="lazy" decoding="async" style="width: 200px; max-width: 100%; height: auto;"
-                @click="$emit('preview', [b.url], 0)"
+          <img v-else :src="b.url" :alt="I18N.t('mw.resultAlt')" loading="lazy" decoding="async"
+               @click="$emit('preview', [b.url], 0)"
                @contextmenu.prevent="$emit('reference', { url: b.url, kind: 'image', x: $event.clientX, y: $event.clientY, block: b })">
-          <div class="hint" v-if="b.prompt">{{ b.prompt }}</div>
+          <div class="media-cap" v-if="b.prompt">{{ b.prompt }}</div>
         </div>
       </template>
 
       <template v-else-if="b.type === 'error'">
-        <div class="tool-chip"><span class="warn">⚠</span><span>{{ b.message }}</span></div>
+        <div class="tool-chip error"><span class="warn">⚠</span><span class="tool-label">{{ b.message }}</span></div>
       </template>
     </div>
   `,

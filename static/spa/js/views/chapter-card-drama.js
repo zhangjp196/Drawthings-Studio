@@ -22,29 +22,33 @@ Views.chapterCardDrama = {
   },
   emits: ['preview', 'reloaded', 'toggle', 'saveplan', 'update:chapter', 'update:score', 'update:clear'],
   template: `
-    <div class="ch-card">
-      <div class="ch-card-head" @click="!noToggle && $emit('toggle')">
-        <span class="idx">{{ chapter.index + 1 }}</span>
-        <span class="name">
-          <b>{{ displayTitle || I18N.t('d.clip', chapter.index + 1) }}</b>
-          <span class="hint" style="display:block;">{{ summary || chapter.description || I18N.t('d.clipStatus.pending') }}</span>
-        </span>
-        <span class="score" :class="{ good: scoreTone === 'ok', bad: scoreTone === 'low' }">{{ chapter.score > 0 ? (chapter.score + I18N.t('p.scoreUnit')) : I18N.t('d.clipScoreNone') }}</span>
-        <span v-if="!noToggle" class="hint">{{ expanded ? '⌄' : '›' }}</span>
-      </div>
-
-      <div v-show="expanded" class="ch-card-body">
-        <video v-if="done && chapter.media_url" :src="chapter.media_url" controls preload="metadata"
-               style="display:block;width:100%;max-width:480px;aspect-ratio:16/9;object-fit:contain;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm)"></video>
-        <el-empty v-else :description="I18N.t('d.clipStatus.pending')" :image-size="48" />
-        <div class="frow">
+    <el-card class="chapter" shadow="never" :class="{ 'is-expanded': expanded }">
+      <div class="ch-head" :class="{ 'no-toggle': noToggle }" @click="!noToggle && $emit('toggle')">
+        <div class="ch-thumb">
+          <div class="ch-thumbph"><span class="ph-ico"><ds-icon name="drama" /></span></div>
+        </div>
+        <div class="ch-headtitle">
+          <b>{{ I18N.t('d.clip', chapter.index + 1) }} · {{ chapter.title }}</b>
+          <span class="sub muted small">{{ summary || chapter.description || I18N.t('d.clipStatus.pending') }}</span>
+        </div>
+        <span class="ch-tags">
           <el-tag size="small" :type="statusType" effect="light">{{ statusLabel }}</el-tag>
           <el-tag v-if="chapter.seconds > 0" size="small" type="info" effect="plain">{{ chapter.seconds }}s</el-tag>
           <el-tag v-if="beat" size="small" type="warning" effect="plain" :title="beat">{{ I18N.t('d.beat') }}</el-tag>
+        </span>
+        <span class="ch-score" :class="scoreTone">{{ chapter.score > 0 ? (chapter.score + I18N.t('p.scoreUnit')) : I18N.t('d.clipScoreNone') }}</span>
+        <span v-if="!noToggle" class="ch-chev">{{ expanded ? '⌄' : '›' }}</span>
+      </div>
+
+      <div v-show="expanded" class="ch-detail">
+        <div class="ch-media">
+          <video v-if="done && chapter.media_url" :src="chapter.media_url" controls preload="metadata"></video>
+          <el-empty v-else :description="I18N.t('d.clipStatus.pending')" :image-size="48" />
         </div>
+        <div class="ch-detail-body">
           <el-alert v-if="chapter.status === 'error'" type="error" :closable="false" class="mb8" :title="I18N.t('d.clipFail', chapter.error)" />
           <!-- 连贯 / 参考信息：本段的参考来源与剧情节点落位 -->
-          <div class="frow">
+          <div class="clip-cont">
             <el-tag size="small" effect="plain" :type="contType">{{ contLabel }}</el-tag>
             <span class="muted small">{{ I18N.t('d.contHint') }}</span>
             <template v-if="beat">
@@ -53,16 +57,14 @@ Views.chapterCardDrama = {
               <span class="small">{{ beat }}</span>
             </template>
           </div>
-          <div>
-            <div class="field-label">{{ I18N.t('d.clipPlanTitle') }}</div>
-            <el-input v-model="title" size="small" :readonly="false" :placeholder="I18N.t('d.clipPlanTitle')" />
-          </div>
-          <el-tabs v-model="dTab">
+          <div class="muted small">{{ I18N.t('d.clipPlanTitle') }}</div>
+          <el-input v-model="title" size="small" :readonly="false" :placeholder="I18N.t('d.clipPlanTitle')" />
+          <el-tabs v-model="dTab" class="ch-tabs">
             <el-tab-pane :label="I18N.t('p.chPlanSummary')" name="summary">
               <el-input v-model="summary" type="textarea" :rows="5" :readonly="false" :placeholder="I18N.t('p.chPlanSummary')" />
             </el-tab-pane>
             <el-tab-pane :label="I18N.t('p.chScript')" name="script">
-              <p class="pv-cap">{{ chapter.description || '—' }}</p>
+              <p class="desc">{{ chapter.description || '—' }}</p>
             </el-tab-pane>
             <el-tab-pane :label="I18N.t('p.chPromptTab')" name="prompt">
               <div class="muted small mb8">{{ I18N.t('p.chPrompt') }}</div>
@@ -107,6 +109,7 @@ Views.chapterCardDrama = {
               <template #reference><el-button size="small" type="danger" plain >{{ I18N.t('d.clipDelete') }}</el-button></template>
             </el-popconfirm>
           </div>
+        </div>
       </div>
       <!-- 重新生成片段：可填写补充提示词，人工修正/补充画面问题 -->
       <el-dialog v-model="genDlg" :title="done ? I18N.t('d.clipRegen') : I18N.t('d.clipGen')"
@@ -118,7 +121,7 @@ Views.chapterCardDrama = {
           <el-button type="primary" :loading="busy === 'gen'" @click="confirmGen">{{ I18N.t('p.confirm') }}</el-button>
         </template>
       </el-dialog>
-    </div>
+    </el-card>
   `,
   computed: {
     displayTitle() {

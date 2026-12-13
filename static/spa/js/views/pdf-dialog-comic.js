@@ -11,7 +11,7 @@ Views.comicPdfDialog = {
     <el-dialog :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)"
                :title="I18N.t('p.previewPdf')" width="86%" top="4vh" destroy-on-close
                @closed="$emit('closed')">
-      <iframe v-if="url" :src="url" style="width:100%; height:76vh; border:0; display:block;" />
+      <iframe v-if="url" :src="url" class="pdf-frame" />
       <template #footer>
         <el-button @click="$emit('update:modelValue', false)">{{ I18N.t('common.cancel') }}</el-button>
       </template>

@@ -19,69 +19,79 @@ Views.chapterCardComic = {
   },
   emits: ['preview', 'reloaded', 'toggle', 'saveplan', 'update:chapter', 'update:score', 'update:clear'],
   template: `
-    <div class="ch-card" :class="{ 'is-expanded': expanded }">
-      <div class="ch-card-head" :class="{ 'no-toggle': noToggle }" @click="!noToggle && $emit('toggle')">
-        <span class="idx">{{ chapter.index + 1 }}</span>
-        <span class="name">{{ displayTitle }}</span>
-        <el-tag size="small" :type="statusType" effect="light">{{ statusLabel }}</el-tag>
-        <span class="score" :class="{ good: scoreTone === 'ok', bad: scoreTone === 'low' }">{{ chapter.score > 0 ? (chapter.score + I18N.t('p.scoreUnit')) : I18N.t('p.scoreNone') }}</span>
-        <span v-if="!noToggle" class="muted small">{{ expanded ? '⌄' : '›' }}</span>
+    <el-card class="chapter" shadow="never" :class="{ 'is-expanded': expanded }">
+      <div class="ch-head" :class="{ 'no-toggle': noToggle }" @click="!noToggle && $emit('toggle')">
+        <div class="ch-thumb">
+          <img v-if="done && chapter.media_url" :src="chapter.media_url" :alt="chapter.title"
+               loading="lazy" @click.stop="$emit('preview', chapter.media_url)">
+          <div v-else class="ch-thumbph"><span class="ph-ico"><ds-icon name="comic" /></span></div>
+        </div>
+        <div class="ch-headtitle">
+          <b>{{ I18N.t('p.ch', chapter.index + 1) }} · {{ displayTitle }}</b>
+          <span class="sub muted small">{{ summary || chapter.description || I18N.t('p.chPending') }}</span>
+        </div>
+        <span class="ch-tags">
+          <el-tag size="small" :type="statusType" effect="light">{{ statusLabel }}</el-tag>
+        </span>
+        <span class="ch-score" :class="scoreTone">{{ chapter.score > 0 ? (chapter.score + I18N.t('p.scoreUnit')) : I18N.t('p.scoreNone') }}</span>
+        <span v-if="!noToggle" class="ch-chev">{{ expanded ? '⌄' : '›' }}</span>
       </div>
 
-      <div v-show="expanded" class="ch-card-body">
-        <img v-if="done && chapter.media_url" :src="chapter.media_url" :alt="chapter.title"
-             @click="$emit('preview', chapter.media_url)"
-             style="max-width:380px; width:100%; display:block; border-radius:var(--r-sm); border:1px solid var(--line); cursor:pointer;">
-        <el-empty v-else :description="I18N.t('p.chPending')" :image-size="48" />
-        <el-alert v-if="chapter.status === 'error'" type="error" :closable="false" class="mb8" :title="I18N.t('p.chFail', chapter.error)" />
-        <div class="field">
-          <span class="field-label">{{ I18N.t('p.chPlanTitle') }}</span>
+      <div v-show="expanded" class="ch-detail">
+        <div class="ch-media">
+          <img v-if="done && chapter.media_url" :src="chapter.media_url" :alt="chapter.title"
+               @click="$emit('preview', chapter.media_url)">
+          <el-empty v-else :description="I18N.t('p.chPending')" :image-size="48" />
+        </div>
+        <div class="ch-detail-body">
+          <el-alert v-if="chapter.status === 'error'" type="error" :closable="false" class="mb8" :title="I18N.t('p.chFail', chapter.error)" />
+          <div class="muted small">{{ I18N.t('p.chPlanTitle') }}</div>
           <el-input v-model="title" size="small" :readonly="false" :placeholder="I18N.t('p.chPlanTitle')" />
-        </div>
-        <el-tabs v-model="dTab">
-          <el-tab-pane :label="I18N.t('p.chPlanSummary')" name="summary">
-            <el-input v-model="summary" type="textarea" :rows="5" :readonly="false" :placeholder="I18N.t('p.chPlanSummary')" />
-          </el-tab-pane>
-          <el-tab-pane :label="I18N.t('p.chScript')" name="script">
-            <p class="hint">{{ chapter.description || '—' }}</p>
-          </el-tab-pane>
-          <el-tab-pane :label="I18N.t('p.chPromptTab')" name="prompt">
-            <div class="muted small mb8">{{ I18N.t('p.chPrompt') }}</div>
-            <el-input v-model="prompt" type="textarea" :rows="5" :readonly="false" />
-            <div class="muted small mb8" style="margin-top:8px;">{{ I18N.t('p.chNegativePrompt') }}</div>
-            <el-input v-model="negativePrompt" type="textarea" :rows="3" />
-          </el-tab-pane>
-        </el-tabs>
-        <div class="res-row">
-          <span class="muted small">{{ I18N.t('p.chResolution') }}</span>
-          <span>{{ defW }}×{{ defH }}</span>
-        </div>
-        <div class="res-row">
-          <span class="muted small">{{ I18N.t('p.chScore') }}</span>
-          <span :title="llmVision ? '' : I18N.t('p.visionOffTip')">
-            <el-button size="small" :loading="busy === 'score'" :disabled="!llmVision" @click="doScore">{{ I18N.t('p.llmScore') }}</el-button>
-          </span>
-          <span v-if="chapter.score_note" class="muted small" style="margin-left:6px;">{{ chapter.score_note }}</span>
-        </div>
-        <div class="actions">
-          <el-button size="small" type="primary" :loading="busy === 'gen'"  @click="openGen">
-            {{ done ? I18N.t('p.chRegen') : I18N.t('p.chGen') }}
-          </el-button>
-          <el-popconfirm :title="I18N.t('p.chSaveConfirm')" @confirm="doSave">
-            <template #reference><el-button size="small" :loading="busy === 'save'" >{{ I18N.t('p.chSave') }}</el-button></template>
-          </el-popconfirm>
-          <el-popconfirm :title="I18N.t('p.chMoveUpConfirm')" @confirm="doMove('up')">
-            <template #reference><el-button size="small" :disabled="isFirst">{{ I18N.t('p.chMoveUp') }}</el-button></template>
-          </el-popconfirm>
-          <el-popconfirm :title="I18N.t('p.chMoveDownConfirm')" @confirm="doMove('down')">
-            <template #reference><el-button size="small" :disabled="isLast">{{ I18N.t('p.chMoveDown') }}</el-button></template>
-          </el-popconfirm>
-          <el-popconfirm :title="I18N.t('p.chClearConfirm')" @confirm="doClear">
-            <template #reference><el-button size="small" :loading="busy === 'clear'" >{{ I18N.t('p.chClear') }}</el-button></template>
-          </el-popconfirm>
-          <el-popconfirm :title="I18N.t('p.chDeleteConfirm')" @confirm="doDelete">
-            <template #reference><el-button size="small" type="danger" plain >{{ I18N.t('p.chDelete') }}</el-button></template>
-          </el-popconfirm>
+          <el-tabs v-model="dTab" class="ch-tabs">
+            <el-tab-pane :label="I18N.t('p.chPlanSummary')" name="summary">
+              <el-input v-model="summary" type="textarea" :rows="5" :readonly="false" :placeholder="I18N.t('p.chPlanSummary')" />
+            </el-tab-pane>
+            <el-tab-pane :label="I18N.t('p.chScript')" name="script">
+              <p class="desc">{{ chapter.description || '—' }}</p>
+            </el-tab-pane>
+            <el-tab-pane :label="I18N.t('p.chPromptTab')" name="prompt">
+              <div class="muted small mb8">{{ I18N.t('p.chPrompt') }}</div>
+              <el-input v-model="prompt" type="textarea" :rows="5" :readonly="false" />
+              <div class="muted small mb8" style="margin-top:8px;">{{ I18N.t('p.chNegativePrompt') }}</div>
+              <el-input v-model="negativePrompt" type="textarea" :rows="3" />
+            </el-tab-pane>
+          </el-tabs>
+          <div class="res-row">
+            <span class="muted small">{{ I18N.t('p.chResolution') }}</span>
+            <span>{{ defW }}×{{ defH }}</span>
+          </div>
+          <div class="res-row">
+            <span class="muted small">{{ I18N.t('p.chScore') }}</span>
+            <span :title="llmVision ? '' : I18N.t('p.visionOffTip')">
+              <el-button size="small" :loading="busy === 'score'" :disabled="!llmVision" @click="doScore">{{ I18N.t('p.llmScore') }}</el-button>
+            </span>
+            <span v-if="chapter.score_note" class="muted small" style="margin-left:6px;">{{ chapter.score_note }}</span>
+          </div>
+          <div class="actions">
+            <el-button size="small" type="primary" :loading="busy === 'gen'"  @click="openGen">
+              {{ done ? I18N.t('p.chRegen') : I18N.t('p.chGen') }}
+            </el-button>
+            <el-popconfirm :title="I18N.t('p.chSaveConfirm')" @confirm="doSave">
+              <template #reference><el-button size="small" :loading="busy === 'save'" >{{ I18N.t('p.chSave') }}</el-button></template>
+            </el-popconfirm>
+            <el-popconfirm :title="I18N.t('p.chMoveUpConfirm')" @confirm="doMove('up')">
+              <template #reference><el-button size="small" :disabled="isFirst">{{ I18N.t('p.chMoveUp') }}</el-button></template>
+            </el-popconfirm>
+            <el-popconfirm :title="I18N.t('p.chMoveDownConfirm')" @confirm="doMove('down')">
+              <template #reference><el-button size="small" :disabled="isLast">{{ I18N.t('p.chMoveDown') }}</el-button></template>
+            </el-popconfirm>
+            <el-popconfirm :title="I18N.t('p.chClearConfirm')" @confirm="doClear">
+              <template #reference><el-button size="small" :loading="busy === 'clear'" >{{ I18N.t('p.chClear') }}</el-button></template>
+            </el-popconfirm>
+            <el-popconfirm :title="I18N.t('p.chDeleteConfirm')" @confirm="doDelete">
+              <template #reference><el-button size="small" type="danger" plain >{{ I18N.t('p.chDelete') }}</el-button></template>
+            </el-popconfirm>
+          </div>
         </div>
       </div>
       <!-- 重新生成画面：可填写补充提示词，人工修正/补充画面问题 -->
@@ -94,7 +104,7 @@ Views.chapterCardComic = {
           <el-button type="primary" :loading="busy === 'gen'" @click="confirmGen">{{ I18N.t('p.confirm') }}</el-button>
         </template>
       </el-dialog>
-    </div>
+    </el-card>
   `,
   computed: {
     displayTitle() {

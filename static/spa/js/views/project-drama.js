@@ -10,61 +10,56 @@ Views.projectDrama = {
   components: { 'first-image': Views.dramaFirstImage, 'season-cover': Views.dramaSeasonCover, 'chapter-card': Views.chapterCardDrama, 'season-preview': Views.dramaSeasonPreview, 'season-export': Views.dramaSeasonExport, 'chapter-list': Views.dramaChapterList, 'chapter-toolbar': Views.dramaChapterToolbar, 'plan-dialog': Views.dramaPlanDialog, 'gen-dialog': Views.dramaGenDialog, 'overlay-dialog': Views.dramaOverlayDialog, 'cover-dialog': Views.dramaCoverDialog, 'cfg-dialog': Views.dramaCfgDialog, 'video-dialog': Views.dramaVideoDialog, 'import-dialog': Views.dramaImportDialog },
   template: `
     <div class="page" v-if="data">
-      <div class="row muted small" style="margin-bottom:10px;">
+      <div class="ds-crumbs">
         <router-link to="/projects?kind=drama">{{ I18N.t('nav.studioDrama') }}</router-link>
         <span>›</span><span>{{ data.project.title || data.project.origin }}</span>
       </div>
-      <section class="card card-pad" style="margin-bottom:16px;">
-        <div class="row" style="align-items:flex-start;">
-          <div v-if="data.project.first_image_url" @click="openLb([data.project.first_image_url], 0)"
-               style="width:118px;height:88px;flex:none;border-radius:var(--r-md);overflow:hidden;background:var(--surface-2);border:1px solid var(--line);cursor:zoom-in;">
-            <img :src="data.project.first_image_url" :alt="data.project.title || ''"
-                 style="display:block;width:100%;height:100%;object-fit:cover;">
-          </div>
-          <div class="grow">
-            <div class="frow">
-              <el-tag size="small" type="success" effect="light">{{ I18N.t('proj.drama') }}</el-tag>
-              <span class="muted small">{{ doneChapters }}/{{ totalChapters }} · {{ donePct }}%</span>
-            </div>
-            <h1 class="page-title">{{ data.project.title || data.project.origin }}</h1>
-            <p class="muted small">{{ I18N.t('p.metaIdea', data.project.origin) }}
-              · {{ I18N.t('d.metaLength', data.chapters.length) }}
-              · {{ I18N.t('p.metaLlm', data.project.llm_name) }}<template v-if="!data.project.llm_vision"> · {{ I18N.t('p.metaNoVision') }}</template>
-              · {{ I18N.t('p.metaDt', data.project.dt_name) }}</p>
-            <div style="height:5px;border-radius:999px;background:var(--surface-2);max-width:420px;margin-top:11px;overflow:hidden;">
-              <i :style="{ width: donePct + '%' }" style="display:block;height:100%;border-radius:999px;background:var(--brand);"></i>
-            </div>
-          </div>
-          <div class="frow">
-            <el-button @click="openCfg">{{ I18N.t('p.settings') }}</el-button>
-            <el-button @click="router.push(backTo())">{{ I18N.t('p.back') }}</el-button>
-          </div>
+      <div class="proj-hero">
+        <div class="proj-cover" v-if="data.project.first_image_url" @click="openLb([data.project.first_image_url], 0)">
+          <img :src="data.project.first_image_url" :alt="data.project.title || ''">
         </div>
-      </section>
+        <div class="proj-hero-main">
+          <div class="proj-kicker">
+            <el-tag size="small" type="success" effect="light">{{ I18N.t('proj.drama') }}</el-tag>
+            <span class="muted small">{{ doneChapters }}/{{ totalChapters }} · {{ donePct }}%</span>
+          </div>
+          <h1 class="ptitle">{{ data.project.title || data.project.origin }}</h1>
+          <p class="meta muted">{{ I18N.t('p.metaIdea', data.project.origin) }}
+            · {{ I18N.t('d.metaLength', data.chapters.length) }}
+            · {{ I18N.t('p.metaLlm', data.project.llm_name) }}<template v-if="!data.project.llm_vision"> · {{ I18N.t('p.metaNoVision') }}</template>
+            · {{ I18N.t('p.metaDt', data.project.dt_name) }}</p>
+          <div class="proj-progress"><i :style="{ width: donePct + '%' }"></i></div>
+        </div>
+        <div class="proj-head-actions">
+          <el-button  @click="openCfg">{{ I18N.t('p.settings') }}</el-button>
+          <el-button @click="router.push(backTo())">{{ I18N.t('p.back') }}</el-button>
+        </div>
+      </div>
 
 
 
       <!-- 季（篇章）选择栏：最左为独立的「总体」入口（固定，不随各季 tab 切换），其后为各季 -->
       <div class="season-bar">
-        <button v-for="s in seasons" :key="s.id" type="button" class="season-item" :class="{ on: seasonId === s.id }" @click="selectSeason(s.id)">
+        <button type="button" class="season-item season-overall" :class="{ active: isOverall }" @click="selectSeason('overall')">
+          {{ I18N.t('p.tabOverall') }}
+        </button>
+        <span class="season-sep" aria-hidden="true"></span>
+        <button v-for="s in seasons" :key="s.id" type="button" class="season-item" :class="{ active: seasonId === s.id }" @click="selectSeason(s.id)">
           {{ s.title || I18N.t('d.ep', s.number) }}
         </button>
         <el-popconfirm :title="I18N.t('d.epAddConfirm')" @confirm="addSeason">
-          <template #reference><button type="button" class="season-add">{{ I18N.t('d.epAdd') }}</button></template>
+          <template #reference><button type="button" class="season-item season-add" >{{ I18N.t('d.epAdd') }}</button></template>
         </el-popconfirm>
         <el-popconfirm v-if="seasons.length > 1 && !isOverall" :title="I18N.t('d.epDelConfirm')" @confirm="delSeason">
-          <template #reference><button type="button" class="season-item"><span class="del">{{ I18N.t('d.epDel') }}</span></button></template>
+          <template #reference><button type="button" class="season-item season-del">{{ I18N.t('d.epDel') }}</button></template>
         </el-popconfirm>
-        <button type="button" class="season-item season-overall" :class="{ on: isOverall }" @click="selectSeason('overall')">
-          {{ I18N.t('p.tabOverall') }}
-        </button>
       </div>
 
       <!-- ============ 总体：单页（无二级页签）—— 标题 / 全局要求 / 分辨率 / 封面 ============ -->
       <div v-if="isOverall" class="subtabs">
         <div class="subtabs-body">
           <el-card shadow="never">
-            <el-tabs v-model="oOverallTab">
+            <el-tabs v-model="oOverallTab" class="overall-tabs">
               <el-tab-pane :label="I18N.t('p.tabBasic')" name="basic">
             <div class="actions outline-bar">
               <el-popconfirm :title="I18N.t('p.saveOutlineConfirm')" @confirm="saveStory">
@@ -73,7 +68,7 @@ Views.projectDrama = {
               <span class="muted" v-if="busySave" style="margin-left:10px;">{{ progress.text || I18N.t('p.busy') }}</span>
             </div>
             <el-form label-position="top">
-              <el-form-item :label="I18N.t('p.outTitle')">
+              <el-form-item :label="I18N.t('p.outTitle')" class="out-title">
                 <el-input v-model="oTitle" size="large" maxlength="100" :placeholder="I18N.t('p.outTitlePh')" @blur="saveTitle" />
               </el-form-item>
               <el-form-item :label="I18N.t('p.globalReq')">
@@ -140,9 +135,9 @@ Views.projectDrama = {
         <el-tab-pane :label="I18N.t('p.tabOutline')" name="outline">
           <div class="subtabs">
             <nav class="subtabs-nav">
-              <button type="button" class="subtabs-item" :class="{ on: oSub === 'arc' }" @click="oSub = 'arc'">{{ I18N.t('d.epArc') }}</button>
-              <button type="button" class="subtabs-item" :class="{ on: oSub === 'chars' }" @click="oSub = 'chars'">{{ I18N.t('d.epChars') }}</button>
-              <button type="button" class="subtabs-item" :class="{ on: oSub === 'cover' }" @click="oSub = 'cover'">{{ I18N.t('d.epCover') }}</button>
+              <button type="button" class="subtabs-item" :class="{ active: oSub === 'arc' }" @click="oSub = 'arc'">{{ I18N.t('d.epArc') }}</button>
+              <button type="button" class="subtabs-item" :class="{ active: oSub === 'chars' }" @click="oSub = 'chars'">{{ I18N.t('d.epChars') }}</button>
+              <button type="button" class="subtabs-item" :class="{ active: oSub === 'cover' }" @click="oSub = 'cover'">{{ I18N.t('d.epCover') }}</button>
             </nav>
             <div class="subtabs-body">
               <el-card v-if="oSub === 'arc'" shadow="never">
@@ -191,10 +186,9 @@ Views.projectDrama = {
                         </div>
                       </el-form-item>
                       <el-form-item :label="I18N.t('p.charRef')">
-                        <div class="frow">
-                          <img v-if="c.image_url" :src="c.image_url" :alt="c.name || ''"
-                               loading="lazy" decoding="async" @click="openLb([c.image_url], 0)"
-                               style="width:64px;height:64px;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--line);cursor:zoom-in;display:block;">
+                        <div class="char-ref">
+                          <img v-if="c.image_url" :src="c.image_url" class="char-ref-img" :alt="c.name || ''"
+                               loading="lazy" decoding="async" @click="openLb([c.image_url], 0)">
                           <el-upload :auto-upload="false" :show-file-list="false" accept="image/*" :on-change="(f) => uploadSeasonCharImage(i, f)">
                             <el-button size="small" >{{ c.image_url ? I18N.t('p.charRefChange') : I18N.t('p.uploadBtn') }}</el-button>
                           </el-upload>
@@ -234,16 +228,17 @@ Views.projectDrama = {
                            @set-seconds="setBatchSeconds" @import-doc="openImportDoc" @stop="stopGen" />
 
           <!-- 上：片段列表（横向，短剧专属子组件） -->
-          <div class="mb8">
+          <div class="ch-strip-wrap">
             <chapter-list :chapters="visibleChapters" :current="cur" :selected="selected" :score-min="data.project.score_min || 60"
                           @select="pickChapter" @toggle="toggleSelect" />
           </div>
 
+          <div class="md-layout ch-work">
             <!-- 中：选中片段详情（标题 + 摘要/剧本/提示词 三个子页签，一次「保存」提交） -->
-            <div class="ch-pane">
-              <div class="frow" role="tablist">
-                <button type="button" class="ch-pane-tab" :class="{ on: chPane === 'detail' }" @click="chPane = 'detail'">{{ I18N.t('p.chDetailTab') }}</button>
-                <button type="button" class="ch-pane-tab" :class="{ on: chPane === 'preview' }" @click="chPane = 'preview'">{{ I18N.t('p.tabPreview') }}</button>
+            <div class="md-detail ch-pane-wrap">
+              <div class="ch-pane-tabs" role="tablist">
+                <button type="button" class="ch-pane-tab" :class="{ active: chPane === 'detail' }" @click="chPane = 'detail'">{{ I18N.t('p.chDetailTab') }}</button>
+                <button type="button" class="ch-pane-tab" :class="{ active: chPane === 'preview' }" @click="chPane = 'preview'">{{ I18N.t('p.tabPreview') }}</button>
               </div>
               <div v-show="chPane === 'detail'">
               <chapter-card :key="curCh.index" v-if="curCh" :chapter="curCh" :project-id="data.project.id" :season-id="seasonId" :season-index="cur" :def-w="oW" :def-h="oH" :score-min="(data.project.score_min || 60)" :beats="epBeats" :clip-count="seasonChapters.length" :ref-kind="curRefKind(cur)" :expanded="true" :no-toggle="true" :is-first="cur === 0" :is-last="cur === seasonChapters.length - 1"
@@ -252,7 +247,7 @@ Views.projectDrama = {
                             @update:score="onChapterScore" @update:clear="onChapterClear" />
               <el-empty v-else :description="I18N.t('d.clipPlanEmpty')" :image-size="54" />
               </div>
-              <div v-show="chPane === 'preview'">
+              <div v-show="chPane === 'preview'" class="ch-preview-wrap">
                 <season-preview :items="pvItems" :urls="pvUrls" :current="cur" :total="seasonChapters.length"
                                 @select="gotoChapter" />
               </div>

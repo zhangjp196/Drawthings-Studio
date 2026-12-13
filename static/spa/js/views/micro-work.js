@@ -15,34 +15,36 @@ Views.microWork = {
   },
   props: ['id', 'sid'],
   template: `
-    <div class="page" v-if="data">
-      <div class="page-head">
-        <div class="titles">
+    <div class="page mc-page" v-if="data">
+      <div class="mc-head">
+        <div>
           <el-tag size="small" :type="workTag.type" effect="plain">{{ workTag.label }}</el-tag>
-          <h1 class="page-title">{{ data.work.title || I18N.t('mw.unnamedWork') }}</h1>
+          <h1 class="ptitle">{{ data.work.title || I18N.t('mw.unnamedWork') }}</h1>
         </div>
-        <div class="page-actions">
+        <div class="proj-head-actions">
           <el-button @click="openCfg"><ds-icon name="settings" /> {{ I18N.t('mw.options') }}</el-button>
           <el-button @click="router.push('/micro')">{{ I18N.t('p.back') }}</el-button>
         </div>
       </div>
 
-      <el-tabs v-model="tab">
+      <el-tabs v-model="tab" class="mc-tabs">
       <el-tab-pane :label="I18N.t('mw.tabChat')" name="chat">
-        <button v-if="sideHidden" type="button" class="btn btn-sm mb8" :title="I18N.t('mw.expandTitle')" @click="setSide(false)">{{ I18N.t('mw.expand') }}</button>
-        <div class="mc-layout" :class="{ 'side-hidden': sideHidden }">
-          <micro-session-list :sessions="data.sessions" :sid="sid" :collapsed="sideHidden"
-                              @select="pick" @new="openSess" @rename="askRename" @delete="delSess" @collapse="setSide" />
-          <micro-chat :id="id" :sid="sid" :novel="isNovel" :vision="!!data.work.vision" :has-session="hasSession" :msgs="msgs"
-                      @sent="load" @preview="openLb" />
-        </div>
+      <div class="mc-pane mc-pane-chat">
+      <div class="mc-body" :class="{ 'side-hidden': sideHidden }">
+        <button v-if="sideHidden" type="button" class="mc-expand" :title="I18N.t('mw.expandTitle')" @click="setSide(false)">{{ I18N.t('mw.expand') }}</button>
+        <micro-session-list :sessions="data.sessions" :sid="sid" :collapsed="sideHidden"
+                            @select="pick" @new="openSess" @rename="askRename" @delete="delSess" @collapse="setSide" />
+        <micro-chat :id="id" :sid="sid" :novel="isNovel" :vision="!!data.work.vision" :has-session="hasSession" :msgs="msgs"
+                    @sent="load" @preview="openLb" />
+      </div>
+      </div>
       </el-tab-pane>
 
       <!-- ============ 作品（该作品下所有会话生成的媒体，图片 / 视频 分区：导出 + 多选批量删除）============ -->
       <!-- 小说作品：纯文字，此 tab 显示文本导出面板（全部会话文本合并为 TXT） -->
       <el-tab-pane :label="I18N.t('mw.tabWorks')" name="works">
-        <div class="section" v-if="isNovel">
-          <div class="toolbar">
+        <div class="mc-pane mc-pane-scroll" v-if="isNovel">
+          <div class="works-toolbar">
             <b class="muted small">{{ I18N.t('mw.tabNovelExport') }}</b>
             <div style="flex: 1"></div>
             <el-button type="primary" plain :loading="txtBusy" @click="exportTxt">{{ I18N.t('mw.exportTxt') }}</el-button>

@@ -12,20 +12,20 @@ Views.comicImportDialog = {
     <el-dialog :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)"
                :title="I18N.t('p.impTitle')" width="760px" append-to-body @closed="reset">
       <el-upload drag :auto-upload="false" :show-file-list="false" :accept="accept" :on-change="onPick">
-        <div style="padding:22px 12px; text-align:center;">
-          <div style="margin-bottom:6px;"><ds-icon name="file" /></div>
-          <div class="mt8">{{ I18N.t('p.impDrop') }}</div>
+        <div class="imp-drop">
+          <div class="imp-drop-ico"><ds-icon name="file" /></div>
+          <div>{{ I18N.t('p.impDrop') }}</div>
           <div class="hint">{{ I18N.t('p.impTypes') }}</div>
         </div>
       </el-upload>
 
-      <div class="row mt8" v-if="fileName">
-        <span class="truncate" style="max-width:280px;" :title="fileName">{{ fileName }}</span>
+      <div class="imp-status" v-if="fileName">
+        <span class="imp-file" :title="fileName">{{ fileName }}</span>
         <span class="muted small">{{ progressText }}</span>
       </div>
-      <el-progress v-if="parsing" :percentage="pct" :stroke-width="6" :show-text="false" class="mt8" />
+      <el-progress v-if="parsing" :percentage="pct" :stroke-width="6" :show-text="false" />
 
-      <el-table ref="tableRef" v-if="rows.length" :data="rows" height="300" size="small" class="mt8">
+      <el-table ref="tableRef" v-if="rows.length" :data="rows" height="300" size="small" class="imp-table">
         <el-table-column type="selection" width="42" />
         <el-table-column :label="I18N.t('p.impColTitle')" min-width="220">
           <template #default="{ row }"><el-input v-model="row.title" size="small" /></template>
@@ -37,7 +37,7 @@ Views.comicImportDialog = {
       <el-empty v-else-if="!parsing" :description="I18N.t('p.impEmpty')" :image-size="48" />
 
       <template #footer>
-        <span class="muted small" style="margin-right:auto;">{{ I18N.t('p.impHint') }}</span>
+        <span class="muted small imp-foot">{{ I18N.t('p.impHint') }}</span>
         <el-button @click="$emit('update:modelValue', false)">{{ I18N.t('common.cancel') }}</el-button>
         <el-button type="primary" :disabled="!rows.length || parsing" :loading="applying" @click="apply">
           {{ I18N.t('p.impApply') }}

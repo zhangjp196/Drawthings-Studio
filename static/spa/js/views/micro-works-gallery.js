@@ -9,8 +9,8 @@ Views.microWorksGallery = {
   },
   emits: ['preview', 'changed'],
   template: `
-    <div class="section">
-    <div class="toolbar">
+    <div class="mc-pane mc-pane-scroll">
+    <div class="works-toolbar">
       <b class="muted small">{{ I18N.t('mw.works', works.length) }}</b>
       <div style="flex: 1"></div>
       <el-popconfirm :title="I18N.t('mw.worksDelConfirm', selWorks.length)" @confirm="delWorks">
@@ -20,10 +20,10 @@ Views.microWorksGallery = {
       </el-popconfirm>
     </div>
 
-    <el-tabs v-model="worksKind">
+    <el-tabs v-model="worksKind" class="works-tabs">
       <el-tab-pane v-for="sec in sections" :key="sec.kind" :name="sec.kind"
                    :label="I18N.t(sec.kind === 'image' ? 'mw.imagesN' : 'mw.videosN', sec.items.length)">
-        <div class="row mb8">
+        <div class="works-sec-actions">
           <el-checkbox :model-value="sec.allSel" :disabled="!sec.items.length" @change="toggleAllKind(sec.kind)">{{ I18N.t('mw.worksSelAll') }}</el-checkbox>
           <el-button size="small" :disabled="!sec.selIds.length || exporting" @click="exportWorks(sec.selIds, 'zip')">{{ I18N.t('mw.exportSelZip') }}</el-button>
           <el-button v-if="sec.kind === 'image'" size="small" :disabled="!sec.selIds.length || exporting" @click="exportWorks(sec.selIds, 'pdf')">{{ I18N.t('mw.exportSelPdf') }}</el-button>
@@ -31,20 +31,18 @@ Views.microWorksGallery = {
           <el-button v-if="sec.kind === 'image'" size="small" :disabled="!sec.items.length || exporting" @click="exportWorks(sec.ids, 'pdf')">{{ I18N.t('mw.exportAllPdf') }}</el-button>
         </div>
         <div class="works-grid" v-if="sec.items.length">
-          <div v-for="w in sec.items" :key="w.id" class="work-card" :class="{ current: isWSel(w.id) }">
-            <div class="cover" style="position: relative;">
-              <video v-if="sec.kind === 'video'" :src="w.media_url" controls preload="metadata" style="width: 100%; height: 100%; object-fit: cover;"></video>
+          <div v-for="w in sec.items" :key="w.id" class="work-piece" :class="{ sel: isWSel(w.id) }">
+            <div class="wp-media">
+              <video v-if="sec.kind === 'video'" :src="w.media_url" controls preload="metadata"></video>
               <img v-else :src="w.media_url" :alt="I18N.t('mw.resultAlt')" loading="lazy" decoding="async" @click="$emit('preview', [w.media_url], 0)">
-              <el-checkbox style="position: absolute; top: 6px; left: 6px; z-index: 2;" :model-value="isWSel(w.id)" @click.stop @change="toggleWSel(w.id)"></el-checkbox>
+              <el-checkbox class="wp-check" :model-value="isWSel(w.id)" @click.stop @change="toggleWSel(w.id)"></el-checkbox>
             </div>
-            <div class="body">
-              <div class="hint" v-if="w.prompt || w.content">{{ w.prompt || w.content }}</div>
-              <div class="meta" v-if="metaLine(w)">{{ metaLine(w) }}</div>
-              <div class="hint">{{ (w.session_title || I18N.t('mw.newSession')) }} · {{ (w.created_at || '').slice(0, 10) }}</div>
-              <div class="actions">
-                <el-button size="small" text :disabled="exporting" @click="exportWorks([w.id], 'zip')">{{ I18N.t('mw.exportZip') }}</el-button>
-                <el-button v-if="sec.kind === 'image'" size="small" text :disabled="exporting" @click="exportWorks([w.id], 'pdf')">{{ I18N.t('mw.exportPdf') }}</el-button>
-              </div>
+            <div class="wp-cap" v-if="w.prompt || w.content">{{ w.prompt || w.content }}</div>
+            <div class="wp-meta muted small" v-if="metaLine(w)">{{ metaLine(w) }}</div>
+            <div class="wp-src muted">{{ (w.session_title || I18N.t('mw.newSession')) }} · {{ (w.created_at || '').slice(0, 10) }}</div>
+            <div class="wp-actions">
+              <el-button size="small" text :disabled="exporting" @click="exportWorks([w.id], 'zip')">{{ I18N.t('mw.exportZip') }}</el-button>
+              <el-button v-if="sec.kind === 'image'" size="small" text :disabled="exporting" @click="exportWorks([w.id], 'pdf')">{{ I18N.t('mw.exportPdf') }}</el-button>
             </div>
           </div>
         </div>

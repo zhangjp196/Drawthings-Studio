@@ -39,7 +39,7 @@ Views.microChat = {
 
           <div v-if="streaming" class="msg assistant">
             <micro-block v-for="(b, bi) in stream.parts" :key="bi" :b="b" :cursor="streamCursor(bi)" @preview="(l, i) => $emit('preview', l, i)" @rerun="rerun" @reference="onReference" @score="scoreNow" />
-            <div v-if="showTyping" class="msg-text"><span class="typing"><i></i><i></i><i></i></span></div>
+            <div v-if="showTyping" class="md streaming-tail"><span class="typing"><i></i><i></i><i></i></span></div>
             <div class="msg-time">{{ streamElapsed }}s</div>
           </div>
         </template>
@@ -57,34 +57,34 @@ Views.microChat = {
            @dragover.prevent="drag = true" @dragleave="drag = false" @drop.prevent="onDrop">
         <div class="mc-refbar" v-if="quoted">
           <span class="muted small">{{ I18N.t('mw.quoteRefChip') }}</span>
-          <span class="mc-thumbs">
-            <video v-if="quoted.kind === 'video'" :src="quoted.url" muted style="width: 44px; height: 44px; object-fit: cover; border-radius: var(--r-xs); border: 1px solid var(--line);"></video>
+          <span class="mc-ref-thumb">
+            <video v-if="quoted.kind === 'video'" :src="quoted.url" muted></video>
             <img v-else :src="quoted.url" :alt="I18N.t('mw.quoteRefChip')">
           </span>
-          <button type="button" class="btn btn-icon" :title="I18N.t('mw.delete')" @click="quoted = null">×</button>
+          <button type="button" class="mc-prev-x" :title="I18N.t('mw.delete')" @click="quoted = null">×</button>
         </div>
-        <div class="mc-thumbs" v-if="attached.length">
-          <span v-for="(d, i) in attached" :key="i" style="position: relative; display: inline-block;">
+        <div class="mc-previews" v-if="attached.length">
+          <div v-for="(d, i) in attached" :key="i" class="mc-prev">
             <img :src="d" :alt="I18N.t('mw.attachAlt')">
-            <button type="button" class="btn btn-icon" style="position: absolute; top: -8px; right: -8px;" :title="I18N.t('mw.delete')" @click="attached.splice(i, 1)">×</button>
-          </span>
+            <button type="button" class="mc-prev-x" :title="I18N.t('mw.delete')" @click="attached.splice(i, 1)">×</button>
+          </div>
         </div>
-        <div class="mc-input-foot">
-          <button v-if="vision" type="button" class="btn btn-icon" :title="I18N.t('mw.attachTip')" :aria-label="I18N.t('mw.attachTip')"
+        <div class="mc-inputrow">
+          <button v-if="vision" type="button" class="mc-attach" :title="I18N.t('mw.attachTip')" :aria-label="I18N.t('mw.attachTip')"
                   @click="fileInput.click()"><ds-icon name="image" /></button>
           <input type="file" ref="fileInput" accept="image/*" multiple hidden @change="onFiles">
-          <textarea ref="inputEl" v-model="input" rows="1" :placeholder="ph"
+          <textarea ref="inputEl" v-model="input" class="mc-input" rows="1" :placeholder="ph"
                     @keydown.enter.exact="onEnter" @input="autoResize" @paste="onPaste"></textarea>
           <el-button type="primary" :disabled="busy" @click="send">{{ I18N.t('mw.send') }}</el-button>
         </div>
         <div class="mc-status" v-if="status">{{ status }}</div>
       </div>
 
-      <div v-if="ctx.show" class="card" :style="{ left: ctx.x + 'px', top: ctx.y + 'px', position: 'fixed', zIndex: 60, padding: '6px', display: 'grid', gap: '4px' }" @click.stop>
-        <button type="button" class="btn btn-ghost btn-sm" style="width: 100%;" :disabled="ctx.busy" @click="applyQuote">{{ I18N.t('mw.quoteRef') }}</button>
-        <button v-if="ctx.block" type="button" class="btn btn-ghost btn-sm" style="width: 100%;" :disabled="ctx.busy" @click="redoMedia">{{ I18N.t('mw.redoAction') }}</button>
+      <div v-if="ctx.show" class="mc-ctxmenu" :style="{ left: ctx.x + 'px', top: ctx.y + 'px' }" @click.stop>
+        <button type="button" class="mc-ctxitem" :disabled="ctx.busy" @click="applyQuote">{{ I18N.t('mw.quoteRef') }}</button>
+        <button v-if="ctx.block" type="button" class="mc-ctxitem" :disabled="ctx.busy" @click="redoMedia">{{ I18N.t('mw.redoAction') }}</button>
         <template v-if="ctx.block && (ctx.block.score || ctx.block.score_note)">
-          <div class="hint">{{ I18N.t('mw.scoreLabel') }} {{ ctx.block.score }}<span v-if="ctx.block.score_note"> · {{ ctx.block.score_note }}</span></div>
+          <div class="mc-ctxscore">{{ I18N.t('mw.scoreLabel') }} {{ ctx.block.score }}<span v-if="ctx.block.score_note"> · {{ ctx.block.score_note }}</span></div>
         </template>
       </div>
     </section>

@@ -14,25 +14,22 @@ Views.comicSeasonPreview = {
     <div class="pv-side">
       <div class="pv-side-head">
         <b>{{ I18N.t('p.tabPreview') }}</b>
-        <el-radio-group v-model="pvMode" size="small" style="margin-left:auto;">
+        <el-radio-group v-model="pvMode" size="small">
           <el-radio-button value="tile">{{ I18N.t('p.pvTile') }}</el-radio-button>
           <el-radio-button value="gallery">{{ I18N.t('p.pvGallery') }}</el-radio-button>
         </el-radio-group>
       </div>
       <div class="muted small">{{ I18N.t('p.pvHint', urls.length, total) }}</div>
       <div class="pv-side-body">
-        <div :class="'pv-' + pvMode" style="display:grid; gap:10px;">
-          <div v-for="(it, i) in items" :key="'pv' + it.index"
-               :class="{ current: i === current }" @click="$emit('select', i)"
-               style="border:1px solid var(--line); border-radius:var(--r-sm); padding:6px; cursor:pointer; background:var(--surface);">
-            <div style="position:relative;">
+        <div class="pv-grid" :class="'pv-' + pvMode">
+          <div v-for="(it, i) in items" :key="'pv' + it.index" class="pv-cell"
+               :class="{ cur: i === current }" @click="$emit('select', i)">
+            <div class="pv-media">
               <img v-if="it.has" :src="it.url" :alt="it.title || I18N.t('p.ch', it.index + 1)"
-                   loading="lazy" decoding="async"
-                   style="width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:var(--r-sm); border:1px solid var(--line); display:block;">
+                   loading="lazy" decoding="async">
               <div v-else class="pv-ph" :title="I18N.t('p.pvMissing')">{{ it.index + 1 }}</div>
-              <button v-if="it.has" type="button" :title="I18N.t('p.pvZoom')"
-                      @click.stop="$emit('preview', urls, it.k)"
-                      style="position:absolute; top:6px; right:6px; width:24px; height:24px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--ink-2); cursor:pointer; display:grid; place-items:center;">⤢</button>
+              <button v-if="it.has" type="button" class="pv-zoom" :title="I18N.t('p.pvZoom')"
+                      @click.stop="$emit('preview', urls, it.k)">⤢</button>
             </div>
             <div class="pv-cap">{{ i + 1 }}. {{ it.title || I18N.t('p.ch', it.index + 1) }}</div>
           </div>

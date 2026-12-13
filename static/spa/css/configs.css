@@ -1,0 +1,44 @@
+/* 配置页面与配置弹窗专用；普通样式表直接由 SPA 加载。 */
+.cfg-page .cfg-main { min-width: 0; }
+.cfg-page .cfg-head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cfg-page .cfg-head-actions .el-button + .el-button { margin-left: 0; }
+.cfg-page .cfg-card, .cfg-page .cfg-url { min-width: 0; overflow-wrap: anywhere; }
+.cfg-page .wc-actions, .cfg-page .maint-box .actions { flex-wrap: wrap; gap: 8px; }
+.cfg-page .wc-actions .el-button + .el-button, .cfg-page .maint-box .el-button + .el-button { margin-left: 0; }
+
+.cfg-dialog.el-dialog { width: min(760px, calc(100vw - 32px)) !important; margin: 5vh auto; max-height: 90vh; display: flex; flex-direction: column; }
+.cfg-dialog .el-dialog__header, .cfg-dialog .el-dialog__footer { flex: 0 0 auto; }
+.cfg-dialog .el-dialog__body { overflow-y: auto; overscroll-behavior: contain; }
+.cfg-dialog .el-form-item { margin-bottom: 16px; }
+.cfg-dialog .hint { width: 100%; line-height: 1.5; }
+.cfg-dialog .cfg-model-row { display: flex; gap: 8px; width: 100%; }
+.cfg-dialog .cfg-model-row .el-select { min-width: 0; }
+.cfg-dialog .cfg-lora-groups { display: grid; gap: 4px; }
+.cfg-dialog .cfg-lora-group { min-width: 0; }
+.cfg-dialog .cfg-lora-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px auto; gap: 8px; width: 100%; margin-bottom: 8px; }
+.cfg-dialog .cfg-lora-row > * { min-width: 0; }
+.cfg-dialog .cfg-lora-fetch { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.cfg-dialog .cfg-lora-fetch .hint { flex: 1; }
+.cfg-dialog .cfg-advanced { margin-bottom: 18px; }
+.cfg-dialog .cfg-advanced .el-collapse-item__header { font-weight: 650; }
+.cfg-dialog .cfg-generation-group { padding: 14px; margin-top: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
+.cfg-dialog .cfg-generation-title { display: block; margin-bottom: 12px; }
+.cfg-dialog .cfg-fields-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.cfg-dialog .cfg-fields-grid > * { min-width: 0; }
+.cfg-dialog .cfg-perf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cfg-dialog .cfg-group-hint { margin: 0 0 12px; }
+@media (max-width: 640px) {
+  .cfg-page .cfg-sec-head { align-items: flex-start; flex-wrap: wrap; }
+  .cfg-page .cfg-sec-title { flex-wrap: wrap; }
+  .cfg-dialog.el-dialog { width: calc(100vw - 20px) !important; margin: 10px auto; max-height: calc(100dvh - 20px); }
+  .cfg-dialog .cfg-generation-group { padding: 10px; }
+  .cfg-dialog .cfg-perf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cfg-dialog .cfg-lora-fetch { align-items: flex-start; flex-direction: column; gap: 4px; }
+}
+@media (max-width: 400px) {
+  .cfg-dialog .cfg-lora-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .cfg-dialog .cfg-lora-row .el-select { grid-column: 1 / -1; }
+  .cfg-dialog .cfg-model-row { flex-wrap: wrap; }
+  .cfg-dialog .cfg-model-row .el-select { flex-basis: 100% !important; }
+  .cfg-dialog .cfg-fields-grid { grid-template-columns: 1fr; }
+}

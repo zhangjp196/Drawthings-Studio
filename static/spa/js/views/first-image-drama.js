@@ -10,34 +10,36 @@ Views.dramaFirstImage = {
   },
   emits: ['preview', 'reloaded', 'overlay', 'update:prompt'],
   template: `
-    <div class="first-card">
-      <div class="first-preview">
-        <img v-if="project.first_image_url" :src="project.first_image_url" :alt="I18N.t('p.first')"
-             loading="lazy" decoding="async" @click="$emit('preview', project.first_image_url)">
-        <el-empty v-else :description="I18N.t('p.noFirst')" :image-size="54" />
+    <el-card class="first-card" shadow="never">
+      <template #header>
+        <b>{{ I18N.t('p.first') }}</b>
+        <span class="muted small" style="margin-left: 8px;">{{ I18N.t('p.firstHint') }}</span>
+      </template>
+      <div class="first-row">
+        <div class="first-preview">
+          <img v-if="project.first_image_url" :src="project.first_image_url" :alt="I18N.t('p.first')"
+               loading="lazy" decoding="async" @click="$emit('preview', project.first_image_url)">
+          <el-empty v-else :description="I18N.t('p.noFirst')" :image-size="54" />
+        </div>
+        <div class="first-forms">
+          <div class="frow">
+            <span class="k">{{ I18N.t('p.upload') }}</span>
+            <el-upload :auto-upload="false" :show-file-list="false" accept="image/*" :on-change="onFile">
+              <el-button size="small" >{{ I18N.t('p.uploadBtn') }}</el-button>
+            </el-upload>
+          </div>
+          <div class="frow">
+            <span class="k">{{ I18N.t('p.overlayTitleK') }}</span>
+            <el-button size="small" :disabled="!project.first_image_url" @click="$emit('overlay')">{{ I18N.t('p.overlayTitleBtn') }}</el-button>
+          </div>
+          <div class="frow">
+            <span class="k">{{ I18N.t('p.genPrompt') }}</span>
+            <el-input :model-value="prompt" type="textarea" :rows="2" :placeholder="I18N.t('p.genPromptPh')"
+                      @update:modelValue="(v) => $emit('update:prompt', v)" />
+          </div>
+        </div>
       </div>
-      <div class="first-forms">
-        <div>
-          <b>{{ I18N.t('p.first') }}</b>
-          <div class="field-hint">{{ I18N.t('p.firstHint') }}</div>
-        </div>
-        <div class="frow">
-          <span class="field-label">{{ I18N.t('p.upload') }}</span>
-          <el-upload :auto-upload="false" :show-file-list="false" accept="image/*" :on-change="onFile">
-            <el-button size="small" >{{ I18N.t('p.uploadBtn') }}</el-button>
-          </el-upload>
-        </div>
-        <div class="frow">
-          <span class="field-label">{{ I18N.t('p.overlayTitleK') }}</span>
-          <el-button size="small" :disabled="!project.first_image_url" @click="$emit('overlay')">{{ I18N.t('p.overlayTitleBtn') }}</el-button>
-        </div>
-        <div class="frow">
-          <span class="field-label">{{ I18N.t('p.genPrompt') }}</span>
-          <el-input :model-value="prompt" type="textarea" :rows="2" :placeholder="I18N.t('p.genPromptPh')"
-                    @update:modelValue="(v) => $emit('update:prompt', v)" />
-        </div>
-      </div>
-    </div>
+    </el-card>
   `,
   setup(props, { emit }) {
     function onFile(uploadFile) {

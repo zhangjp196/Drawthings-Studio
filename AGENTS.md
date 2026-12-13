@@ -46,11 +46,6 @@
 
 ## 前端
 - 免构建：`static/spa/` 下用普通 `<script>` 加载的 UMD 全局组件（`window.Views`），改完即生效。
-- 设计系统 v3「Slate」：样式唯一来源 `static/spa/css/app.css`（原 configs.css 已并入删除）；
-  外壳为顶部导航 `.app-topbar`/`.app-nav`/`.app-main`（无侧栏/状态栏）。模板只用 app.css 已有类名，
-  不发明新类、不硬编码颜色（明暗全靠 `:root`/`html.dark` 令牌）。
-- 改视图模板前先看 `tests/test_micro_cfg_tabs.js` 与 `tests/test_project_cfg_tabs.js` 的模板断言
-  （`ds-tabbed-dialog`、el-tab-pane 顺序与绑定字段、Vue.compile），改完跑 `node --test tests/*.js`。
 - 全局错误兜底在 `js/app.js`；新的长任务请复用 `Tasks.run`（`js/tasks.js`）+ 事件契约，
   不要把任务绑定到请求连接 / 组件生命周期上。
 

@@ -2,37 +2,35 @@
 window.Views = window.Views || {};
 Views.home = {
   template: `
-    <div class="page">
-      <div class="page-head">
-        <div class="titles">
-          <h1 class="page-title">{{ I18N.t('nav.workspace') }}</h1>
-          <p class="page-sub">{{ I18N.t('wb.sub') }}</p>
-        </div>
-        <div class="page-actions">
-          <button type="button" class="btn btn-primary" @click="goNew">{{ I18N.t('wb.newProject') }}</button>
+    <div class="page home-page">
+      <div class="wb-head">
+        <h1>{{ I18N.t('nav.workspace') }}</h1>
+        <p class="muted">{{ I18N.t('wb.sub') }}</p>
+      </div>
+      <div class="wb-actions">
+        <button type="button" class="wb-action primary" @click="goNew">{{ I18N.t('wb.newProject') }}</button>
         <el-radio-group v-model="newKind" size="small">
           <el-radio-button value="comic">{{ I18N.t('proj.comic') }}</el-radio-button>
           <el-radio-button value="drama">{{ I18N.t('proj.drama') }}</el-radio-button>
         </el-radio-group>
-          <router-link to="/micro" class="btn">{{ I18N.t('wb.newMicro') }}</router-link>
-          <router-link to="/configs" class="btn">{{ I18N.t('wb.settings') }}</router-link>
-        </div>
+        <router-link to="/micro" class="wb-action">{{ I18N.t('wb.newMicro') }}</router-link>
+        <router-link to="/configs" class="wb-action">{{ I18N.t('wb.settings') }}</router-link>
       </div>
-      <section class="section">
-        <div class="section-head">
-          <h2 class="section-title">{{ I18N.t('wb.recent') }}</h2>
-          <router-link to="/projects" class="section-link">{{ I18N.t('home.allProjects') }} <ds-icon name="arrow" /></router-link>
-        </div>
+        <section class="ds-section">
+          <div class="ds-section-head">
+            <h2 class="ds-section-title">{{ I18N.t('wb.recent') }}</h2>
+            <router-link to="/projects" class="ds-section-link">{{ I18N.t('home.allProjects') }} <ds-icon name="arrow" /></router-link>
+          </div>
           <div v-if="loading" class="loading"><el-skeleton :rows="2" animated /></div>
-          <div v-else-if="projects.length" class="card-grid">
-            <div v-for="p in projects" :key="p.id" class="pcard" role="button" tabindex="0" @click="open(p)" @keydown.enter.prevent="open(p)" @keydown.space.prevent="open(p)">
-              <div class="pcard-media">
+          <div v-else-if="projects.length" class="ds-grid">
+            <div v-for="p in projects" :key="p.id" class="ds-card" role="button" tabindex="0" @click="open(p)" @keydown.enter.prevent="open(p)" @keydown.space.prevent="open(p)">
+              <div class="ds-card-media">
                 <img v-if="p.first_image_url" :src="p.first_image_url" :alt="p.title || p.origin" loading="lazy" decoding="async">
-                <span v-else class="pcard-ph"><ds-icon :name="p.kind === 'comic' ? 'comic' : 'drama'" /></span>
+                <span v-else class="ds-card-ph"><ds-icon :name="p.kind === 'comic' ? 'comic' : 'drama'" /></span>
               </div>
-              <div class="pcard-body">
-                <div class="pcard-title">{{ p.title || p.origin }}</div>
-                <div class="pcard-meta">
+              <div class="ds-card-body">
+                <div class="ds-card-title">{{ p.title || p.origin }}</div>
+                <div class="ds-card-meta">
                   <el-tag size="small" :type="p.kind === 'comic' ? 'primary' : 'success'" effect="light">
                     {{ p.kind === 'comic' ? I18N.t('proj.comic') : I18N.t('proj.drama') }}
                   </el-tag>
@@ -50,6 +48,7 @@ Views.home = {
           <el-empty v-else :description="I18N.t('wb.empty')" :image-size="80" />
         </section>
 
+      </div>
     </div>
   `,
   setup() {
