@@ -11,19 +11,19 @@ Views.dramaChapterList = {
   },
   emits: ['select', 'toggle'],
   template: `
-    <div class="ch-strip">
-      <div v-for="c in chapters" :key="'md' + c.index" class="cs-item"
-           :class="{ active: c.index === current }" @click="$emit('select', c.index)">
+    <div class="filter">
+      <button v-for="c in chapters" :key="'md' + c.index" type="button" class="btn btn-sm"
+              :class="{ 'btn-primary': c.index === current }" @click="$emit('select', c.index)">
         <el-checkbox :model-value="isSel(c.index)" @click.stop @change="$emit('toggle', c.index)" />
-        <span class="cs-idx">{{ c.index + 1 }}</span>
-        <span class="cs-title">{{ c.title || I18N.t('d.clip', c.index + 1) }}</span>
+        <span class="mono">{{ c.index + 1 }}</span>
+        <span class="truncate" style="max-width:150px;">{{ c.title || I18N.t('d.clip', c.index + 1) }}</span>
         <el-tag size="small" effect="light"
                 :type="c.status === 'done' ? 'success' : (c.status === 'error' ? 'danger' : 'info')">
           {{ I18N.t('d.clipStatus.' + c.status) || c.status }}
         </el-tag>
         <el-tag v-if="c.score > 0" size="small" effect="light"
                 :type="c.score >= scoreMin ? 'success' : 'warning'">{{ c.score }}</el-tag>
-      </div>
+      </button>
       <div v-if="!chapters.length" class="muted small" style="padding: 6px 2px;">{{ I18N.t('d.filterEmpty') }}</div>
     </div>
   `,

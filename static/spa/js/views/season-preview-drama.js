@@ -18,13 +18,13 @@ Views.dramaSeasonPreview = {
       </div>
       <div class="muted small">{{ I18N.t('d.pvHint') }}</div>
       <div class="pv-side-body">
-        <div class="pv-list">
-          <div v-for="(it, i) in items" :key="'pv' + it.index" class="pv-row" :class="{ cur: i === current }">
-            <video v-if="it.has" :src="it.url" class="pv-video" preload="metadata" controls playsinline></video>
-            <div v-else class="pv-ph pv-ph-row" :title="I18N.t('d.pvMissing')">{{ it.index + 1 }}</div>
-            <div class="pv-cap" @click="$emit('select', i)">{{ i + 1 }}. {{ it.title || I18N.t('d.clip', it.index + 1) }}</div>
-          </div>
-        </div>
+        <template v-for="(it, i) in items" :key="'pv' + it.index">
+          <video v-if="it.has" :src="it.url" preload="metadata" controls playsinline
+                 style="display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm)"></video>
+          <div v-else class="pv-ph" style="aspect-ratio:16/9" :title="I18N.t('d.pvMissing')">{{ it.index + 1 }}</div>
+          <div class="pv-cap" :class="{ current: i === current }" style="cursor:pointer"
+               @click="$emit('select', i)">{{ i + 1 }}. {{ it.title || I18N.t('d.clip', it.index + 1) }}</div>
+        </template>
       </div>
     </div>
   `,

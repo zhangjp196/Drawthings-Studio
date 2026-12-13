@@ -1,4 +1,4 @@
-// 应用入口：桌面侧栏、工具栏、底部状态栏与 ⌘K 命令面板。
+// 应用入口：顶部导航外壳（v3 Slate）与 ⌘K 命令面板。
 // 语言 / 主题由响应式状态原地刷新。
 // 全局错误兜底、CS 外链桥接、任务中心挂载保持不变。
 (function () {
@@ -32,94 +32,68 @@
   const root = {
     template: `
       <el-config-provider :locale="elLocale">
-      <div class="ds-shell" :class="{ 'nav-collapsed': navCollapsed }">
-        <aside class="ds-sidebar">
-          <router-link to="/" class="ds-brand" title="Drawthings Studio">
-            <span class="ds-brand-mark"><img src="/static/spa/brand-icon.svg" alt="" aria-hidden="true" style="display:block;width:100%;height:100%;border-radius:inherit" /></span>
-            <span class="ds-brand-text">
-              <span class="ds-brand-name">Drawthings Studio</span>
-            </span>
+      <header class="app-topbar">
+        <router-link to="/" class="app-brand" title="Drawthings Studio">
+          <span class="app-brand-mark"><img src="/static/spa/brand-icon.svg" alt="" aria-hidden="true" style="display:block;width:100%;height:100%;border-radius:inherit" /></span>
+          <span class="app-brand-text">Drawthings Studio</span>
+        </router-link>
+
+        <nav class="app-nav">
+          <router-link v-for="n in navs" :key="n.to" :to="n.to"
+                       class="app-nav-item" :class="{ active: n.match() }" :title="I18N.t(n.key)">
+            <ds-icon :name="n.ico" />
+            <span>{{ I18N.t(n.key) }}</span>
           </router-link>
+        </nav>
 
-          <nav class="ds-nav">
-            <router-link v-for="n in navs" :key="n.to" :to="n.to"
-                         class="ds-nav-item" :class="{ active: n.match() }" :title="I18N.t(n.key)">
-              <span class="ds-nav-ico"><ds-icon :name="n.ico" /></span>
-              <span class="ds-nav-label">{{ I18N.t(n.key) }}</span>
-            </router-link>
-          </nav>
-          <button type="button" class="ds-collapse" :title="I18N.t('nav.collapse')" :aria-expanded="!navCollapsed" @click="toggleNav">{{ navCollapsed ? '»' : '«' }}</button>
-        </aside>
-
-        <header class="ds-topbar">
-          <div class="ds-top-title">{{ pageTitle }}</div>
-          <div class="ds-top-actions">
-            <button type="button" class="ds-cmd" :title="I18N.t('cmd.search')" @click="cmdOpen = true">
-              <ds-icon name="search" /><span>{{ I18N.t('cmd.search') }}</span><span class="ds-cmd-kbd">⌘K</span>
-            </button>
-            <button type="button" class="ds-task-btn" :title="I18N.t('nav.tasks')" @click="openTasks">
-              <ds-icon name="tasks" /><span>{{ I18N.t('nav.tasksShort') }}</span>
-              <span class="ds-count" :class="{ idle: !running }">{{ running }}</span>
-            </button>
-            <span class="ds-sep"></span>
-            <button v-for="l in langs" :key="l.v" type="button" class="ds-iconbtn"
-                    :title="l.label" :aria-label="l.label" :aria-pressed="lang === l.v" :class="{ on: lang === l.v }" @click="I18N.set(l.v)">{{ l.short }}</button>
-            <span class="ds-sep"></span>
-            <button v-for="t in themes" :key="t.v" type="button" class="ds-iconbtn sym"
-                    :title="I18N.t(t.key)" :aria-label="I18N.t(t.key)" :aria-pressed="theme === t.v" :class="{ on: theme === t.v }" @click="Theme.set(t.v)"><ds-icon :name="t.icon" /></button>
-          </div>
-        </header>
-
-        <div class="ds-body">
-          <main class="ds-content">
-            <router-view v-slot="{ Component }">
-              <transition name="page" mode="out-in">
-                <component :is="Component" />
-              </transition>
-            </router-view>
-          </main>
+        <div class="app-actions">
+          <button type="button" class="app-search" :title="I18N.t('cmd.search')" @click="cmdOpen = true">
+            <ds-icon name="search" /><span>{{ I18N.t('cmd.search') }}</span><kbd>⌘K</kbd>
+          </button>
+          <span class="app-conn" :class="{ off: !wsOk }" :title="wsOk ? I18N.t('status.online') : I18N.t('status.offline')"></span>
+          <button type="button" class="app-taskbtn" :title="I18N.t('nav.tasks')" @click="openTasks">
+            <ds-icon name="tasks" /><span>{{ I18N.t('nav.tasksShort') }}</span>
+            <span class="count" :class="{ idle: !running }">{{ running }}</span>
+          </button>
+          <button v-for="l in langs" :key="l.v" type="button" class="app-iconbtn"
+                  :title="l.label" :aria-label="l.label" :aria-pressed="lang === l.v" :class="{ on: lang === l.v }" @click="I18N.set(l.v)">{{ l.short }}</button>
+          <button v-for="t in themes" :key="t.v" type="button" class="app-iconbtn sym"
+                  :title="I18N.t(t.key)" :aria-label="I18N.t(t.key)" :aria-pressed="theme === t.v" :class="{ on: theme === t.v }" @click="Theme.set(t.v)"><ds-icon :name="t.icon" /></button>
         </div>
+      </header>
 
-        <footer class="ds-statusbar">
-          <div class="ds-status-group">
-            <span class="ds-status-item"><i class="ds-conn" :class="{ off: !wsOk }"></i>{{ wsOk ? I18N.t('status.online') : I18N.t('status.offline') }}</span>
-            <span class="ds-status-dot">·</span>
-            <span class="ds-status-item">{{ I18N.t('status.tasks', running) }}</span>
-            <span class="ds-status-dot optional">·</span>
-            <span class="ds-status-item optional">{{ pageTitle }}</span>
-          </div>
-          <div class="ds-status-right">
-            <span class="optional">{{ I18N.t('status.local') }}</span>
-            <span class="optional">{{ lang.toUpperCase() }}</span>
-            <span>v0.4.10</span>
-          </div>
-        </footer>
-      </div>
+      <main class="app-main">
+        <router-view v-slot="{ Component }">
+          <transition name="page" mode="out-in">
+            <component :is="Component" />
+          </transition>
+        </router-view>
+      </main>
 
       <task-center />
 
-      <div class="ds-cmdk" v-if="cmdOpen" @keydown="onCmdKey">
-        <div class="ds-cmdk-mask" @click="cmdOpen = false"></div>
-        <div class="ds-cmdk-panel" role="dialog" aria-modal="true">
-          <div class="ds-cmdk-head">
+      <div class="cmdk" v-if="cmdOpen" @keydown="onCmdKey">
+        <div class="cmdk-mask" @click="cmdOpen = false"></div>
+        <div class="cmdk-panel" role="dialog" aria-modal="true">
+          <div class="cmdk-head">
             <ds-icon name="search" />
-            <input ref="cmdInput" class="ds-cmdk-input" v-model="cmdQuery"
+            <input ref="cmdInput" class="cmdk-input" v-model="cmdQuery"
                    :placeholder="I18N.t('cmd.placeholder')" @input="cmdSel = 0">
-            <span class="ds-cmdk-kbd">ESC</span>
+            <span class="cmdk-kbd">ESC</span>
           </div>
-          <div class="ds-cmdk-list">
+          <div class="cmdk-list">
             <template v-for="(it, i) in filtered" :key="it.to || it.action">
-              <div class="ds-cmdk-group" v-if="i === 0 || filtered[i - 1].group !== it.group">{{ it.group }}</div>
-              <button type="button" class="ds-cmdk-item" :class="{ sel: i === cmdSel }"
+              <div class="cmdk-group" v-if="i === 0 || filtered[i - 1].group !== it.group">{{ it.group }}</div>
+              <button type="button" class="cmdk-item" :class="{ sel: i === cmdSel }"
                       @mouseenter="cmdSel = i" @click="cmdGo(it)">
-                <span class="ds-cmdk-ico"><ds-icon :name="it.ico" /></span>
+                <ds-icon :name="it.ico" />
                 <span>{{ it.label }}</span>
-                <span class="ds-cmdk-hint">{{ it.to }}</span>
+                <span class="hint">{{ it.to }}</span>
               </button>
             </template>
-            <div class="ds-cmdk-empty" v-if="!filtered.length">{{ I18N.t('cmd.empty') }}</div>
+            <div class="cmdk-empty" v-if="!filtered.length">{{ I18N.t('cmd.empty') }}</div>
           </div>
-          <div class="ds-cmdk-foot"><span>↑ ↓ {{ I18N.t('cmd.nav') }}</span><span>↵ {{ I18N.t('cmd.open') }}</span><span>esc {{ I18N.t('cmd.close') }}</span></div>
+          <div class="cmdk-foot"><span>↑ ↓ {{ I18N.t('cmd.nav') }}</span><span>↵ {{ I18N.t('cmd.open') }}</span><span>esc {{ I18N.t('cmd.close') }}</span><span class="grow"></span><span>v0.4.10</span></div>
         </div>
       </div>
       </el-config-provider>
@@ -127,14 +101,6 @@
     setup() {
       const theme = ref(Theme.current());
       Theme.onChange(v => { theme.value = v; });
-
-      // 侧栏折叠（参考 0.2 的紧凑布局），按浏览器持久化
-      const navCollapsed = ref(false);
-      try { navCollapsed.value = localStorage.getItem('dsNavCollapsed') === '1'; } catch (e) {}
-      function toggleNav() {
-        navCollapsed.value = !navCollapsed.value;
-        try { localStorage.setItem('dsNavCollapsed', navCollapsed.value ? '1' : '0'); } catch (e) {}
-      }
 
       const path = () => router.currentRoute.value.path;
       function studioMatch(kind) {
@@ -152,24 +118,7 @@
       const running = computed(() => (window.Tasks ? Tasks.activeCount() : 0));
       function openTasks() { Tasks.ui.centerOpen = true; }
 
-      const pageTitle = computed(() => {
-        const p = path();
-        if (p === '/') return I18N.t('nav.workspace');
-        if (p === '/projects') {
-          const k = router.currentRoute.value.query.kind;
-          if (k === 'comic') return I18N.t('nav.studioComic');
-          if (k === 'drama') return I18N.t('nav.studioDrama');
-          return I18N.t('nav.studio');
-        }
-        if (p.startsWith('/comic/')) return I18N.t('nav.studioComic');
-        if (p.startsWith('/drama/')) return I18N.t('nav.studioDrama');
-        if (p.startsWith('/new')) return I18N.t('nav.newProject');
-        if (p.startsWith('/micro')) return I18N.t('nav.quick');
-        if (p.startsWith('/configs')) return I18N.t('nav.settings');
-        return 'Drawthings Studio';
-      });
-
-      // SSE 连接状态：事件驱动（onOpen/onClose 回调即时同步状态栏），不再轮询
+      // SSE 连接状态：事件驱动（onOpen/onClose 回调即时同步顶栏指示点），不再轮询
       const wsOk = ref(false);
       if (window.SSE) {
         wsOk.value = SSE.connected;
@@ -225,7 +174,7 @@
       const lang = ref(I18N.current());
       I18N.onChange(v => { lang.value = v; });
       return {
-        I18N, Theme, theme, navs, navCollapsed, toggleNav, running, openTasks, pageTitle, wsOk,
+        I18N, Theme, theme, navs, running, openTasks, wsOk,
         cmdOpen, cmdQuery, cmdSel, cmdInput, filtered, cmdGo, onCmdKey,
         elLocale: computed(() => (lang.value === 'en' ? window.ElementPlusLocaleEn : window.ElementPlusLocaleZhCn)),
         lang,

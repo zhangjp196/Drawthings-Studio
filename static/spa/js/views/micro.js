@@ -4,19 +4,17 @@ Views.micro = {
   components: { WorkLoras: Views.workLoras },
   template: `
     <div class="page">
-      <div class="ds-page-head">
-        <div>
-          <div class="ds-eyebrow">{{ I18N.t('nav.groupCreate') }}</div>
-          <h1>{{ I18N.t('mc.title') }}</h1>
-          <p class="ds-page-sub">{{ I18N.t('mc.total', total) }} · {{ I18N.t('mc.subtitle') }}</p>
+      <div class="page-head">
+        <div class="titles">
+          <h1 class="page-title">{{ I18N.t('mc.title') }}</h1>
+          <p class="page-sub">{{ I18N.t('mc.total', total) }} · {{ I18N.t('mc.subtitle') }}</p>
         </div>
-        <div class="ds-page-actions">
+        <div class="page-actions">
           <el-button type="primary" @click="openNew">{{ I18N.t('mc.new') }}</el-button>
         </div>
       </div>
 
-      <el-card class="filter-card" shadow="never">
-        <div class="filter-row">
+      <div class="toolbar">
           <el-input v-model="flt.q" :placeholder="I18N.t('mc.fQPh')" clearable style="width: 220px"
                     @input="onSearch" @keyup.enter="apply" @clear="apply" />
           <el-select v-model="flt.kind" :placeholder="I18N.t('mc.type')" clearable style="width: 140px" @change="apply">
@@ -33,29 +31,30 @@ Views.micro = {
             <el-option v-for="n in [10, 20, 50]" :key="n" :label="I18N.t('mc.perPage', n)" :value="n" />
           </el-select>
           <el-button @click="reset">{{ I18N.t('mc.reset') }}</el-button>
-        </div>
-      </el-card>
+      </div>
 
-      <div class="work-grid" v-if="works.length">
+      <div class="works-grid" v-if="works.length">
         <div class="work-card" v-for="w in works" :key="w.id" @click="enter(w)">
-          <div class="wc-cover">
-            <div class="wc-prev" v-if="w.media_preview && w.media_preview.length">
+          <div class="cover" style="display: flex; gap: 6px; padding: 8px; justify-content: center;">
+            <template v-if="w.media_preview && w.media_preview.length">
               <template v-for="(u, i) in w.media_preview.slice(0, 3)" :key="'pv' + i">
-                <video v-if="isMediaVideo(u)" :src="u" class="wc-prev-item" preload="metadata" muted></video>
-                <img v-else :src="u" class="wc-prev-item" loading="lazy" decoding="async" alt="">
+                <span style="flex: 1; min-width: 0;">
+                  <video v-if="isMediaVideo(u)" :src="u" preload="metadata" muted style="width: 100%; height: 100%; object-fit: cover;"></video>
+                  <img v-else :src="u" loading="lazy" decoding="async" alt="" style="width: 100%; height: 100%; object-fit: cover;">
+                </span>
               </template>
-            </div>
-            <div v-else class="wc-prev-empty"><ds-icon name="sparkle" /></div>
-            <span class="wc-badge">
+            </template>
+            <ds-icon v-else name="sparkle" />
+          </div>
+          <div class="body">
+            <div class="row">
               <el-tag v-if="w.work_kind === 'novel'" size="small" type="warning" effect="dark">{{ I18N.t('mc.tagNovel') }}</el-tag>
               <el-tag v-else-if="w.drawthings_config_id" size="small" type="primary" effect="dark">{{ I18N.t('mc.tagGen') }}</el-tag>
               <el-tag v-else size="small" type="info" effect="dark">{{ I18N.t('mc.tagChat') }}</el-tag>
-            </span>
-          </div>
-          <div class="wc-body">
-            <div class="wc-title" :title="w.title">{{ w.title || I18N.t('common.unnamed') }}</div>
-            <div class="wc-meta muted">{{ I18N.t('mc.sessions', w.session_count) }} · {{ (w.updated_at || '').slice(0, 10) }}</div>
-            <div class="wc-actions" @click.stop>
+            </div>
+            <div class="name truncate" :title="w.title">{{ w.title || I18N.t('common.unnamed') }}</div>
+            <div class="meta">{{ I18N.t('mc.sessions', w.session_count) }} · {{ (w.updated_at || '').slice(0, 10) }}</div>
+            <div class="actions" @click.stop>
               <el-button size="small" type="primary" plain @click="enter(w)">{{ I18N.t('mc.enter') }}</el-button>
               <el-popconfirm :title="I18N.t('mc.delConfirm')" @confirm="del(w)">
                 <template #reference><el-button size="small" type="danger" plain>{{ I18N.t('proj.delete') }}</el-button></template>
@@ -66,7 +65,7 @@ Views.micro = {
       </div>
       <el-empty v-else :description="I18N.t('mc.empty')" />
 
-      <el-pagination v-if="totalPages > 1" class="pager" background layout="prev, pager, next"
+      <el-pagination v-if="totalPages > 1" class="row" background layout="prev, pager, next"
                      :total="total" :page-size="flt.size" :current-page="page" @current-change="p => { page = p; load(); }" />
 
       <el-dialog class="ds-tabbed-dialog" v-model="dlg" :title="I18N.t('mc.dlg')" width="540px">

@@ -18,7 +18,7 @@ Views.comicCfgDialog = {
     'cfg.dt'(value) { if (!value && this.activeTab !== 'general') this.activeTab = 'general'; },
   },
   template: `
-    <el-dialog class="ds-tabbed-dialog" :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)"
+    <el-dialog class="cfg-dialog ds-tabbed-dialog" :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)"
                :title="I18N.t('p.cfgTitle')" width="540px">
       <p class="hint">{{ I18N.t('p.cfgHint') }}</p>
       <el-form label-position="top">

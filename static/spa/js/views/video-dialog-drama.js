@@ -11,7 +11,8 @@ Views.dramaVideoDialog = {
     <el-dialog :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)"
                :title="I18N.t('p.previewVideo')" width="72%" top="6vh" destroy-on-close
                @closed="$emit('closed')">
-      <video v-if="url" :src="url" controls autoplay class="compose-video" />
+      <video v-if="url" :src="url" controls autoplay
+             style="display:block;width:100%;max-height:74vh;background:var(--surface-2);border-radius:var(--r-md);outline:none" />
       <template #footer>
         <el-button @click="$emit('update:modelValue', false)">{{ I18N.t('common.cancel') }}</el-button>
       </template>

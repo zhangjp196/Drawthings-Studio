@@ -11,17 +11,17 @@ Views.comicChapterList = {
   },
   emits: ['select', 'toggle'],
   template: `
-    <div class="md-left">
-      <div class="md-rail-head">
-        <b>{{ I18N.t('p.tabChapters') }}</b>
+    <div class="section">
+      <div class="section-head">
+        <span class="section-title">{{ I18N.t('p.tabChapters') }}</span>
         <span class="muted small">{{ chapters.length }}</span>
       </div>
-      <div class="md-list" v-if="chapters.length">
-        <div v-for="c in chapters" :key="'md' + c.index" class="md-item"
-             :class="{ active: c.index === current }" @click="$emit('select', c.index)">
+      <div class="list" v-if="chapters.length">
+        <div v-for="c in chapters" :key="'md' + c.index" class="list-item"
+             :class="{ current: c.index === current }" @click="$emit('select', c.index)">
           <el-checkbox :model-value="isSel(c.index)" @click.stop @change="$emit('toggle', c.index)" />
-          <span class="md-idx">{{ c.index + 1 }}</span>
-          <span class="md-title">{{ c.title || I18N.t('p.ch', c.index + 1) }}</span>
+          <span class="mono">{{ c.index + 1 }}</span>
+          <span class="main"><span class="name">{{ c.title || I18N.t('p.ch', c.index + 1) }}</span></span>
           <el-tag size="small" effect="light"
                   :type="c.status === 'done' ? 'success' : (c.status === 'error' ? 'danger' : 'info')">
             {{ I18N.t('p.chStatus.' + c.status) || c.status }}

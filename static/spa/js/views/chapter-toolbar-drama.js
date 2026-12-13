@@ -25,8 +25,8 @@ Views.dramaChapterToolbar = {
   data() { return { batchSec: 4 }; },
   template: `
     <div class="ch-toolbar">
-      <div class="ch-tb-row">
-        <span class="ch-tb-cap">{{ I18N.t('d.planChaptersDrama') }}</span>
+      <div class="frow" style="width:100%">
+        <span class="cap">{{ I18N.t('d.planChaptersDrama') }}</span>
         <el-button size="small" type="primary" :loading="actBusy"  @click="$emit('plan')">
           {{ selectedCount ? I18N.t('d.planSelDrama', selectedCount) : I18N.t('d.planChaptersDrama') }}
         </el-button>
@@ -34,17 +34,17 @@ Views.dramaChapterToolbar = {
           <template #reference><el-button size="small" :loading="busySave" >{{ I18N.t('d.planSaveDrama') }}</el-button></template>
         </el-popconfirm>
         <el-button size="small" @click="$emit('import-doc')">{{ I18N.t('d.impBtn') }}</el-button>
-        <span class="ch-tb-sep"></span>
+        <span class="sep"></span>
         <span class="muted small">{{ I18N.t('p.outRes') }} {{ oW }}×{{ oH }}</span>
         <span class="muted small" v-if="actBusy || busySave">{{ progressText || I18N.t('p.busy') }}</span>
       </div>
-      <div class="ch-tb-row">
-        <span class="ch-tb-cap">{{ I18N.t('d.tabClips') }}</span>
+      <div class="frow" style="width:100%">
+        <span class="cap">{{ I18N.t('d.tabClips') }}</span>
         <el-select :model-value="scoreFilter" @update:model-value="$emit('update:scoreFilter', $event)" size="small" style="width: 118px">
           <el-option v-for="o in scoreFilterOptions" :key="o.value" :label="o.label" :value="o.value" />
         </el-select>
         <el-checkbox :model-value="allSelected" @change="$emit('toggle-all')">{{ I18N.t('p.selAll') }}</el-checkbox>
-        <span class="ch-tb-sep"></span>
+        <span class="sep"></span>
         <el-popconfirm :title="I18N.t('d.genAllConfirm')" @confirm="$emit('gen-all')">
           <template #reference>
             <el-button size="small" type="primary" :loading="busyGenAll" :disabled="!hasChapters">
@@ -67,8 +67,8 @@ Views.dramaChapterToolbar = {
         <span class="muted small" v-if="hasChapters">{{ I18N.t('p.progress', doneCount, total) }}</span>
         <span class="muted small" v-if="progressText">{{ progressText }}</span>
       </div>
-      <div class="ch-tb-row">
-        <span class="ch-tb-cap">{{ I18N.t('d.batchOps') }}</span>
+      <div class="frow" style="width:100%">
+        <span class="cap">{{ I18N.t('d.batchOps') }}</span>
         <el-popconfirm :title="selectedCount ? I18N.t('d.clearAllConfirmSel', selectedCount) : I18N.t('d.clearAllConfirm')" @confirm="$emit('clear-all')">
           <template #reference>
             <el-button size="small" type="warning" plain :disabled="!hasChapters">
@@ -90,7 +90,7 @@ Views.dramaChapterToolbar = {
             </el-button>
           </template>
         </el-popconfirm>
-        <span class="ch-tb-sep"></span>
+        <span class="sep"></span>
         <el-input-number v-model="batchSec" :min="1" :max="10" size="small" style="width: 110px" :disabled="!hasChapters" />
         <el-popconfirm :title="I18N.t('d.batchSecondsConfirm', batchSec)" @confirm="$emit('set-seconds', batchSec)">
           <template #reference>

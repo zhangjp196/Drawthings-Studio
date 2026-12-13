@@ -5,27 +5,15 @@
 window.Views = window.Views || {};
 Views.configs = {
   template: `
-    <div class="page cfg-page">
-      <div class="ds-page-head">
-        <div>
-          <h1>{{ I18N.t('cfg.title') }}</h1>
+    <div class="page">
+      <div class="page-head">
+        <div class="titles">
+          <h1 class="page-title">{{ I18N.t('cfg.title') }}</h1>
         </div>
       </div>
-      <div class="cfg-layout">
-        <aside class="cfg-side">
-          <button v-for="s in sections" :key="s.id" type="button" class="cfg-side-item"
-                  :class="{ active: activeSec === s.id }" @click="scrollSection(s.id)">
-            <span class="cfg-side-ico"><ds-icon v-if="s.icon" :name="s.icon" /><template v-else>{{ s.ico }}</template></span>
-            <span class="cfg-side-txt"><b>{{ I18N.t(s.label) }}</b></span>
-          </button>
-        </aside>
-        <div class="cfg-main">
       <section class="cfg-sec" id="sec-basic">
         <div class="cfg-sec-head">
-          <div class="cfg-sec-title">
-            <span class="cfg-ico cfg-ico-basic"><ds-icon name="settings" /></span>
-            <h3>{{ I18N.t('cfg.secBasic') }}</h3>
-          </div>
+          <div class="cfg-sec-title"><ds-icon name="settings" /> {{ I18N.t('cfg.secBasic') }}</div>
         </div>
         <div class="cfg-sec-body">
           <el-form label-position="top">
@@ -75,26 +63,25 @@ Views.configs = {
 
       <section class="cfg-sec" id="sec-llm">
         <div class="cfg-sec-head">
-          <div class="cfg-sec-title">
-            <span class="cfg-ico cfg-ico-llm">LLM</span>
-            <h3>{{ I18N.t('cfg.secLlm') }}</h3>
-            <span class="cfg-quota" :class="{ full: llmCount >= llmMax }">{{ llmCount }}/{{ llmMax }}</span>
-          </div>
+          <div class="cfg-sec-title">{{ I18N.t('cfg.secLlm') }}</div>
+          <span class="tag" :class="{ full: llmCount >= llmMax }">{{ llmCount }}/{{ llmMax }}</span>
           <el-button size="small" type="primary" :disabled="llmCount >= llmMax"
                      :title="llmCount >= llmMax ? I18N.t('cfg.full', llmMax) : ''"
                      @click="openNew('llm')">{{ I18N.t('cfg.new') }}</el-button>
         </div>
         <div class="cfg-sec-body">
-          <div class="cfg-grid" v-if="llmItems.length">
+          <div class="cfg-list" v-if="llmItems.length">
             <div class="cfg-card" v-for="row in llmItems" :key="row.id">
-              <div class="wc-top"><span class="cfg-name">{{ row.name }}</span></div>
-              <div class="cfg-meta muted">
+              <div class="main">
+                <div class="name">{{ row.name }}</div>
+                <div class="url">
                 {{ I18N.t('cfg.modelName', row.model) }} ·
-                <span class="cfg-vision" :class="row.supports_vision === 'yes' ? 'on' : 'off'">{{ row.supports_vision === 'yes' ? I18N.t('cfg.visionOn') : I18N.t('cfg.visionOff') }}</span><template v-if="row.thinking && row.thinking !== 'default'"> · {{ row.thinking === 'yes' ? I18N.t('cfg.thinkingYes') : I18N.t('cfg.thinkingNo') }}</template>
+                <span class="tag" :class="row.supports_vision === 'yes' ? 'on' : 'off'">{{ row.supports_vision === 'yes' ? I18N.t('cfg.visionOn') : I18N.t('cfg.visionOff') }}</span><template v-if="row.thinking && row.thinking !== 'default'"> · {{ row.thinking === 'yes' ? I18N.t('cfg.thinkingYes') : I18N.t('cfg.thinkingNo') }}</template>
+                </div>
+                <div class="url" :title="row.base_url">{{ row.base_url }}</div>
+                <div class="hint">{{ I18N.t('cfg.created', fmt(row.created_at)) }}</div>
               </div>
-              <div class="cfg-url" :title="row.base_url">{{ row.base_url }}</div>
-              <div class="wc-meta muted">{{ I18N.t('cfg.created', fmt(row.created_at)) }}</div>
-              <div class="wc-actions">
+              <div class="item-actions">
                 <el-button size="small" @click="openEdit('llm', row)">{{ I18N.t('cfg.edit') }}</el-button>
                 <el-popconfirm :title="I18N.t('cfg.delConfirm')" @confirm="del('llm', row)">
                   <template #reference><el-button size="small" type="danger" plain>{{ I18N.t('proj.delete') }}</el-button></template>
@@ -108,12 +95,9 @@ Views.configs = {
 
       <section class="cfg-sec" id="sec-dt">
         <div class="cfg-sec-head">
-          <div class="cfg-sec-title">
-            <span class="cfg-ico cfg-ico-dt">DT</span>
-            <h3>{{ I18N.t('cfg.secDt') }}</h3>
-            <span class="cfg-quota" :class="{ full: dtCount >= dtMax }">{{ dtCount }}/{{ dtMax }}</span>
-          </div>
-          <div class="cfg-head-actions">
+          <div class="cfg-sec-title">{{ I18N.t('cfg.secDt') }}</div>
+          <span class="tag" :class="{ full: dtCount >= dtMax }">{{ dtCount }}/{{ dtMax }}</span>
+          <div class="actions">
             <el-button size="small" :loading="checkingStatus" @click="checkAllStatus">
               {{ I18N.t('cfg.dtStatusCheck') }}
             </el-button>
@@ -123,16 +107,18 @@ Views.configs = {
           </div>
         </div>
         <div class="cfg-sec-body">
-          <div class="cfg-grid" v-if="dtItems.length">
+          <div class="cfg-list" v-if="dtItems.length">
             <div class="cfg-card" v-for="row in dtItems" :key="row.id">
-              <div class="wc-top" :title="statusTip(row.id)">
-                <span class="cfg-name">{{ row.name }}</span>
-                <span class="dt-dot" :class="statusClass(row.id)"></span>
-                <span class="cfg-meta muted">{{ statusText(row.id) }}</span>
+              <div class="main">
+                <div class="name" :title="statusTip(row.id)">
+                  {{ row.name }}
+                  <span class="dot" :class="statusClass(row.id)"></span>
+                  <span class="hint">{{ statusText(row.id) }}</span>
+                </div>
+                <div class="url" :title="row.base_url">{{ row.base_url }}</div>
+                <div class="hint">{{ I18N.t('cfg.created', fmt(row.created_at)) }}</div>
               </div>
-              <div class="cfg-url" :title="row.base_url">{{ row.base_url }}</div>
-              <div class="wc-meta muted">{{ I18N.t('cfg.created', fmt(row.created_at)) }}</div>
-              <div class="wc-actions">
+              <div class="item-actions">
                 <el-button size="small" @click="openEdit('drawthings', row)">{{ I18N.t('cfg.edit') }}</el-button>
                 <el-button size="small" :loading="checkingStatus" @click="checkStatusOne(row.id)">
                   {{ I18N.t('cfg.dtStatusCheck') }}
@@ -150,12 +136,9 @@ Views.configs = {
 
       <section class="cfg-sec" id="sec-maint">
         <div class="cfg-sec-head">
-          <div class="cfg-sec-title">
-            <span class="cfg-ico cfg-ico-basic"><ds-icon name="wrench" /></span>
-            {{ I18N.t('mt.title') }}
-          </div>
+          <div class="cfg-sec-title"><ds-icon name="wrench" /> {{ I18N.t('mt.title') }}</div>
         </div>
-        <div class="maint-box">
+        <div class="cfg-sec-body">
           <p class="hint">{{ I18N.t('mt.hint') }}</p>
           <div class="actions">
             <el-button plain :loading="mtBusy === 'scan'" @click="scanOrphans">{{ I18N.t('mt.scan') }}</el-button>
@@ -167,10 +150,7 @@ Views.configs = {
           <p v-if="orphanReport" class="hint">{{ orphanReport }}</p>
         </div>
       </section>
-        </div>
-      </div>
-
-      <el-dialog v-model="dlg" :title="editId ? I18N.t('cfg.dlgEdit') : I18N.t('cfg.dlgNew')" class="cfg-dialog ds-tabbed-dialog" width="760px">
+      <el-dialog v-model="dlg" :title="editId ? I18N.t('cfg.dlgEdit') : I18N.t('cfg.dlgNew')" class="cfg-dialog" width="760px">
         <el-form label-position="top">
           <el-tabs v-model="configTab">
           <el-tab-pane :label="I18N.t('cfg.tabGeneral')" name="general">
@@ -186,7 +166,7 @@ Views.configs = {
               <el-input v-model="f.api_key" :placeholder="editId ? I18N.t('cfg.keyPhEdit') : I18N.t('cfg.keyPhNew')" />
             </el-form-item>
             <el-form-item :label="I18N.t('cfg.model')">
-              <div class="cfg-model-row">
+              <div class="model-row">
                 <el-select v-model="f.model" filterable allow-create clearable :loading="loadingModels"
                            :placeholder="I18N.t('cfg.modelPh')" style="flex: 1;">
                   <el-option v-for="m in modelOpts" :key="m" :value="m" :label="m" />
@@ -229,10 +209,10 @@ Views.configs = {
           <el-tab-pane v-for="kind in f.config_type === 'drawthings' ? ['image', 'video'] : []" :key="kind"
                        :label="I18N.t(kind === 'image' ? 'cfg.genImage' : 'cfg.genVideo')" :name="kind">
                 <div class="hint">{{ I18N.t('cfg.genHint') }}</div>
-                <div class="cfg-generation-group">
-                <el-collapse v-model="generationAdvanced[kind]" class="cfg-advanced">
+                <div class="gen-group">
+                <el-collapse v-model="generationAdvanced[kind]" class="advanced">
                 <el-collapse-item name="advanced" :title="I18N.t('cfg.genAdvanced')">
-                <div class="cfg-fields-grid">
+                <div class="fields-grid">
                 <el-form-item :label="I18N.t('cfg.genSeed')">
                   <el-input v-model="generation[kind].seed" :placeholder="I18N.t('cfg.genDefault')" />
                 </el-form-item>
@@ -249,8 +229,8 @@ Views.configs = {
                 </div>
                 </el-collapse-item>
                 </el-collapse>
-                <div class="hint cfg-group-hint">{{ I18N.t('cfg.perfHint') }}</div>
-                <div class="cfg-fields-grid cfg-perf-grid">
+                <div class="hint group-hint">{{ I18N.t('cfg.perfHint') }}</div>
+                <div class="fields-grid perf-grid">
                 <el-form-item v-for="field in ['tiled_decoding', 'tiled_diffusion', 'tea_cache']" :key="field" :label="I18N.t('cfg.perf_' + field)">
                   <el-select v-model="generation[kind][field]" style="width:100%">
                     <el-option value="" :label="I18N.t('cfg.perfDefault')" />
@@ -263,7 +243,7 @@ Views.configs = {
                   <el-input v-model="generation[kind][field]" :placeholder="I18N.t('cfg.genDefault')" />
                 </el-form-item>
                 </div>
-                <div class="hint cfg-group-hint">{{ I18N.t('cfg.perfTileHint') }}</div>
+                <div class="hint group-hint">{{ I18N.t('cfg.perfTileHint') }}</div>
                 </div>
             <el-form-item v-if="kind === 'image'" :label="I18N.t('cfg.promptLangImage')">
               <el-select v-model="f.prompt_lang_image" style="width: 100%">

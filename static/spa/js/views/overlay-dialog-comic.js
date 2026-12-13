@@ -12,13 +12,17 @@ Views.comicOverlayDialog = {
   template: `
     <el-dialog :model-value="dlg.show" @update:model-value="dlg.show = $event"
                :title="I18N.t('p.overlayDlgTitle')" width="640px">
-      <div class="ovl-dlg">
+      <div style="display:grid; gap:10px;">
         <div class="ovl-row">
           <div class="ovl-label">{{ I18N.t('p.overlayPos') }}</div>
-          <div ref="ovlBox" class="ovl-stage" @pointerdown="ovlDragStart" @pointermove="ovlDragMove"
+          <div ref="ovlBox"
+               style="position:relative; width:100%; max-width:340px; aspect-ratio:4/3; border:1px solid var(--line); border-radius:var(--r-sm); overflow:hidden; background:var(--surface); cursor:crosshair; touch-action:none;"
+               @pointerdown="ovlDragStart" @pointermove="ovlDragMove"
                @pointerup="ovlDragEnd" @pointercancel="ovlDragEnd">
-            <img :src="dlg.coverUrl" draggable="false" alt="" />
-            <div class="ovl-text" :style="ovlTextStyle">{{ dlg.titleText }}</div>
+            <img :src="dlg.coverUrl" draggable="false" alt=""
+                 style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover;" />
+            <div :style="ovlTextStyle"
+                 style="position:absolute; pointer-events:none; white-space:nowrap;">{{ dlg.titleText }}</div>
           </div>
         </div>
         <div class="ovl-row">

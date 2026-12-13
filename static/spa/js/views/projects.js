@@ -4,22 +4,21 @@ Views.projects = {
   components: { 'create-form-comic': Views.createFormComic, 'create-form-drama': Views.createFormDrama },
   template: `
     <div class="page">
-      <div class="ds-page-head">
-        <div>
-          <h1>{{ kindTitle }}</h1>
-          <p class="ds-page-sub">{{ I18N.t('proj.total', total) }}</p>
+      <div class="page-head">
+        <div class="titles">
+          <h1 class="page-title">{{ kindTitle }}</h1>
+          <p class="page-sub">{{ I18N.t('proj.total', total) }}</p>
         </div>
-        <div class="ds-page-actions">
-          <div class="ds-segment">
-            <button type="button" :class="{ on: f.kind === 'comic' }" @click="switchKind('comic')"><ds-icon name="image" /> {{ I18N.t('nav.studioComic') }}</button>
-            <button type="button" :class="{ on: f.kind === 'drama' }" @click="switchKind('drama')"><ds-icon name="video" /> {{ I18N.t('nav.studioDrama') }}</button>
+        <div class="page-actions">
+          <div class="proj-tabs">
+            <button type="button" class="proj-tab" :class="{ on: f.kind === 'comic' }" @click="switchKind('comic')"><ds-icon name="image" /> {{ I18N.t('nav.studioComic') }}</button>
+            <button type="button" class="proj-tab" :class="{ on: f.kind === 'drama' }" @click="switchKind('drama')"><ds-icon name="video" /> {{ I18N.t('nav.studioDrama') }}</button>
           </div>
           <el-button type="primary" @click="openNew">{{ I18N.t('wb.newProject') }}</el-button>
         </div>
       </div>
 
-      <el-card class="filter-card" shadow="never">
-        <div class="filter-row">
+      <div class="toolbar">
           <el-input v-model="f.q" :placeholder="I18N.t('proj.searchPh')" clearable style="width: 220px"
                     @input="onSearch" @keyup.enter="apply" @clear="apply" />
           <el-select v-model="f.kind" :placeholder="I18N.t('proj.type')" style="width: 120px" @change="apply">
@@ -39,26 +38,25 @@ Views.projects = {
             <el-option v-for="n in [10, 20, 50]" :key="n" :label="I18N.t('proj.perPage', n)" :value="n" />
           </el-select>
           <el-button @click="reset">{{ I18N.t('proj.reset') }}</el-button>
-        </div>
-      </el-card>
+      </div>
 
-      <div class="proj-grid" v-if="rows.length">
-        <div class="proj-card" v-for="row in rows" :key="row.id" @click="open(row)">
-          <div class="pc-thumb">
+      <div class="card-grid" v-if="rows.length">
+        <div class="pcard" v-for="row in rows" :key="row.id" @click="open(row)">
+          <div class="pcard-media">
             <img v-if="row.first_image_url" :src="row.first_image_url" :alt="row.title || ''"
                  loading="lazy" decoding="async">
-            <span v-else class="pc-ph"><ds-icon :name="row.kind === 'comic' ? 'image' : 'video'" /></span>
+            <span v-else class="pcard-ph"><ds-icon :name="row.kind === 'comic' ? 'image' : 'video'" /></span>
           </div>
-          <div class="pc-body">
-            <div class="pc-tags">
+          <div class="pcard-body">
+            <div class="row">
               <el-tag size="small" :type="row.kind === 'comic' ? 'primary' : 'success'" effect="light">
                 {{ row.kind === 'comic' ? I18N.t('proj.comic') : I18N.t('proj.drama') }}
               </el-tag>
               <el-tag size="small" :type="statusTag(row.status)" effect="light">{{ statusLabels[row.status] || row.status }}</el-tag>
             </div>
-            <div class="pc-title">{{ row.title || row.origin }}</div>
-            <div class="pc-meta muted">{{ row.chapter_count }} · {{ (row.updated_at || '').slice(0, 10) }}</div>
-            <div class="pc-actions" @click.stop>
+            <div class="pcard-title">{{ row.title || row.origin }}</div>
+            <div class="pcard-meta">{{ row.chapter_count }} · {{ (row.updated_at || '').slice(0, 10) }}</div>
+            <div class="actions" @click.stop>
               <el-button size="small" @click="askRename(row)">{{ I18N.t('proj.rename') }}</el-button>
               <el-popconfirm :title="I18N.t('proj.delConfirm')" @confirm="del(row)">
                 <template #reference><el-button size="small" type="danger" plain>{{ I18N.t('proj.delete') }}</el-button></template>
@@ -69,7 +67,7 @@ Views.projects = {
       </div>
       <el-empty v-else :description="I18N.t('proj.empty')" />
 
-      <el-pagination v-if="totalPages > 1" class="pager" background layout="prev, pager, next" :total="total" :page-size="f.size" :current-page="f.page" @current-change="p => { f.page = p; load(); }" />
+      <el-pagination v-if="totalPages > 1" class="row" background layout="prev, pager, next" :total="total" :page-size="f.size" :current-page="f.page" @current-change="p => { f.page = p; load(); }" />
 
       <!-- 新建弹框：漫画 / 短剧完全分开，各自独立组件 -->
       <el-dialog v-model="newComicDlg" :title="I18N.t('proj.newDlgComic')" width="560px">

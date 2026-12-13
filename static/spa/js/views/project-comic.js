@@ -10,27 +10,33 @@ Views.projectComic = {
   components: { 'first-image': Views.comicFirstImage, 'season-cover': Views.comicSeasonCover, 'chapter-card': Views.chapterCardComic, 'season-preview': Views.comicSeasonPreview, 'season-export': Views.comicSeasonExport, 'chapter-list': Views.comicChapterList, 'chapter-toolbar': Views.comicChapterToolbar, 'plan-dialog': Views.comicPlanDialog, 'gen-dialog': Views.comicGenDialog, 'pdf-dialog': Views.comicPdfDialog, 'overlay-dialog': Views.comicOverlayDialog, 'cover-dialog': Views.comicCoverDialog, 'cfg-dialog': Views.comicCfgDialog, 'import-dialog': Views.comicImportDialog },
   template: `
     <div class="page" v-if="data">
-      <div class="ds-crumbs">
+      <div class="row mb8">
         <router-link to="/projects?kind=comic">{{ I18N.t('nav.studioComic') }}</router-link>
-        <span>›</span><span>{{ data.project.title || data.project.origin }}</span>
+        <span class="muted">›</span>
+        <span class="muted small">{{ data.project.title || data.project.origin }}</span>
       </div>
-      <div class="proj-hero">
-        <div class="proj-cover" v-if="data.project.first_image_url" @click="openLb([data.project.first_image_url], 0)">
-          <img :src="data.project.first_image_url" :alt="data.project.title || ''">
+      <div class="page-head">
+        <div v-if="data.project.first_image_url" @click="openLb([data.project.first_image_url], 0)"
+             style="flex:none; width:110px; aspect-ratio:3/4; border-radius:var(--r-sm); border:1px solid var(--line); overflow:hidden; cursor:pointer;">
+          <img :src="data.project.first_image_url" :alt="data.project.title || ''"
+               style="width:100%; height:100%; object-fit:cover; display:block;">
         </div>
-        <div class="proj-hero-main">
-          <div class="proj-kicker">
+        <div class="titles">
+          <div class="row mb8">
             <el-tag size="small" type="primary" effect="light">{{ I18N.t('proj.comic') }}</el-tag>
             <span class="muted small">{{ doneChapters }}/{{ totalChapters }} · {{ donePct }}%</span>
           </div>
-          <h1 class="ptitle">{{ data.project.title || data.project.origin }}</h1>
-          <p class="meta muted">{{ I18N.t('p.metaIdea', data.project.origin) }}
+          <h1 class="page-title">{{ data.project.title || data.project.origin }}</h1>
+          <p class="page-sub">{{ I18N.t('p.metaIdea', data.project.origin) }}
             · {{ I18N.t('p.metaLength', data.chapters.length) }}
             · {{ I18N.t('p.metaLlm', data.project.llm_name) }}<template v-if="!data.project.llm_vision"> · {{ I18N.t('p.metaNoVision') }}</template>
             · {{ I18N.t('p.metaDt', data.project.dt_name) }}</p>
-          <div class="proj-progress"><i :style="{ width: donePct + '%' }"></i></div>
+          <div style="height:6px; border-radius:999px; background:var(--surface-2); overflow:hidden; margin-top:8px; max-width:420px;">
+            <i :style="{ width: donePct + '%' }"
+               style="display:block; height:100%; background:var(--brand);"></i>
+          </div>
         </div>
-        <div class="proj-head-actions">
+        <div class="page-actions">
           <el-button  @click="openCfg">{{ I18N.t('p.settings') }}</el-button>
           <el-button @click="router.push(backTo())">{{ I18N.t('p.back') }}</el-button>
         </div>
@@ -38,18 +44,17 @@ Views.projectComic = {
 
       <!-- 季（篇章）选择栏：最左为独立的「总体」入口（固定，不随各季 tab 切换），其后为各季 -->
       <div class="season-bar">
-        <button type="button" class="season-item season-overall" :class="{ active: isOverall }" @click="selectSeason('overall')">
+        <button type="button" class="season-item season-overall" :class="{ on: isOverall }" @click="selectSeason('overall')">
           {{ I18N.t('p.tabOverall') }}
         </button>
-        <span class="season-sep" aria-hidden="true"></span>
-        <button v-for="s in seasons" :key="s.id" type="button" class="season-item" :class="{ active: seasonId === s.id }" @click="selectSeason(s.id)">
+        <button v-for="s in seasons" :key="s.id" type="button" class="season-item" :class="{ on: seasonId === s.id }" @click="selectSeason(s.id)">
           {{ s.title || I18N.t('p.season', s.number) }}
         </button>
         <el-popconfirm :title="I18N.t('p.seasonAddConfirm')" @confirm="addSeason">
           <template #reference><button type="button" class="season-item season-add" >{{ I18N.t('p.seasonAdd') }}</button></template>
         </el-popconfirm>
         <el-popconfirm v-if="seasons.length > 1 && !isOverall" :title="I18N.t('p.seasonDelConfirm')" @confirm="delSeason">
-          <template #reference><button type="button" class="season-item season-del">{{ I18N.t('p.seasonDel') }}</button></template>
+          <template #reference><button type="button" class="season-item"><span class="del">{{ I18N.t('p.seasonDel') }}</span></button></template>
         </el-popconfirm>
       </div>
 
@@ -57,7 +62,7 @@ Views.projectComic = {
       <div v-if="isOverall" class="subtabs">
         <div class="subtabs-body">
           <el-card shadow="never">
-            <el-tabs v-model="oOverallTab" class="overall-tabs">
+            <el-tabs v-model="oOverallTab">
               <el-tab-pane :label="I18N.t('p.tabBasic')" name="basic">
             <div class="actions outline-bar">
               <el-popconfirm :title="I18N.t('p.saveOutlineConfirm')" @confirm="saveStory">
@@ -66,7 +71,7 @@ Views.projectComic = {
               <span class="muted" v-if="busySave" style="margin-left:10px;">{{ progress.text || I18N.t('p.busy') }}</span>
             </div>
             <el-form label-position="top">
-              <el-form-item :label="I18N.t('p.outTitle')" class="out-title">
+              <el-form-item :label="I18N.t('p.outTitle')">
                 <el-input v-model="oTitle" size="large" maxlength="100" :placeholder="I18N.t('p.outTitlePh')" @blur="saveTitle" />
               </el-form-item>
               <el-form-item :label="I18N.t('p.globalReq')">
@@ -133,9 +138,9 @@ Views.projectComic = {
         <el-tab-pane :label="I18N.t('p.tabOutline')" name="outline">
           <div class="subtabs">
             <nav class="subtabs-nav">
-              <button type="button" class="subtabs-item" :class="{ active: oSub === 'arc' }" @click="oSub = 'arc'">{{ I18N.t('p.seasonArc') }}</button>
-              <button type="button" class="subtabs-item" :class="{ active: oSub === 'chars' }" @click="oSub = 'chars'">{{ I18N.t('p.seasonChars') }}</button>
-              <button type="button" class="subtabs-item" :class="{ active: oSub === 'cover' }" @click="oSub = 'cover'">{{ I18N.t('p.seasonCover') }}</button>
+              <button type="button" class="subtabs-item" :class="{ on: oSub === 'arc' }" @click="oSub = 'arc'">{{ I18N.t('p.seasonArc') }}</button>
+              <button type="button" class="subtabs-item" :class="{ on: oSub === 'chars' }" @click="oSub = 'chars'">{{ I18N.t('p.seasonChars') }}</button>
+              <button type="button" class="subtabs-item" :class="{ on: oSub === 'cover' }" @click="oSub = 'cover'">{{ I18N.t('p.seasonCover') }}</button>
             </nav>
             <div class="subtabs-body">
               <el-card v-if="oSub === 'arc'" shadow="never">
@@ -184,9 +189,10 @@ Views.projectComic = {
                         </div>
                       </el-form-item>
                       <el-form-item :label="I18N.t('p.charRef')">
-                        <div class="char-ref">
-                          <img v-if="c.image_url" :src="c.image_url" class="char-ref-img" :alt="c.name || ''"
-                               loading="lazy" decoding="async" @click="openLb([c.image_url], 0)">
+                        <div class="row">
+                          <img v-if="c.image_url" :src="c.image_url" :alt="c.name || ''"
+                               loading="lazy" decoding="async" @click="openLb([c.image_url], 0)"
+                               style="width:76px; aspect-ratio:3/4; object-fit:cover; border-radius:var(--r-sm); border:1px solid var(--line); cursor:pointer;">
                           <el-upload :auto-upload="false" :show-file-list="false" accept="image/*" :on-change="(f) => uploadSeasonCharImage(i, f)">
                             <el-button size="small" >{{ c.image_url ? I18N.t('p.charRefChange') : I18N.t('p.uploadBtn') }}</el-button>
                           </el-upload>
@@ -224,16 +230,16 @@ Views.projectComic = {
                            @toggle-all="toggleAllSelect" @gen-all="genAll" @score-all="scoreAll" @clear-all="clearAll"
                            @plan-selected="planSelected" @delete-selected="deleteSelected" @import-doc="openImportDoc" @stop="stopGen" />
 
-          <div class="md-layout ch-work">
+          <div class="form-grid mt8">
             <!-- 左：章节列表（专属子组件） -->
             <chapter-list :chapters="visibleChapters" :current="cur" :selected="selected" :score-min="data.project.score_min || 60"
                           @select="pickChapter" @toggle="toggleSelect" />
 
             <!-- 中：选中章详情（标题 + 摘要/剧本/提示词 三个子页签，一次「保存」提交） -->
-            <div class="md-detail ch-pane-wrap">
-              <div class="ch-pane-tabs" role="tablist">
-                <button type="button" class="ch-pane-tab" :class="{ active: chPane === 'detail' }" @click="chPane = 'detail'">{{ I18N.t('p.chDetailTab') }}</button>
-                <button type="button" class="ch-pane-tab" :class="{ active: chPane === 'preview' }" @click="chPane = 'preview'">{{ I18N.t('p.tabPreview') }}</button>
+            <div class="ch-pane">
+              <div class="row" role="tablist">
+                <button type="button" class="ch-pane-tab" :class="{ on: chPane === 'detail' }" @click="chPane = 'detail'">{{ I18N.t('p.chDetailTab') }}</button>
+                <button type="button" class="ch-pane-tab" :class="{ on: chPane === 'preview' }" @click="chPane = 'preview'">{{ I18N.t('p.tabPreview') }}</button>
               </div>
               <div v-show="chPane === 'detail'">
               <chapter-card :key="curCh.index" v-if="curCh" :chapter="curCh" :project-id="data.project.id" :season-id="seasonId" :season-index="cur" :def-w="oW" :def-h="oH" :score-min="(data.project.score_min || 60)" :expanded="true" :no-toggle="true" :is-first="cur === 0" :is-last="cur === seasonChapters.length - 1"
@@ -242,7 +248,7 @@ Views.projectComic = {
                             @update:score="onChapterScore" @update:clear="onChapterClear" />
               <el-empty v-else :description="I18N.t('p.chPlanEmpty')" :image-size="54" />
               </div>
-              <div v-show="chPane === 'preview'" class="ch-preview-wrap">
+              <div v-show="chPane === 'preview'">
                 <season-preview :items="pvItems" :urls="pvUrls" :current="cur" :total="seasonChapters.length"
                                 @select="gotoChapter" @preview="openLb" />
               </div>
