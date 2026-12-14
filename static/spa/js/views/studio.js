@@ -4,7 +4,7 @@ window.Views = window.Views || {};
 Views.studio = {
   template: `
     <div class="studio-shell">
-      <studio-rail :selected="sel.id" @open="openProject" @new="newProject" @tasks="openSheet('tasks')"
+      <studio-rail ref="railRef" :selected="sel.id" @open="openProject" @new="newProject" @tasks="openSheet('tasks')"
         @micro="go('/micro')" @configs="go('/configs')" @theme="cycleTheme" />
       <div class="studio-main">
         <studio-strip v-if="detail" :project="proj" :detail="detail"
@@ -37,6 +37,14 @@ Views.studio = {
     const ideas = computed(() => (detail.value ? detail.value.ideas || [] : []));
     const seasons = computed(() => (detail.value ? detail.value.seasons || [] : []));
     const projects = ref([]);
+    const railRef = ref(null);
+    // 打卡联动：load 前后对比各章正文长度，增量累加进左栏打卡（只计已有章，新建章不计）
+    const contentKey = (c) => `${c.season_id}:${c.index}`;
+    const snapLens = () => {
+      const m = {};
+      (detail.value ? detail.value.chapters || [] : []).forEach((c) => { m[contentKey(c)] = (c.content || '').length; });
+      return m;
+    };
     const ctx = computed(() => ({
       line: sel.value.line,
       project: proj.value,
@@ -56,8 +64,15 @@ Views.studio = {
         detail.value = null;
         return;
       }
+      const before = snapLens();
       try {
         detail.value = await API.get(`${url(sel.value.line)}/${sel.value.id}`);
+        let delta = 0;
+        (detail.value ? detail.value.chapters || [] : []).forEach((c) => {
+          const k = contentKey(c);
+          if (k in before) delta += Math.max(0, (c.content || '').length - before[k]);
+        });
+        if (delta > 0 && railRef.value) railRef.value.addChars(delta);
       } catch (e) {
         detail.value = null;
         ElementPlus.ElMessage.error(e.message);
@@ -275,7 +290,7 @@ Views.studio = {
     onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
     return {
-      sel, detail, proj, chapters, ideas, seasons, ctx, board,
+      sel, detail, proj, chapters, ideas, seasons, ctx, board, railRef,
       sheetMode, sheetChapter, sheetIdea, sheetEntry, zenChapter, palOpen,
       load, go, openProject, newProject, cycleTheme, openSheet, closeSheet,
       openChapter, openIdea, renameSeason, tidy, savePos, addIdea, addIdeaAt,

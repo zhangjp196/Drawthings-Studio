@@ -25,6 +25,7 @@ test('index.html 加载壳组件与样式', () => {
 
 test('studio.js 绑定 rail/strip/canvas/sheet/zen/palette', () => {
   const src = read('static/spa/js/views/studio.js');
+  assert.ok(src.includes('ref="railRef"') && src.includes('addChars(delta)'));
   for (const bind of [
     '<studio-rail', '@open="openProject"', '@tidy="tidy"', '@season-rename="renameSeason"',
     '@idea-edit="openIdea(', '@open="openChapter(', '<studio-strip', '@add-chapter="addChapter"',
