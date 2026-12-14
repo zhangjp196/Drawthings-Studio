@@ -36,6 +36,8 @@ Views.projects = {
             <el-option :label="I18N.t('proj.sortNew')" value="desc" />
             <el-option :label="I18N.t('proj.sortOld')" value="asc" />
             <el-option :label="I18N.t('proj.sortActive')" value="active" />
+            <el-option :label="I18N.t('proj.sortName')" value="name" />
+            <el-option :label="I18N.t('proj.sortWords')" value="words" />
           </el-select>
           <el-select v-model="f.size" style="width: 110px" @change="apply">
             <el-option v-for="n in [10, 20, 50]" :key="n" :label="I18N.t('proj.perPage', n)" :value="n" />

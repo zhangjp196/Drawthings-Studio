@@ -8,7 +8,7 @@
 import uuid
 
 from pydantic import BaseModel
-from sqlalchemy import or_
+from sqlalchemy import func, or_, select
 
 from i18n import L
 from models import Chapter, LLMConfig, Project, Season
@@ -71,7 +71,7 @@ class NovelPipeline:
     def list_projects(
         self, db, q=None, status=None, sort="desc", limit: int = 10, offset: int = 0
     ) -> tuple[list, int]:
-        """列表：状态/关键词（标题或主题）筛选 + 排序（创建时间 / 最近活跃）。"""
+        """列表：状态/关键词（标题或主题）筛选 + 排序（创建时间 / 最近活跃 / 标题 / 字数）。"""
         query = db.query(Project).filter(Project.kind == "novel")
         if status:
             query = query.filter(Project.status == status)
@@ -83,6 +83,16 @@ class NovelPipeline:
             order = Project.updated_at.desc()
         elif sort == "asc":
             order = Project.created_at.asc()
+        elif sort == "name":
+            order = Project.title.asc()
+        elif sort == "words":
+            words = (
+                select(func.coalesce(func.sum(func.length(Chapter.content)), 0))
+                .where(Chapter.project_id == Project.id)
+                .correlate(Project)
+                .scalar_subquery()
+            )
+            order = words.desc()
         else:
             order = Project.created_at.desc()
         rows = query.order_by(order).limit(limit).offset(offset).all()

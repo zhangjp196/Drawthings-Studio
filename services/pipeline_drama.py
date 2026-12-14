@@ -30,7 +30,7 @@ from pathlib import Path
 
 from PIL import Image
 from pydantic import BaseModel
-from sqlalchemy import or_
+from sqlalchemy import func, or_, select
 
 from config_store import ConfigStore
 from i18n import L
@@ -189,7 +189,7 @@ class DramaPipeline:
     ) -> tuple[list, int]:
         """列表：类型/状态/关键词（标题或主题）筛选 + 排序。
 
-        sort: "desc"=最新创建 / "asc"=最早创建 / "active"=最近活跃（updated_at 倒序）。"""
+        sort: "desc"=最新创建 / "asc"=最早创建 / "active"=最近活跃 / "name"=标题 / "words"=字数降序。"""
         query = db.query(Project)
         if kind:
             query = query.filter(Project.kind == kind)
@@ -203,6 +203,16 @@ class DramaPipeline:
             order = Project.updated_at.desc()
         elif sort == "asc":
             order = Project.created_at.asc()
+        elif sort == "name":
+            order = Project.title.asc()
+        elif sort == "words":
+            words = (
+                select(func.coalesce(func.sum(func.length(Chapter.content)), 0))
+                .where(Chapter.project_id == Project.id)
+                .correlate(Project)
+                .scalar_subquery()
+            )
+            order = words.desc()
         else:
             order = Project.created_at.desc()
         rows = query.order_by(order).limit(limit).offset(offset).all()

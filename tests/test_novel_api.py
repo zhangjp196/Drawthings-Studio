@@ -316,3 +316,16 @@ def test_api_chapter_position(api_env):
     ch = client.get(f"{BASE}/{pid}").json()["chapters"][0]
     assert ch["x"] == 120 and ch["y"] == 80
     assert client.post(f"{BASE}/{pid}/chapters/9/position", json={"x": 1}).status_code == 404
+
+
+def test_api_list_sort_name_words(api_env):
+    """列表排序：name 标题升序 / words 章节字数降序（左栏检索对齐设计 04）。"""
+    client, s, llm = api_env
+    pid1 = client.post(BASE, json={"name": "aaa", "llm_config_id": llm.id}).json()["id"]
+    pid2 = client.post(BASE, json={"name": "zzz", "llm_config_id": llm.id}).json()["id"]
+    s.add(Chapter(project_id=pid1, index=0, content="长文" * 200))
+    s.commit()
+    names = [p["id"] for p in client.get(f"{BASE}?sort=name").json()["projects"]]
+    assert names == [pid1, pid2]
+    words = [p["id"] for p in client.get(f"{BASE}?sort=words").json()["projects"]]
+    assert words[0] == pid1
