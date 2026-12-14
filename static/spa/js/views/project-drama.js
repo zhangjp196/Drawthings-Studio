@@ -7,7 +7,7 @@
 window.Views = window.Views || {};
 Views.projectDrama = {
   props: ['id'],
-  components: { 'first-image': Views.dramaFirstImage, 'season-cover': Views.dramaSeasonCover, 'chapter-card': Views.chapterCardDrama, 'season-preview': Views.dramaSeasonPreview, 'season-export': Views.dramaSeasonExport, 'chapter-list': Views.dramaChapterList, 'chapter-toolbar': Views.dramaChapterToolbar, 'plan-dialog': Views.dramaPlanDialog, 'gen-dialog': Views.dramaGenDialog, 'overlay-dialog': Views.dramaOverlayDialog, 'cover-dialog': Views.dramaCoverDialog, 'cfg-dialog': Views.dramaCfgDialog, 'video-dialog': Views.dramaVideoDialog, 'import-dialog': Views.dramaImportDialog },
+  components: { 'canvas-board': Views.canvasBoard, 'first-image': Views.dramaFirstImage, 'season-cover': Views.dramaSeasonCover, 'chapter-card': Views.chapterCardDrama, 'season-preview': Views.dramaSeasonPreview, 'season-export': Views.dramaSeasonExport, 'chapter-list': Views.dramaChapterList, 'chapter-toolbar': Views.dramaChapterToolbar, 'plan-dialog': Views.dramaPlanDialog, 'gen-dialog': Views.dramaGenDialog, 'overlay-dialog': Views.dramaOverlayDialog, 'cover-dialog': Views.dramaCoverDialog, 'cfg-dialog': Views.dramaCfgDialog, 'video-dialog': Views.dramaVideoDialog, 'import-dialog': Views.dramaImportDialog },
   template: `
     <div class="page" v-if="data">
       <div class="ds-crumbs">
@@ -257,6 +257,14 @@ Views.projectDrama = {
         <el-tab-pane :label="I18N.t('p.tabExport')" name="done">
           <season-export :done="seasonDoneCount" :total="seasonChapters.length" :completed="seasonCompleted" :exporting="exporting"
                          @zip="exportZip" @preview-video="previewVideo" @export-video="exportVideo" />
+        </el-tab-pane>
+        <el-tab-pane :label="I18N.t('d.tabCanvas')" name="canvas">
+          <canvas-board
+            :chapters="data.chapters"
+            :ideas="[]"
+            @position="savePos"
+            @select="tab = 'chapters'"
+          ></canvas-board>
         </el-tab-pane>
       </el-tabs>
 
@@ -531,6 +539,10 @@ Views.projectDrama = {
     function syncCur() {
       const chapters = seasonChapters.value;
       if (!chapters.some(c => c.index === cur.value)) cur.value = chapters.length ? chapters[0].index : 0;
+    }
+
+    async function savePos(p) {
+      await API.post(`/api/dramas/${props.id}/chapters/${p.index}/position`, p);
     }
 
     async function load() {
@@ -1226,6 +1238,7 @@ Views.projectDrama = {
       openGenDlg, confirmGen, genFirst, genSeasonFirst, openCoverGenDlg, confirmCoverGen, openOvlDlg, applyOvl, planChapters, saveStory, saveSeasonArc, saveSeasonChars, savePlan, doAction, genAll, scoreAll, clearAll, stopGen, isSel, toggleSelect, toggleAllSelect, importOpen, openImportDoc,
       exportZip, exportVideo, previewVideo, videoDlg, videoUrl, delChapter, onChapterReloaded, onChapterUpdate, onChapterScore, onChapterClear,
       openCfg, saveCfg, openLb, load, backTo, router,
+      savePos,
     };
   },
 };

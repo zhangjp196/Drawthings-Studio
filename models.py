@@ -199,8 +199,45 @@ class Chapter(Base):
     error = Column(Text, default="")
     score = Column(Integer, default=0)  # 评分 0–100（0=未评分）
     score_note = Column(String(300), default="")  # 评分评语（自动评分说明 / 手动评分标记）
+    x = Column(Float, default=0)  # 画布世界坐标 x（px）
+    y = Column(Float, default=0)  # 画布世界坐标 y（px）
     project = relationship("Project", back_populates="chapters")
     season = relationship("Season", back_populates="chapters")
+
+
+class ChapterVersion(Base):
+    """章节版本快照：ts 为拟人时间戳串（晨稿 HH:MM 等），text 为当时正文。"""
+
+    __tablename__ = "chapter_versions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    chapter_id = Column(Integer, ForeignKey("chapters.id"), nullable=False)
+    ts = Column(String(40), default="")
+    text = Column(Text, default="")
+
+
+class CanvasIdea(Base):
+    """画布灵感便签：位置即世界坐标。"""
+
+    __tablename__ = "canvas_ideas"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    project_id = Column(String(12), ForeignKey("projects.id"), nullable=False)
+    x = Column(Float, default=0)
+    y = Column(Float, default=0)
+    text = Column(Text, default="")
+
+
+class BibleEntry(Base):
+    """设定集条目：kind=人物/世界/物件。"""
+
+    __tablename__ = "bible_entries"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    project_id = Column(String(12), ForeignKey("projects.id"), nullable=False)
+    kind = Column(String(20), default="")
+    name = Column(String(200), default="")
+    note = Column(Text, default="")
 
 
 class MicroWork(Base):

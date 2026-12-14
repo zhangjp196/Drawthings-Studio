@@ -70,6 +70,8 @@ def _chapter_view(ch) -> dict:
         "error": ch.error,
         "score": ch.score or 0,
         "score_note": ch.score_note or "",
+        "x": ch.x or 0,
+        "y": ch.y or 0,
     }
 
 

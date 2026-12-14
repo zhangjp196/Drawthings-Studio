@@ -1099,3 +1099,15 @@ img.ds-picked, video.ds-picked { outline: 2px solid var(--brand); outline-offset
 .ds-ctx { position: fixed; z-index: 10050; min-width: 160px; padding: 5px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow-lg); }
 .ds-ctx-item { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: var(--r-xs); background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
 .ds-ctx-item:hover { background: var(--surface-hover); color: var(--brand-ink); }
+
+/* 画布板（三线共用）：规格 prototype/design/03-canvas.md */
+.canvas-stage{position:relative;height:520px;overflow:hidden;border:1px solid var(--el-border-color-lighter);border-radius:10px;background:radial-gradient(circle at 1px 1px,var(--el-border-color) 1px,transparent 0) 0 0/26px 26px,var(--el-bg-color)}
+.canvas-world{position:absolute;left:0;top:0;transform-origin:0 0}
+.canvas-node{position:absolute;width:176px;background:var(--el-bg-color);border:1px solid var(--el-border-color);border-radius:12px;padding:10px 12px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.08);user-select:none}
+.canvas-node.st-done{border-color:var(--el-color-success)}
+.canvas-node.st-error{border-color:var(--el-color-danger)}
+.canvas-node.st-pending{border-style:dashed}
+.cn-title{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cn-sum{font-size:11px;color:var(--el-text-color-secondary);margin-top:4px;max-height:34px;overflow:hidden}
+.canvas-idea{position:absolute;width:152px;padding:8px 10px;background:color-mix(in srgb,var(--el-color-warning) 16%,var(--el-bg-color));border:1px solid color-mix(in srgb,var(--el-color-warning) 45%,transparent);border-radius:10px;font-size:12px;line-height:1.6;transform:rotate(-1.4deg);user-select:none}
+.canvas-hud{position:absolute;left:10px;top:8px;font-size:11px;color:var(--el-text-color-secondary);pointer-events:none}

@@ -7,7 +7,7 @@
 window.Views = window.Views || {};
 Views.projectComic = {
   props: ['id'],
-  components: { 'first-image': Views.comicFirstImage, 'season-cover': Views.comicSeasonCover, 'chapter-card': Views.chapterCardComic, 'season-preview': Views.comicSeasonPreview, 'season-export': Views.comicSeasonExport, 'chapter-list': Views.comicChapterList, 'chapter-toolbar': Views.comicChapterToolbar, 'plan-dialog': Views.comicPlanDialog, 'gen-dialog': Views.comicGenDialog, 'pdf-dialog': Views.comicPdfDialog, 'overlay-dialog': Views.comicOverlayDialog, 'cover-dialog': Views.comicCoverDialog, 'cfg-dialog': Views.comicCfgDialog, 'import-dialog': Views.comicImportDialog },
+  components: { 'canvas-board': Views.canvasBoard, 'first-image': Views.comicFirstImage, 'season-cover': Views.comicSeasonCover, 'chapter-card': Views.chapterCardComic, 'season-preview': Views.comicSeasonPreview, 'season-export': Views.comicSeasonExport, 'chapter-list': Views.comicChapterList, 'chapter-toolbar': Views.comicChapterToolbar, 'plan-dialog': Views.comicPlanDialog, 'gen-dialog': Views.comicGenDialog, 'pdf-dialog': Views.comicPdfDialog, 'overlay-dialog': Views.comicOverlayDialog, 'cover-dialog': Views.comicCoverDialog, 'cfg-dialog': Views.comicCfgDialog, 'import-dialog': Views.comicImportDialog },
   template: `
     <div class="page" v-if="data">
       <div class="ds-crumbs">
@@ -253,6 +253,14 @@ Views.projectComic = {
           <season-export :done="seasonDoneCount" :total="seasonChapters.length" :completed="seasonCompleted" :exporting="exporting"
                          @zip="exportZip" @pdf="exportPdf" @preview="previewPdf" />
         </el-tab-pane>
+        <el-tab-pane :label="I18N.t('p.tabCanvas')" name="canvas">
+          <canvas-board
+            :chapters="data.chapters"
+            :ideas="[]"
+            @position="savePos"
+            @select="tab = 'chapters'"
+          ></canvas-board>
+        </el-tab-pane>
       </el-tabs>
 
       <cfg-dialog v-model="cfgDlg" :cfg="cfg" :llm-configs="data.llm_configs" :dt-configs="data.drawthing_configs" :model-choices="modelChoices" :busy="cfgBusy" @save="saveCfg"
@@ -482,6 +490,10 @@ Views.projectComic = {
     function syncCur() {
       const chapters = seasonChapters.value;
       if (!chapters.some(c => c.index === cur.value)) cur.value = chapters.length ? chapters[0].index : 0;
+    }
+
+    async function savePos(p) {
+      await API.post(`/api/comics/${props.id}/chapters/${p.index}/position`, p);
     }
 
     async function load() {
@@ -1163,6 +1175,7 @@ Views.projectComic = {
       openGenDlg, confirmGen, genFirst, genSeasonFirst, openCoverGenDlg, confirmCoverGen, openOvlDlg, applyOvl, planChapters, saveStory, saveSeasonArc, saveSeasonChars, savePlan, doAction, genAll, scoreAll, clearAll, stopGen, isSel, toggleSelect, toggleAllSelect, importOpen, openImportDoc,
       exportZip, exportPdf, previewPdf, pdfDlg, pdfUrl, delChapter, onChapterReloaded, onChapterUpdate, onChapterScore, onChapterClear,
       openCfg, saveCfg, openLb, load, backTo, router,
+      savePos,
     };
   },
 };

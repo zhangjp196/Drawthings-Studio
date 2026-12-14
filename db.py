@@ -368,6 +368,8 @@ def _migrate():
             "score": "INTEGER DEFAULT 0",
             "score_note": "VARCHAR(300) DEFAULT ''",
             "content": "TEXT DEFAULT ''",
+            "x": "REAL DEFAULT 0",
+            "y": "REAL DEFAULT 0",
         },
         "seasons": {
             "first_image": "VARCHAR(500) DEFAULT ''",

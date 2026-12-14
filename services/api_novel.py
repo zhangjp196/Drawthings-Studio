@@ -48,6 +48,8 @@ def _novel_chapter_view(ch) -> dict:
         "content": ch.content or "",
         "status": ch.status,
         "error": ch.error or "",
+        "x": ch.x or 0,
+        "y": ch.y or 0,
     }
 
 
@@ -243,6 +245,23 @@ def season_delete(request: Request, project_id: str, season_id: str, db: Session
 
 
 # ---------------- 同步步骤（季大纲 / 分章规划） ----------------
+
+
+@router.post("/{project_id}/chapters/{index}/position")
+async def chapter_position(request: Request, project_id: str, index: int, db: Session = Depends(get_db)):
+    """画布节点坐标持久化（body: {x, y}）。"""
+    lang = _lang(request)
+    body = await _json_body(request)
+    project = _novel_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    ch = db.query(Chapter).filter(Chapter.project_id == project.id, Chapter.index == index).first()
+    if ch is None:
+        raise HTTPException(status_code=404, detail=L(lang, "章节不存在", "Chapter not found"))
+    ch.x = float(body.get("x") or 0)
+    ch.y = float(body.get("y") or 0)
+    db.commit()
+    return {"ok": True, "index": index, "x": ch.x, "y": ch.y}
 
 
 @router.post("/{project_id}/action")

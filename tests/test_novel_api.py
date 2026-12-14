@@ -303,3 +303,16 @@ def test_api_tasks_submit_only(api_env, monkeypatch):
     job = s.get(ProjectJob, job_id)
     assert job is not None and job.status == "running" and job.kind == "generate"
     assert captured and captured[0][0] == job_id
+
+
+def test_api_chapter_position(api_env):
+    """画布坐标持久化：POST position 写 x/y，详情视图同步返回；越界 404。"""
+    client, s, llm = api_env
+    pid = client.post(BASE, json={"name": "canvas", "llm_config_id": llm.id}).json()["id"]
+    s.add(Chapter(project_id=pid, index=0, title="第一章"))
+    s.commit()
+    r = client.post(f"{BASE}/{pid}/chapters/0/position", json={"x": 120, "y": 80})
+    assert r.status_code == 200 and r.json()["ok"]
+    ch = client.get(f"{BASE}/{pid}").json()["chapters"][0]
+    assert ch["x"] == 120 and ch["y"] == 80
+    assert client.post(f"{BASE}/{pid}/chapters/9/position", json={"x": 1}).status_code == 404

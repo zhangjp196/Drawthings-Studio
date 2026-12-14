@@ -4,7 +4,7 @@
 window.Views = window.Views || {};
 Views.projectNovel = {
   props: ['id'],
-  components: { 'chapter-card': Views.chapterCardNovel },
+  components: { 'chapter-card': Views.chapterCardNovel, 'canvas-board': Views.canvasBoard },
   template: `
     <div class="page" v-if="data">
       <div class="ds-crumbs">
@@ -95,6 +95,14 @@ Views.projectNovel = {
             </div>
           </el-card>
         </el-tab-pane>
+        <el-tab-pane :label="I18N.t('novel.tabCanvas')" name="canvas">
+          <canvas-board
+            :chapters="data.chapters"
+            :ideas="[]"
+            @position="savePos"
+            @select="tab = 'chapters'"
+          ></canvas-board>
+        </el-tab-pane>
       </el-tabs>
 
       <!-- 项目设置 -->
@@ -158,6 +166,10 @@ Views.projectNovel = {
     const busyCfg = ref(false);
     const cfgOpen = ref(false);
     const cfg = Vue.reactive({ title: '', llm: '', globalPrompt: '' });
+
+    async function savePos(p) {
+      await API.post(`/api/novels/${props.id}/chapters/${p.index}/position`, p);
+    }
 
     async function load() {
       try {
@@ -333,6 +345,7 @@ Views.projectNovel = {
       sTitle, sArc, sCountMin, sCountMax, progress,
       busyArc, busyPlan, busySave, busyGen, busyExport, busyCfg, cfgOpen, cfg,
       load, selectSeason, addSeason, delSeason, saveSeason, genArc, planChapters,
+      savePos,
       runGen, stopGen, regenChapter, saveChapter, toggleExpand, exportTxt, openCfg, saveCfg,
     };
   },
