@@ -9,6 +9,9 @@
     --line:#2c2c28; --line2:#403f3a; --acc:#8b98ff; --acc-soft:#23264a; --ok:#4cc48e; --bad:#e06060; --warn:#d9a441;
     --shadow:0 12px 30px rgba(0,0,0,.45); }
   .st-app :not(.mc-chat):not(.mc-chat *){box-sizing:border-box;margin:0;padding:0}
+  /* studio 视图隐藏全局状态条并回收其网格行（原型 studio 页无此条；rail 末行即打卡条） */
+  .ds-shell.studio-mode{grid-template-rows:minmax(0,1fr);grid-template-areas:'body'}
+  .ds-shell.studio-mode .ds-statusbar{display:none}
   .st-app{display:flex;height:100vh;overflow:hidden;background:var(--bg);color:var(--ink);
     font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;user-select:none}
   .st-app :where(button){font:inherit;color:inherit;background:none;border:none;cursor:pointer}
