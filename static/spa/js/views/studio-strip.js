@@ -48,14 +48,23 @@ Views.studioStrip = {
       return k ? `${StUI.unit(k, 'season')}/${StUI.unit(k, 'chapter')}` : '';
     });
     const words = computed(() => StUI.words(props.detail));
+    // 三线差异：小说看「已写/目标 字」，漫画/短剧看「已成/总数 章(片段)」——字数对它们无意义
+    const isNovel = computed(() => (lineKey() || 'novel') === 'novel');
+    const chs = computed(() => (props.detail && props.detail.chapters) || []);
+    const doneN = computed(() => chs.value.filter((c) => c.status === 'done').length);
+    const totalN = computed(() => chs.value.length);
     const goal = computed(() => {
       const g = Number(StUI.state.cfg.goal);
       return Number.isFinite(g) && g > 0 ? g : 0;
     });
-    const pct = computed(() => (goal.value ? Math.min(100, Math.round((words.value / goal.value) * 100)) : 0));
-    const goalText = computed(
-      () => `${words.value.toLocaleString()} / ${goal.value.toLocaleString()} ${StUI.t('字', 'words')}`,
-    );
+    const pct = computed(() => {
+      if (!isNovel.value) return totalN.value ? Math.round((doneN.value / totalN.value) * 100) : 0;
+      return goal.value ? Math.min(100, Math.round((words.value / goal.value) * 100)) : 0;
+    });
+    const goalText = computed(() => {
+      if (!isNovel.value) return `${doneN.value} / ${totalN.value} ${StUI.unit(lineKey(), 'chapter')}`;
+      return `${words.value.toLocaleString()} / ${goal.value.toLocaleString()} ${StUI.t('字', 'words')}`;
+    });
     const tip = computed(() => ({
       addChapter: StUI.t('落一章', 'Add a chapter'),
       addIdea: StUI.t('灵感卡', 'Idea card'),

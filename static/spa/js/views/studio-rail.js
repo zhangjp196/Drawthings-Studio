@@ -38,7 +38,7 @@ Views.studioRail = {
         <div v-for="p in rows" :key="p.kind + ':' + p.id" class="st-prow" :class="{ 'st-on': selected === p.id }" @click="openRow(p)">
           <span class="st-kt" :class="p.kind" :title="kindLabel(p.kind)" @click.stop="toggleKind(p.kind)">{{ kindLabel(p.kind) }}</span>
           <span class="st-t" :title="p.title">{{ rowTitle(p) }}</span>
-          <span class="st-w">{{ wordCount(p) }}</span>
+          <span class="st-w">{{ rowMetric(p) }}</span>
         </div>
         <div v-if="showEmpty" style="padding:10px 12px;color:var(--ink3);font-size:12px">{{ t.empty }}</div>
       </div>
@@ -108,6 +108,14 @@ Views.studioRail = {
     const wordCount = (p) => Number((p && p.word_count) || 0);
     const rowTitle = (p) => (p && (p.title || p.origin)) || t.value.unnamed;
     const kindLabel = (k) => StUI.kindLabel(k);
+    // 行卡右侧计数按线展示：小说看字数，漫画/短剧看章节（片段）数——字数对它们无意义
+    const rowMetric = (p) => {
+      if (!p) return '0';
+      if (p.kind === 'novel') return wordCount(p).toLocaleString();
+      return `${Number(p.chapter_count || 0)} ${StUI.unit(p.kind, 'chapter')}`;
+    };
+    // 「字数」排序的混合规模键：小说字数，漫画/短剧章节数
+    const sortKey = (p) => (p.kind === 'novel' ? wordCount(p) : Number(p.chapter_count || 0));
 
     // 三线并行；单线失败不拖垮整栏（老项目可能只在一条线上）
     async function load() {
@@ -132,7 +140,7 @@ Views.studioRail = {
       if (q) arr = arr.filter((p) => rowTitle(p).toLowerCase().includes(q));
       arr = arr.slice();
       if (f.sort === 'name') arr.sort((a, b) => rowTitle(a).localeCompare(rowTitle(b), 'zh'));
-      else if (f.sort === 'words') arr.sort((a, b) => wordCount(b) - wordCount(a));
+      else if (f.sort === 'words') arr.sort((a, b) => sortKey(b) - sortKey(a));
       // recent：三线各自 desc 合并后按 updated_at 全局倒序
       else arr.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
       return arr;
@@ -179,7 +187,7 @@ Views.studioRail = {
     return {
       f, projects, loading, kinds, t,
       list, pages, page, rows, showEmpty,
-      step, pickKind, toggleKind, openRow, kindLabel, wordCount, rowTitle,
+      step, pickKind, toggleKind, openRow, kindLabel, wordCount, rowMetric, sortKey, rowTitle,
       daily, dailyGoal, dailyPct, dailyText, greet, running,
       load, reload: load, addChars,
     };

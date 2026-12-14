@@ -24,8 +24,10 @@
                     pathLength="100" :stroke-dasharray="data.gen + ' 100'" stroke-linecap="round"/>
           </svg>
         </span>
+        <img v-if="data.line === 'comic' && data.media" class="st-thumb" :src="data.media" :alt="data.title" loading="lazy" onerror="this.remove()" />
+        <video v-else-if="data.line === 'drama' && data.media" class="st-thumb" :src="data.media" preload="metadata" muted playsinline onerror="this.remove()"></video>
         <div class="st-t">{{ data.title || '…' }}</div>
-        <div class="st-m">{{ data.words }} {{ T('字', 'w') }}<span v-if="data.score != null"> · {{ T('评', 'score') }} {{ data.score }}</span></div>
+        <div class="st-m" v-if="data.meta || data.score != null">{{ data.meta }}<span v-if="data.score != null"> · {{ T('评', 'score') }} {{ data.score }}</span></div>
         <span v-if="data.gen != null" class="st-pill st-run">{{ data.gen }}%</span>
         <span v-else-if="data.done" class="st-pill st-done">{{ T('已成', 'done') }}</span>
         <span v-else class="st-pill">{{ T('待写', 'todo') }}</span>
@@ -84,6 +86,19 @@
     setup(props, { emit }) {
       const StUI = window.StUI;
       const T = StUI.t;
+      // 评分读取：后端字段为 score（0=未评），兼容旧 review/review_score
+      const scoreOf = (c) => {
+        const s = Number(c && c.score) || 0;
+        if (s > 0) return s;
+        if (c && c.review_score != null) return Number(c.review_score);
+        return c && c.review ? c.review.score : null;
+      };
+      // 卡片元信息按线展示：小说字数 / 漫画尺寸 / 短剧时长
+      const metaOf = (c) => {
+        if (props.line === 'novel') return `${(c.content || '').length} ${T('字', 'w')}`;
+        if (props.line === 'comic') return c.width && c.height ? `${c.width}×${c.height}` : '';
+        return c.seconds ? `${c.seconds}s` : c.width && c.height ? `${c.width}×${c.height}` : '';
+      };
       const vf = VFC.useVueFlow ? VFC.useVueFlow() : null;
       const viewports = new Map();          // 项目 id → {x,y,zoom}
       const viewport = ref({ x: 60, y: 60, zoom: 1 });
@@ -156,9 +171,11 @@
             selectable: false,
             data: {
               title: c.title,
-              words: (c.content || '').length,
+              line: props.line,
+              media: c.media_url || '',
+              meta: metaOf(c),
               done: c.status === 'done',
-              score: c.review_score != null ? c.review_score : (c.review ? c.review.score : null),
+              score: scoreOf(c),
               gen: StUI.state.gen['ch:' + c.index] != null ? StUI.state.gen['ch:' + c.index] : null,
               chapter: c,
             },

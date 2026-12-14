@@ -120,6 +120,7 @@
   .st-node:hover{border-color:color-mix(in srgb,var(--acc) 45%,transparent);box-shadow:var(--shadow);transform:translateY(-1px)}
   .st-node.st-sel{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft),var(--shadow)}
   .st-node.st-gen{border-color:var(--acc)}
+  .st-node .st-thumb{display:block;width:100%;height:92px;object-fit:cover;border-radius:10px;margin-bottom:8px;background:var(--line-soft)}
   .st-node .st-t{font-size:13px;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:20px}
   .st-node .st-m{font-size:11px;color:var(--ink3);margin-top:2px}
   .st-node .st-st{position:absolute;top:9px;right:9px;width:16px;height:16px}

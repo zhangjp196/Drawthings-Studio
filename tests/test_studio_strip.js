@@ -119,7 +119,7 @@ test('strip follows line units (drama = 集/片段) and falls back to project.ki
 test('strip progress follows StUI.state.cfg.goal and clamps at 100%', () => {
   const ctx = makeCtx();
   const api = ctx.Views.studioStrip.setup(
-    { project: { title: '长夜', kind: 'drama' }, detail: { chapters: [{ content: 'x'.repeat(3000) }] }, line: 'drama' },
+    { project: { title: '长夜', kind: 'novel' }, detail: { chapters: [{ content: 'x'.repeat(3000) }] }, line: 'novel' },
     { emit: () => {} },
   );
   assert.equal(api.pct.value, 15);
@@ -129,6 +129,13 @@ test('strip progress follows StUI.state.cfg.goal and clamps at 100%', () => {
   ctx.StUI.state.cfg.goal = 0;
   assert.equal(api.pct.value, 0, 'zero goal must not divide by zero');
   assert.equal(api.goal.value, 0);
+  // 漫画/短剧不看字数目标：进度按 已成/总数 章（片段）
+  const drama = ctx.Views.studioStrip.setup(
+    { project: { title: '长夜', kind: 'drama' }, detail: { chapters: [{ status: 'done' }, { status: 'todo' }] }, line: 'drama' },
+    { emit: () => {} },
+  );
+  assert.equal(drama.pct.value, 50);
+  assert.equal(drama.goalText.value, '1 / 2 片段');
 });
 
 test('strip falls back to origin and switches copy to English', () => {

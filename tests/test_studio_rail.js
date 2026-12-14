@@ -107,7 +107,7 @@ test('rail aggregates the three lines with kind', async () => {
     API: apiStub({
       '/api/novels': [P('n1', '雾山', { u: '2026-01-20T10:00:00', w: 9000 })],
       '/api/comics': [P('c1', '雾港来信', { u: '2026-03-01T10:00:00', w: 5000, c: 3 })],
-      '/api/dramas': [P('d1', '长夜', { u: '2026-02-15T10:00:00', w: 100 })],
+      '/api/dramas': [P('d1', '长夜', { u: '2026-02-15T10:00:00', w: 100, c: 2 })],
     }),
   });
   await api.load();
@@ -119,14 +119,18 @@ test('rail aggregates the three lines with kind', async () => {
   assert.equal(api.rows.value.map((p) => p.id).join(','), 'c1,d1,n1');
   // 行卡右侧字数取 word_count
   assert.equal(api.wordCount(api.projects.value.find((p) => p.id === 'n1')), 9000);
+  // 行卡右侧按线展示：小说字数 / 漫画章 / 短剧片段
+  assert.equal(api.rowMetric(api.projects.value.find((p) => p.id === 'n1')), '9,000');
+  assert.equal(api.rowMetric(api.projects.value.find((p) => p.id === 'c1')), '3 章');
+  assert.equal(api.rowMetric(api.projects.value.find((p) => p.id === 'd1')), '2 片段');
 });
 
 test('rail filters, sorts and resets to page 1 on any condition change', async () => {
   const { api } = setup({
     API: apiStub({
       '/api/novels': [P('n1', 'Dune', { u: '2026-01-01T00:00:00', w: 100 }), P('n2', 'Anchor', { u: '2026-04-01T00:00:00', w: 3000 })],
-      '/api/comics': [P('c1', 'Circe', { u: '2026-03-01T00:00:00', w: 5000 })],
-      '/api/dramas': [P('d1', '长夜', { u: '2026-02-01T00:00:00', w: 9000 })],
+      '/api/comics': [P('c1', 'Circe', { u: '2026-03-01T00:00:00', w: 5000, c: 5 })],
+      '/api/dramas': [P('d1', '长夜', { u: '2026-02-01T00:00:00', w: 9000, c: 9 })],
     }),
   });
   await api.load();
@@ -138,7 +142,8 @@ test('rail filters, sorts and resets to page 1 on any condition change', async (
   assert.equal(api.list.value.map((p) => p.title).filter((s) => /^[A-Za-z]/.test(s)).join(','), 'Anchor,Circe,Dune');
 
   api.f.sort = 'words';
-  assert.equal(api.list.value.map((p) => p.word_count).join(','), '9000,5000,3000,100');
+  // 混合规模键：小说按字数、漫画/短剧按章节数
+  assert.equal(api.list.value.map((p) => p.id).join(','), 'n2,n1,d1,c1');
 
   api.f.sort = 'recent';
   api.f.q = 'ci'; // 标题包含，忽略大小写
