@@ -256,8 +256,11 @@ Views.projectComic = {
         <el-tab-pane :label="I18N.t('p.tabCanvas')" name="canvas">
           <canvas-board
             :chapters="data.chapters"
-            :ideas="[]"
+            :ideas="data.ideas || []"
             @position="savePos"
+            @idea-add="addIdea"
+            @idea-move="moveIdea"
+            @idea-del="delIdea"
             @select="tab = 'chapters'"
           ></canvas-board>
         </el-tab-pane>
@@ -494,6 +497,17 @@ Views.projectComic = {
 
     async function savePos(p) {
       await API.post(`/api/comics/${props.id}/chapters/${p.index}/position`, p);
+    }
+    async function addIdea(i) {
+      await API.post(`/api/comics/${props.id}/ideas`, i);
+      data.value = await API.get('/api/comics/' + props.id);
+    }
+    async function moveIdea(i) {
+      await API.post(`/api/comics/${props.id}/ideas/${i.id}/position`, i);
+    }
+    async function delIdea(i) {
+      await API.del(`/api/comics/${props.id}/ideas/${i.id}`);
+      data.value = await API.get('/api/comics/' + props.id);
     }
 
     async function load() {
@@ -1176,6 +1190,9 @@ Views.projectComic = {
       exportZip, exportPdf, previewPdf, pdfDlg, pdfUrl, delChapter, onChapterReloaded, onChapterUpdate, onChapterScore, onChapterClear,
       openCfg, saveCfg, openLb, load, backTo, router,
       savePos,
+      addIdea,
+      moveIdea,
+      delIdea,
     };
   },
 };

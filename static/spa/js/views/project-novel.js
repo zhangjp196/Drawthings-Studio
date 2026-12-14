@@ -98,8 +98,11 @@ Views.projectNovel = {
         <el-tab-pane :label="I18N.t('novel.tabCanvas')" name="canvas">
           <canvas-board
             :chapters="data.chapters"
-            :ideas="[]"
+            :ideas="data.ideas || []"
             @position="savePos"
+            @idea-add="addIdea"
+            @idea-move="moveIdea"
+            @idea-del="delIdea"
             @select="tab = 'chapters'"
           ></canvas-board>
         </el-tab-pane>
@@ -169,6 +172,17 @@ Views.projectNovel = {
 
     async function savePos(p) {
       await API.post(`/api/novels/${props.id}/chapters/${p.index}/position`, p);
+    }
+    async function addIdea(i) {
+      await API.post(`/api/novels/${props.id}/ideas`, i);
+      data.value = await API.get('/api/novels/' + props.id);
+    }
+    async function moveIdea(i) {
+      await API.post(`/api/novels/${props.id}/ideas/${i.id}/position`, i);
+    }
+    async function delIdea(i) {
+      await API.del(`/api/novels/${props.id}/ideas/${i.id}`);
+      data.value = await API.get('/api/novels/' + props.id);
     }
 
     async function load() {
@@ -346,6 +360,9 @@ Views.projectNovel = {
       busyArc, busyPlan, busySave, busyGen, busyExport, busyCfg, cfgOpen, cfg,
       load, selectSeason, addSeason, delSeason, saveSeason, genArc, planChapters,
       savePos,
+      addIdea,
+      moveIdea,
+      delIdea,
       runGen, stopGen, regenChapter, saveChapter, toggleExpand, exportTxt, openCfg, saveCfg,
     };
   },
