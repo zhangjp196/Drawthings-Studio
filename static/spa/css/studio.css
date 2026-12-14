@@ -80,6 +80,15 @@
   .st-pfbtn{display:block;width:100%;text-align:left;padding:6px 8px;border-radius:9px;font-size:12.5px;color:var(--ink2);
     transition:background .15s var(--ease),color .15s var(--ease)}
   .st-pfbtn:hover{background:var(--sf2);color:var(--ink)}
+  .st-pv{position:absolute;right:14px;top:14px;z-index:30;width:300px;background:var(--sf);border:1px solid var(--line-soft);
+    border-radius:var(--r);box-shadow:var(--shadow-lg);padding:12px}
+  .st-pvh{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .st-pvt{flex:1;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .st-pvx{border:none;background:none;color:var(--ink3);cursor:pointer;display:grid;place-items:center;padding:2px}
+  .st-pvx:hover{color:var(--ink)}
+  .st-pv .ic{width:14px;height:14px}
+  .st-pvimg{display:block;width:100%;max-height:320px;object-fit:cover;border-radius:10px;background:var(--sf2)}
+  .st-pvmeta{margin-top:8px;font-size:12px;color:var(--ink2)}
   .st-daily{padding:10px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink2)}
   .st-daily .st-bar{height:4px;background:var(--sf2);border-radius:99px;margin-top:6px;overflow:hidden}
   .st-daily .st-bar i{display:block;height:100%;background:var(--ok);transition:width .3s var(--ease)}

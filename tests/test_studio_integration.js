@@ -44,6 +44,7 @@ test('画布：VueFlowCore 局部注册 + Handle + default 边', () => {
   assert.ok(src.includes('type="target"') && src.includes('type="source"'), '自定义节点缺 Handle');
   assert.ok(/type: 'default'/.test(src), '边类型应为 default');
   assert.ok(!/type: 'bezier'/.test(src), 'bezier 类型不存在');
+  assert.ok(src.includes('class="st-pv"'), '缺右侧媒体预览浮卡');
 });
 
 test('StUI 单例：双语 t / 打卡 / 持久化', () => {

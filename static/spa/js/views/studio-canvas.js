@@ -9,6 +9,21 @@
   const NODE_H = 98;
   const IDEA_W = 152;
 
+  // 评分读取：后端字段为 score（0=未评），兼容旧 review/review_score
+  const scoreOf = (c) => {
+    const s = Number(c && c.score) || 0;
+    if (s > 0) return s;
+    if (c && c.review_score != null) return Number(c.review_score);
+    return c && c.review ? c.review.score : null;
+  };
+  // 元信息按线展示：小说字数 / 漫画尺寸 / 短剧时长
+  const metaOf = (c, line) => {
+    const T = window.StUI.t;
+    if (line === 'novel') return `${(c.content || '').length} ${T('字', 'w')}`;
+    if (line === 'comic') return c.width && c.height ? `${c.width}×${c.height}` : '';
+    return c.seconds ? `${c.seconds}s` : c.width && c.height ? `${c.width}×${c.height}` : '';
+  };
+
   // ---- 章节点 ----
   const ChapterNode = {
     name: 'ChapterNode',
@@ -86,24 +101,12 @@
     setup(props, { emit }) {
       const StUI = window.StUI;
       const T = StUI.t;
-      // 评分读取：后端字段为 score（0=未评），兼容旧 review/review_score
-      const scoreOf = (c) => {
-        const s = Number(c && c.score) || 0;
-        if (s > 0) return s;
-        if (c && c.review_score != null) return Number(c.review_score);
-        return c && c.review ? c.review.score : null;
-      };
-      // 卡片元信息按线展示：小说字数 / 漫画尺寸 / 短剧时长
-      const metaOf = (c) => {
-        if (props.line === 'novel') return `${(c.content || '').length} ${T('字', 'w')}`;
-        if (props.line === 'comic') return c.width && c.height ? `${c.width}×${c.height}` : '';
-        return c.seconds ? `${c.seconds}s` : c.width && c.height ? `${c.width}×${c.height}` : '';
-      };
       const vf = VFC.useVueFlow ? VFC.useVueFlow() : null;
       const viewports = new Map();          // 项目 id → {x,y,zoom}
       const viewport = ref({ x: 60, y: 60, zoom: 1 });
       const stageEl = ref(null);
       const miniEl = ref(null);
+      const pv = ref(null);              // 右侧媒体预览浮卡（漫画图 / 短剧视频）
 
       const key = computed(() => (props.project ? props.project.id : ''));
 
@@ -173,7 +176,7 @@
               title: c.title,
               line: props.line,
               media: c.media_url || '',
-              meta: metaOf(c),
+              meta: metaOf(c, props.line),
               done: c.status === 'done',
               score: scoreOf(c),
               gen: StUI.state.gen['ch:' + c.index] != null ? StUI.state.gen['ch:' + c.index] : null,
@@ -288,13 +291,22 @@
       }
 
       // ---- 事件 ----
+      function openPv(c) {
+        if (!c || !c.media_url || props.line === 'novel') return false;
+        pv.value = { title: c.title, media: c.media_url, line: props.line, meta: metaOf(c, props.line), score: scoreOf(c) };
+        return true;
+      }
       function onNodeClick({ node }) {
         if (!node || node.type !== 'chapter') return;
-        emit('open', node.data.chapter);
+        const c = node.data.chapter;
+        // 漫画/短剧有媒体 → 右侧悬浮预览；其余（小说/无媒体）→ 打开编辑 sheet
+        if (openPv(c)) return;
+        emit('open', c);
       }
       function onNodeDblClick({ node }) {
         if (!node) return;
-        if (node.type === 'idea') emit('idea-edit', node.data.idea);
+        if (node.type === 'chapter') emit('open', node.data.chapter);
+        else if (node.type === 'idea') emit('idea-edit', node.data.idea);
         else if (node.type === 'season') emit('season-rename', node.data.season);
       }
       function onNodeDragStop({ node }) {
@@ -333,15 +345,26 @@
         if (v) applyViewport(v);
         else nextTick(() => fit());
       });
+      watch(() => props.id, () => { pv.value = null; });
 
       onMounted(() => {
         const v = viewports.get(key.value);
         if (v) applyViewport(v);
         else nextTick(() => fit());
       });
+      // #pv=<index> 深链：直接打开该章节的右侧预览（分享 / 截图用）
+      const tryHashPv = () => {
+        const m = /#pv=(\d+)/.exec(location.hash || '');
+        if (!m) return false;
+        const c = props.chapters.find((x) => x.index === Number(m[1]));
+        return c ? openPv(c) : false;
+      };
+      if (!tryHashPv()) {
+        const stop = watch(() => props.chapters.length, () => { if (tryHashPv()) stop(); });
+      }
 
       return {
-        T, vf, nodes, edges, viewport, stageEl, miniEl, mini,
+        T, vf, nodes, edges, viewport, stageEl, miniEl, mini, pv,
         fit, zoomAt, miniJump, onNodeClick, onNodeDblClick, onNodeDragStop, onWheel, onViewportChange,
         nodeTypes: { chapter: ChapterNode, idea: IdeaNode, season: SeasonNode, dots: DotsNode },
       };
@@ -365,6 +388,19 @@
           <button class="st-pfbtn" @click="$emit('bible')">{{ T('设定集', 'Story bible') }}</button>
           <button class="st-pfbtn" @click="$emit('export')">{{ T('导出', 'Export') }}</button>
           <button class="st-pfbtn" @click="$emit('delete-project')">{{ T('删除项目', 'Delete project') }}</button>
+        </div>
+
+        <!-- 媒体预览浮卡（漫画图 / 短剧视频），点章节节点打开 -->
+        <div v-if="pv" class="st-pv" @wheel.stop>
+          <div class="st-pvh">
+            <span class="st-pvt">{{ pv.title }}</span>
+            <button class="st-pvx" :title="T('关闭', 'Close')" @click="pv = null">
+              <svg class="ic" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+            </button>
+          </div>
+          <img v-if="pv.line === 'comic'" class="st-pvimg" :src="pv.media" :alt="pv.title" />
+          <video v-else class="st-pvimg" :src="pv.media" controls muted playsinline preload="metadata"></video>
+          <div class="st-pvmeta">{{ pv.meta }}<span v-if="pv.score != null"> · {{ T('评', 'score') }} {{ pv.score }}</span></div>
         </div>
 
         <!-- 空项目 -->
