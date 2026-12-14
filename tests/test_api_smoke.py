@@ -73,10 +73,14 @@ def test_comic_ideas_bible(env):
     pid = client.post("/api/comics", json={"name": "设定", "llm_config_id": llm.id}).json()["id"]
     idea = client.post(f"/api/comics/{pid}/ideas", json={"text": "反转", "x": 5, "y": 6}).json()
     assert idea["ok"] and idea["id"]
+    upd = client.post(f"/api/comics/{pid}/ideas/{idea['id']}", json={"text": "反转后"}).json()
+    assert upd["ok"] and upd["text"] == "反转后"
+    assert client.post(f"/api/comics/{pid}/ideas/{idea['id']}", json={"text": ""}).status_code == 400
+    assert client.post(f"/api/comics/{pid}/ideas/999999", json={"text": "x"}).status_code == 404
     entry = client.post(f"/api/comics/{pid}/bible", json={"kind": "人物", "name": "阿零"}).json()
     assert entry["ok"] and entry["id"]
     detail = client.get(f"/api/comics/{pid}").json()
-    assert detail["ideas"][0]["text"] == "反转" and detail["bible"][0]["name"] == "阿零"
+    assert detail["ideas"][0]["text"] == "反转后" and detail["bible"][0]["name"] == "阿零"
     assert client.delete(f"/api/comics/{pid}/ideas/{idea['id']}").json()["ok"]
     assert client.delete(f"/api/comics/{pid}/bible/{entry['id']}").json()["ok"]
 

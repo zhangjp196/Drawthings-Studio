@@ -1366,6 +1366,25 @@ async def create_idea(request: Request, project_id: str, db: Session = Depends(g
     return {"ok": True, "id": idea.id, "x": idea.x, "y": idea.y, "text": idea.text}
 
 
+@router.post("/{project_id}/ideas/{idea_id}")
+async def idea_update(request: Request, project_id: str, idea_id: int, db: Session = Depends(get_db)):
+    """修改灵感便签内容（body: {text}）。"""
+    lang = _lang(request)
+    body = await _json_body(request)
+    project = _comic_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    idea = db.get(CanvasIdea, idea_id)
+    if idea is None or idea.project_id != project.id:
+        raise HTTPException(status_code=404, detail=L(lang, "便签不存在", "Idea not found"))
+    text = str(body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail=L(lang, "灵感内容不能为空", "Idea text required"))
+    idea.text = text
+    db.commit()
+    return {"ok": True, "id": idea.id, "text": idea.text}
+
+
 @router.post("/{project_id}/ideas/{idea_id}/position")
 async def idea_position(request: Request, project_id: str, idea_id: int, db: Session = Depends(get_db)):
     """拖动便签改位置（body: {x, y}）。"""

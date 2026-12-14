@@ -262,6 +262,10 @@ html.dark .ds-iconbtn.on { color: var(--brand-ink); }
 /* 内容区 */
 .ds-body { grid-area: body; min-width: 0; min-height: 0; position: relative; }
 .ds-content { height: 100%; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; }
+/* studio 模式：外壳 chrome 隐藏，studio 壳全屏接管 */
+.ds-shell.studio-mode { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--statusbar-h); grid-template-areas: 'body' 'status'; }
+.ds-shell.studio-mode .ds-sidebar, .ds-shell.studio-mode .ds-topbar { display: none; }
+.ds-shell.studio-mode .ds-content { overflow: hidden; }
 .ds-content::-webkit-scrollbar { width: 10px; }
 .ds-content::-webkit-scrollbar-thumb { background: rgba(120, 126, 138, .28); }
 
@@ -1102,6 +1106,12 @@ img.ds-picked, video.ds-picked { outline: 2px solid var(--brand); outline-offset
 
 /* 画布板（三线共用）：规格 prototype/design/03-canvas.md */
 .canvas-stage{position:relative;height:520px;overflow:hidden;border:1px solid var(--el-border-color-lighter);border-radius:10px;background:radial-gradient(circle at 1px 1px,var(--el-border-color) 1px,transparent 0) 0 0/26px 26px,var(--el-bg-color)}
+
+/* ---------- studio 壳（v10）：左栏 + 顶条 + 画布 + 右 sheet ---------- */
+.studio-shell { display: flex; height: 100vh; overflow: hidden; background: var(--bg); }
+.studio-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.studio-main .canvas-stage { flex: 1; height: auto; border: none; border-radius: 0; }
+.studio-blank { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .canvas-world{position:absolute;left:0;top:0;transform-origin:0 0}
 .canvas-node{position:absolute;width:176px;background:var(--el-bg-color);border:1px solid var(--el-border-color);border-radius:12px;padding:10px 12px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.08);user-select:none}
 .canvas-node.st-done{border-color:var(--el-color-success)}

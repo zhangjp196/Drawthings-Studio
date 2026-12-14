@@ -4,7 +4,8 @@
 window.router = VueRouter.createRouter({
   history: VueRouter.createWebHistory(),
   routes: [
-    { path: '/', component: Views.home },
+    { path: '/', component: Views.studio },
+    { path: '/home', component: Views.home },
     { path: '/projects', component: Views.projects },
     { path: '/new/comic', component: Views.newComic },
     { path: '/new/drama', component: Views.newDrama },

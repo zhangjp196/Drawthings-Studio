@@ -340,6 +340,10 @@ def test_api_ideas_and_bible(api_env):
     assert [i["id"] for i in client.get(f"{BASE}/{pid}/ideas").json()["ideas"]] == [idea["id"]]
     pos = client.post(f"{BASE}/{pid}/ideas/{idea['id']}/position", json={"x": 30, "y": 40}).json()
     assert pos["x"] == 30 and pos["y"] == 40
+    upd = client.post(f"{BASE}/{pid}/ideas/{idea['id']}", json={"text": "反转后"}).json()
+    assert upd["ok"] and upd["text"] == "反转后"
+    assert client.post(f"{BASE}/{pid}/ideas/{idea['id']}", json={"text": " "}).status_code == 400
+    assert client.post(f"{BASE}/{pid}/ideas/999999", json={"text": "x"}).status_code == 404
     entry = client.post(f"{BASE}/{pid}/bible", json={"kind": "人物", "name": "阿零", "note": "主角"}).json()
     assert entry["ok"] and entry["id"]
     upd = client.post(f"{BASE}/{pid}/bible/{entry['id']}", json={"note": "改后"}).json()
@@ -347,6 +351,7 @@ def test_api_ideas_and_bible(api_env):
     assert [b["id"] for b in client.get(f"{BASE}/{pid}/bible").json()["bible"]] == [entry["id"]]
     detail = client.get(f"{BASE}/{pid}").json()
     assert detail["ideas"][0]["id"] == idea["id"]
+    assert detail["ideas"][0]["text"] == "反转后"
     assert detail["bible"][0]["name"] == "阿零"
     assert client.delete(f"{BASE}/{pid}/ideas/{idea['id']}").json()["ok"]
     assert client.delete(f"{BASE}/{pid}/bible/{entry['id']}").json()["ok"]

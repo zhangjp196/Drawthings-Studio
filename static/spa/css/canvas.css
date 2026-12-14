@@ -1,0 +1,38 @@
+/* 共享画布板 v10 升级：季框 / 季内连线 / 生成环 / 小地图点色与点击（规格 prototype/design/03-canvas.md）。
+   类名一律 .cv- 前缀，避免与 app.css 既有 .canvas-* 规则冲突；index.html 已链接本文件，
+   canvas-board.js 挂载时也会幂等注入兜底。 */
+
+/* 季框：季内章节包围盒，虚线 + 4% 强调色底，左上角季名标签 */
+.cv-season {
+  position: absolute;
+  border: 1.5px dashed var(--el-border-color);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--el-color-primary) 4%, transparent);
+}
+.cv-season-label {
+  position: absolute;
+  top: -11px;
+  left: 14px;
+  background: var(--el-bg-color);
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--el-color-primary);
+  white-space: nowrap;
+}
+
+/* 季内相邻章节连线：普通线色；任一端运行态 → 强调色 */
+.cv-edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.cv-edge { fill: none; stroke: var(--el-text-color-placeholder); stroke-width: 1.6; }
+.cv-edge-run { fill: none; stroke: var(--el-color-primary); stroke-width: 1.6; }
+
+/* 运行态章节：强调色边框 + 右上角生成环（SVG 圆弧旋转） */
+.canvas-node.cv-node-run { border-color: var(--el-color-primary); }
+.cv-gen { position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; pointer-events: none; }
+.cv-gen svg { width: 16px; height: 16px; transform: rotate(-90deg); animation: cv-spin 1.2s linear infinite; }
+@keyframes cv-spin { to { transform: rotate(270deg); } }
+
+/* 小地图：可点击跳转（覆盖 app.css 的 pointer-events:none）；点色 done=绿 / run=强调 / idea=warn */
+.cv-minimap.canvas-minimap { pointer-events: auto; cursor: pointer; }
+.canvas-minimap .cv-dot-done { background: var(--el-color-success); }
+.canvas-minimap .cv-dot-run { background: var(--el-color-primary); }

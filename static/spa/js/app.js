@@ -33,7 +33,7 @@
   const root = {
     template: `
       <el-config-provider :locale="elLocale">
-      <div class="ds-shell" :class="{ 'nav-collapsed': navCollapsed }">
+      <div class="ds-shell" :class="{ 'nav-collapsed': navCollapsed, 'studio-mode': studioMode }">
         <aside class="ds-sidebar">
           <router-link to="/" class="ds-brand" title="Drawthings Studio">
             <span class="ds-brand-mark"><img src="/static/spa/brand-icon.svg" alt="" aria-hidden="true" style="display:block;width:100%;height:100%;border-radius:inherit" /></span>
@@ -154,6 +154,8 @@
       const running = computed(() => (window.Tasks ? Tasks.activeCount() : 0));
       function openTasks() { Tasks.ui.centerOpen = true; }
 
+      // studio 模式：'/' 路由由 studio 壳接管全屏，隐藏外壳侧栏/顶栏
+      const studioMode = computed(() => path() === '/');
       const pageTitle = computed(() => {
         const p = path();
         if (p === '/') return I18N.t('nav.workspace');
@@ -222,6 +224,7 @@
       });
       document.addEventListener('keydown', (e) => {
         if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+          if (studioMode.value) return; // studio 壳自带 ⌘K 检索面板
           e.preventDefault();
           cmdOpen.value = !cmdOpen.value;
         }
@@ -230,7 +233,7 @@
       const lang = ref(I18N.current());
       I18N.onChange(v => { lang.value = v; });
       return {
-        I18N, Theme, theme, navs, navCollapsed, toggleNav, running, openTasks, pageTitle, wsOk,
+        I18N, Theme, theme, navs, navCollapsed, toggleNav, running, openTasks, pageTitle, wsOk, studioMode,
         cmdOpen, cmdQuery, cmdSel, cmdInput, filtered, cmdGo, onCmdKey,
         elLocale: computed(() => (lang.value === 'en' ? window.ElementPlusLocaleEn : window.ElementPlusLocaleZhCn)),
         lang,
