@@ -2,6 +2,13 @@
 // 路由 '/' 进本壳；旧项目页（/novel/:id 等）保留为深链与重活入口。
 window.Views = window.Views || {};
 Views.studio = {
+  components: {
+    'studio-rail': Views.studioRail,
+    'studio-strip': Views.studioStrip,
+    'studio-palette': Views.studioPalette,
+    'studio-zen': Views.zenOverlay,
+    'studio-sheet': Views.studioSheet,
+  },
   template: `
     <div class="studio-shell">
       <studio-rail ref="railRef" :selected="sel.id" @open="openProject" @new="newProject" @tasks="openSheet('tasks')"
