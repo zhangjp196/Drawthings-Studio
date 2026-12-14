@@ -17,7 +17,7 @@ Views.chapterCardComic = {
     scoreMin: { type: Number, default: 60 },        // 评分阈值（分值标签配色用）
     llmVision: { type: Boolean, default: true },    // 所选 LLM 是否支持看图；否则评分按钮禁用
   },
-  emits: ['preview', 'reloaded', 'toggle', 'saveplan', 'update:chapter', 'update:score', 'update:clear'],
+  emits: ['preview', 'reloaded', 'toggle', 'saveplan', 'update:chapter', 'update:score', 'update:clear', 'versions'],
   template: `
     <el-card class="chapter" shadow="never" :class="{ 'is-expanded': expanded }">
       <div class="ch-head" :class="{ 'no-toggle': noToggle }" @click="!noToggle && $emit('toggle')">
@@ -79,6 +79,7 @@ Views.chapterCardComic = {
             <el-popconfirm :title="I18N.t('p.chSaveConfirm')" @confirm="doSave">
               <template #reference><el-button size="small" :loading="busy === 'save'" >{{ I18N.t('p.chSave') }}</el-button></template>
             </el-popconfirm>
+            <el-button size="small" @click="$emit('versions', chapter)">{{ I18N.t('p.chVersions') }}</el-button>
             <el-popconfirm :title="I18N.t('p.chMoveUpConfirm')" @confirm="doMove('up')">
               <template #reference><el-button size="small" :disabled="isFirst">{{ I18N.t('p.chMoveUp') }}</el-button></template>
             </el-popconfirm>

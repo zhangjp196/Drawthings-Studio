@@ -8,7 +8,7 @@ Views.chapterCardNovel = {
     noToggle: { type: Boolean, default: false },   // 常显详情、不可折叠
     busy: { type: Boolean, default: false },       // 该章正在生成正文（父级任务事件驱动）
   },
-  emits: ['toggle', 'save', 'regen'],
+  emits: ['toggle', 'save', 'regen', 'versions'],
   template: `
     <el-card class="chapter" shadow="never" :class="{ 'is-expanded': expanded }">
       <div class="ch-head" :class="{ 'no-toggle': noToggle }" @click="!noToggle && $emit('toggle')">
@@ -40,6 +40,7 @@ Views.chapterCardNovel = {
             <el-button size="small" type="primary" :loading="busy" @click="$emit('regen', chapter)">
               {{ chapter.content ? I18N.t('novel.chRegen') : I18N.t('novel.chGen') }}
             </el-button>
+            <el-button size="small" @click="$emit('versions', chapter)">{{ I18N.t('novel.chVersions') }}</el-button>
             <el-button size="small" :loading="busy" @click="doSave">{{ I18N.t('novel.chSave') }}</el-button>
           </div>
         </div>

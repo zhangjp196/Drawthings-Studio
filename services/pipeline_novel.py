@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 
 from i18n import L
-from models import Chapter, LLMConfig, Project, Season
+from models import Chapter, ChapterVersion, LLMConfig, Project, Season
 
 from .agent import ChapterCount, SeasonArcOut, build_model, make_agent
 from .jobs import JobCancelled
@@ -243,11 +243,23 @@ class NovelPipeline:
                     ch.summary = summary_i
                     if "content" in item:
                         ch.content = str(item.get("content") or "")
+                    self._snapshot(db, ch, ch.content)
         season.updated_at = _now()
         db.commit()
         db.refresh(season)
         self._save(db, project)
         return season
+
+    def _snapshot(self, db, ch, text: str) -> None:
+        """章节版本快照：每次保存记一条，仅保留最近 30 条。"""
+        db.add(ChapterVersion(chapter_id=ch.id, ts=_now()[11:16], text=text or ""))
+        for old in (
+            db.query(ChapterVersion)
+            .filter(ChapterVersion.chapter_id == ch.id)
+            .order_by(ChapterVersion.id.desc())
+            .offset(30)
+        ):
+            db.delete(old)
 
     def _reindex_flat(self, db, project: Project) -> None:
         """按 (季号, 季内顺序) 重排全部章节的扁平序号 0..N-1。
@@ -576,6 +588,7 @@ class NovelPipeline:
                         )
                     )
                 ch.content = text
+                self._snapshot(db, ch, text)
                 ch.status = "done"
                 ch.error = ""
                 db.commit()

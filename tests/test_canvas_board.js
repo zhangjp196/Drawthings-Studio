@@ -36,6 +36,16 @@ test('three project views wire canvas tab and position save', () => {
     assert.ok(src.includes(`${url}\${props.id}/chapters/\${p.index}/position`), `${file} missing position save`);
     assert.ok(src.includes(`${url}\${props.id}/ideas`), `${file} missing ideas save`);
     assert.ok(src.includes(':ideas="data.ideas || []"'), `${file} missing ideas prop`);
+    assert.ok(src.includes('@versions="openVersions"'), `${file} missing versions wiring`);
+    assert.ok(src.includes(`/chapters/\${ch.index}/versions`), `${file} missing versions fetch`);
+  }
+});
+
+test('chapter cards emit versions event', () => {
+  for (const f of ['chapter-card-novel', 'chapter-card-comic', 'chapter-card-drama']) {
+    const src = read(`static/spa/js/views/${f}.js`);
+    assert.match(src, /emits: \[[^\]]*'versions'\]/);
+    assert.ok(src.includes(`$emit('versions', chapter)`), `${f} missing versions emit`);
   }
 });
 

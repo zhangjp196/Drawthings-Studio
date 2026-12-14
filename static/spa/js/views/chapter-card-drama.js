@@ -20,7 +20,7 @@ Views.chapterCardDrama = {
     refKind: { type: String, default: '' },         // 本段参考来源：prev|epcover|prevep|next|none
     llmVision: { type: Boolean, default: true },    // 所选 LLM 是否支持看图；否则评分按钮禁用
   },
-  emits: ['preview', 'reloaded', 'toggle', 'saveplan', 'update:chapter', 'update:score', 'update:clear'],
+  emits: ['preview', 'reloaded', 'toggle', 'saveplan', 'update:chapter', 'update:score', 'update:clear', 'versions'],
   template: `
     <el-card class="chapter" shadow="never" :class="{ 'is-expanded': expanded }">
       <div class="ch-head" :class="{ 'no-toggle': noToggle }" @click="!noToggle && $emit('toggle')">
@@ -96,6 +96,7 @@ Views.chapterCardDrama = {
             <el-popconfirm :title="I18N.t('d.clipSaveConfirm')" @confirm="doSave">
               <template #reference><el-button size="small" :loading="busy === 'save'" >{{ I18N.t('d.clipSave') }}</el-button></template>
             </el-popconfirm>
+            <el-button size="small" @click="$emit('versions', chapter)">{{ I18N.t('d.chVersions') }}</el-button>
             <el-popconfirm :title="I18N.t('d.clipMoveUpConfirm')" @confirm="doMove('up')">
               <template #reference><el-button size="small" :disabled="isFirst">{{ I18N.t('d.clipMoveUp') }}</el-button></template>
             </el-popconfirm>

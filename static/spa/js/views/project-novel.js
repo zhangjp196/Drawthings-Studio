@@ -82,7 +82,7 @@ Views.projectNovel = {
             <el-empty v-if="!seasonChapters.length" :description="I18N.t('novel.chEmpty')" :image-size="48" />
             <chapter-card v-for="c in seasonChapters" :key="c.index" :chapter="c" :busy="busyGen"
                           :expanded="expandedIdx === c.index" @toggle="toggleExpand(c.index)"
-                          @save="saveChapter" @regen="regenChapter" />
+                          @save="saveChapter" @regen="regenChapter" @versions="openVersions" />
           </el-card>
         </el-tab-pane>
 
@@ -128,6 +128,15 @@ Views.projectNovel = {
           <el-button @click="cfgOpen = false">{{ I18N.t('novel.cancel') }}</el-button>
           <el-button type="primary" :loading="busyCfg" @click="saveCfg">{{ I18N.t('novel.save') }}</el-button>
         </template>
+      </el-dialog>
+
+      <el-dialog v-model="versionsOpen" :title="I18N.t('novel.chVersions')" width="560px">
+        <div v-for="v in versions" :key="v.id" class="ver-row">
+          <span class="muted small">{{ v.ts }}</span>
+          <span class="ver-text">{{ v.text }}</span>
+          <el-button size="small" @click="restoreVersion(v)">{{ I18N.t('common.restore') }}</el-button>
+        </div>
+        <p v-if="!versions.length" class="hint">{{ I18N.t('common.noVersions') }}</p>
       </el-dialog>
     </div>
   `,
@@ -311,6 +320,21 @@ Views.projectNovel = {
         ElementPlus.ElMessage.error(e.message);
       }
     }
+    const versionsOpen = ref(false);
+    const versions = ref([]);
+    const versionsCh = ref(null);
+    async function openVersions(ch) {
+      versionsCh.value = ch;
+      const r = await API.get(`/api/novels/${props.id}/chapters/${ch.index}/versions`);
+      versions.value = r.versions || [];
+      versionsOpen.value = true;
+    }
+    async function restoreVersion(v) {
+      await API.post(`/api/novels/${props.id}/chapters/${versionsCh.value.index}/versions/${v.id}/restore`);
+      ElementPlus.ElMessage.success(I18N.t('novel.restored'));
+      versionsOpen.value = false;
+      await load();
+    }
 
     function toggleExpand(idx) {
       expandedIdx.value = expandedIdx.value === idx ? -1 : idx;
@@ -360,6 +384,8 @@ Views.projectNovel = {
       busyArc, busyPlan, busySave, busyGen, busyExport, busyCfg, cfgOpen, cfg,
       load, selectSeason, addSeason, delSeason, saveSeason, genArc, planChapters,
       savePos,
+      openVersions,
+      restoreVersion,
       addIdea,
       moveIdea,
       delIdea,

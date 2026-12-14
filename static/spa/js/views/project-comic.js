@@ -239,7 +239,7 @@ Views.projectComic = {
               <chapter-card :key="curCh.index" v-if="curCh" :chapter="curCh" :project-id="data.project.id" :season-id="seasonId" :season-index="cur" :def-w="oW" :def-h="oH" :score-min="(data.project.score_min || 60)" :expanded="true" :no-toggle="true" :is-first="cur === 0" :is-last="cur === seasonChapters.length - 1"
                             :llm-vision="!!data.project.llm_vision" @preview="openLb([$event], 0)" @reloaded="onChapterReloaded"
                             @saveplan="savePlan" @update:chapter="onChapterUpdate"
-                            @update:score="onChapterScore" @update:clear="onChapterClear" />
+                            @update:score="onChapterScore" @update:clear="onChapterClear" @versions="openVersions" />
               <el-empty v-else :description="I18N.t('p.chPlanEmpty')" :image-size="54" />
               </div>
               <div v-show="chPane === 'preview'" class="ch-preview-wrap">
@@ -285,6 +285,15 @@ Views.projectComic = {
 
       <!-- 文档导入：上传 → 后台解析拆章 → 预览确认后写入本季 -->
       <import-dialog v-model="importOpen" :project-id="data.project.id" :season-id="seasonId" @reloaded="load" />
+
+      <el-dialog v-model="versionsOpen" :title="I18N.t('p.chVersions')" width="560px">
+        <div v-for="v in versions" :key="v.id" class="ver-row">
+          <span class="muted small">{{ v.ts }}</span>
+          <span class="ver-text">{{ v.text }}</span>
+          <el-button size="small" @click="restoreVersion(v)">{{ I18N.t('common.restore') }}</el-button>
+        </div>
+        <p v-if="!versions.length" class="hint">{{ I18N.t('common.noVersions') }}</p>
+      </el-dialog>
 
       <el-image-viewer v-if="lb.show" :url-list="lb.list" :initial-index="lb.idx" @close="lb.show = false" />
     </div>
@@ -497,6 +506,21 @@ Views.projectComic = {
 
     async function savePos(p) {
       await API.post(`/api/comics/${props.id}/chapters/${p.index}/position`, p);
+    }
+    const versionsOpen = ref(false);
+    const versions = ref([]);
+    const versionsCh = ref(null);
+    async function openVersions(ch) {
+      versionsCh.value = ch;
+      const r = await API.get(`/api/comics/${props.id}/chapters/${ch.index}/versions`);
+      versions.value = r.versions || [];
+      versionsOpen.value = true;
+    }
+    async function restoreVersion(v) {
+      await API.post(`/api/comics/${props.id}/chapters/${versionsCh.value.index}/versions/${v.id}/restore`);
+      ElementPlus.ElMessage.success(I18N.t('p.restored'));
+      versionsOpen.value = false;
+      await load();
     }
     async function addIdea(i) {
       await API.post(`/api/comics/${props.id}/ideas`, i);
@@ -1193,6 +1217,8 @@ Views.projectComic = {
       addIdea,
       moveIdea,
       delIdea,
+      openVersions,
+      restoreVersion,
     };
   },
 };

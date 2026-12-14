@@ -79,3 +79,22 @@ def test_comic_ideas_bible(env):
     assert detail["ideas"][0]["text"] == "反转" and detail["bible"][0]["name"] == "阿零"
     assert client.delete(f"/api/comics/{pid}/ideas/{idea['id']}").json()["ok"]
     assert client.delete(f"/api/comics/{pid}/bible/{entry['id']}").json()["ok"]
+
+
+def test_comic_chapter_versions(env):
+    """漫画线对称：版本列表与恢复（恢复摘要）。"""
+    from models import Chapter, ChapterVersion
+
+    client, s, cs = env
+    llm = cs.create_llm("m", "http://127.0.0.1:1/v1", "k", "model-x")
+    cs.create_drawthing("dt", "http://127.0.0.1:1")
+    pid = client.post("/api/comics", json={"name": "版本", "llm_config_id": llm.id}).json()["id"]
+    season_id = client.get(f"/api/comics/{pid}").json()["seasons"][0]["id"]
+    assert client.post(f"/api/comics/{pid}/chapters", json={"season_id": season_id}).json()["ok"]
+    ch = s.query(Chapter).filter(Chapter.project_id == pid, Chapter.index == 0).one()
+    s.add(ChapterVersion(chapter_id=ch.id, ts="08:00", text="旧摘要"))
+    s.commit()
+    versions = client.get(f"/api/comics/{pid}/chapters/0/versions").json()["versions"]
+    assert [v["text"] for v in versions] == ["旧摘要"]
+    assert client.post(f"/api/comics/{pid}/chapters/0/versions/{versions[0]['id']}/restore").json()["ok"]
+    assert client.get(f"/api/comics/{pid}").json()["chapters"][0]["summary"] == "旧摘要"

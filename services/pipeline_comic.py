@@ -34,7 +34,7 @@ from sqlalchemy import func, or_, select
 
 from config_store import ConfigStore
 from i18n import L
-from models import Chapter, DrawThingConfig, LLMConfig, Project, Season
+from models import Chapter, ChapterVersion, DrawThingConfig, LLMConfig, Project, Season
 
 from .agent import (
     ChapterCount,
@@ -1163,6 +1163,7 @@ class ComicPipeline:
             )
             ch = chapters[idx]
             ch.title, ch.summary = title, summary
+            self._snapshot(db, ch, ch.summary)
             db.commit()
             db.refresh(ch)
             if chapter_done_cb:
@@ -1665,6 +1666,17 @@ class ComicPipeline:
         db.commit()
         self._save(db, project)
         return project
+
+    def _snapshot(self, db, ch, text: str) -> None:
+        """章节版本快照：每次保存记一条，仅保留最近 30 条。"""
+        db.add(ChapterVersion(chapter_id=ch.id, ts=_now()[11:16], text=text or ""))
+        for old in (
+            db.query(ChapterVersion)
+            .filter(ChapterVersion.chapter_id == ch.id)
+            .order_by(ChapterVersion.id.desc())
+            .offset(30)
+        ):
+            db.delete(old)
 
     # ---------------- 章节增 / 删 / 排序（季内） ----------------
     def add_chapter(self, db, project: Project, season: Season) -> Chapter:

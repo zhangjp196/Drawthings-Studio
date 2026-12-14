@@ -353,3 +353,26 @@ def test_api_ideas_and_bible(api_env):
     assert client.get(f"{BASE}/{pid}/ideas").json()["ideas"] == []
     assert client.post(f"{BASE}/{pid}/ideas", json={"text": " "}).status_code == 400
     assert client.post(f"{BASE}/{pid}/bible", json={"name": ""}).status_code == 400
+
+
+def test_chapter_versions(api_env):
+    """章节版本历史：季编辑写快照，列表新→旧，恢复回退正文。"""
+    from models import Chapter
+
+    client, s, llm = api_env
+    pid = client.post(BASE, json={"name": "版本", "llm_config_id": llm.id}).json()["id"]
+    season_id = client.get(f"{BASE}/{pid}").json()["seasons"][0]["id"]
+    s.add(Chapter(project_id=pid, season_id=season_id, index=0, title="t", summary="", content="c1"))
+    s.commit()
+    for text in ("c2", "c3"):
+        r = client.patch(
+            f"{BASE}/{pid}/seasons/{season_id}",
+            json={"chapters": [{"title": "t", "summary": "", "content": text}]},
+        )
+        assert r.status_code == 200
+    versions = client.get(f"{BASE}/{pid}/chapters/0/versions").json()["versions"]
+    assert [v["text"] for v in versions] == ["c3", "c2"]
+    first = client.post(f"{BASE}/{pid}/chapters/0/versions/{versions[-1]['id']}/restore").json()
+    assert first["ok"]
+    assert client.get(f"{BASE}/{pid}").json()["chapters"][0]["content"] == "c2"
+    assert client.post(f"{BASE}/{pid}/chapters/0/versions/999999/restore").status_code == 404

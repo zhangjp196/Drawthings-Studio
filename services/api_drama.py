@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from config_store import ConfigStore
 from db import SessionLocal, get_db
 from i18n import L
-from models import BibleEntry, CanvasIdea, Chapter, Project, ProjectJob, Season
+from models import BibleEntry, CanvasIdea, Chapter, ChapterVersion, Project, ProjectJob, Season
 from services import events as E
 from services import jobs, task_manager
 from services.api_common import (
@@ -1278,6 +1278,48 @@ async def chapter_position(request: Request, project_id: str, index: int, db: Se
     ch.y = float(body.get("y") or 0)
     db.commit()
     return {"ok": True, "index": index, "x": ch.x, "y": ch.y}
+
+
+# ---------------- 章节版本历史 ----------------
+
+
+@router.get("/{project_id}/chapters/{index}/versions")
+async def chapter_versions(request: Request, project_id: str, index: int, db: Session = Depends(get_db)):
+    """章节版本历史（新→旧）。"""
+    lang = _lang(request)
+    project = _drama_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    ch = db.query(Chapter).filter(Chapter.project_id == project.id, Chapter.index == index).first()
+    if ch is None:
+        raise HTTPException(status_code=404, detail=L(lang, "章节不存在", "Chapter not found"))
+    versions = (
+        db.query(ChapterVersion)
+        .filter(ChapterVersion.chapter_id == ch.id)
+        .order_by(ChapterVersion.id.desc())
+        .all()
+    )
+    return {"versions": [{"id": v.id, "ts": v.ts or "", "text": v.text or ""} for v in versions]}
+
+
+@router.post("/{project_id}/chapters/{index}/versions/{version_id}/restore")
+async def restore_version(
+    request: Request, project_id: str, index: int, version_id: int, db: Session = Depends(get_db)
+):
+    """章节回退到指定版本（短剧恢复摘要）。"""
+    lang = _lang(request)
+    project = _drama_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    ch = db.query(Chapter).filter(Chapter.project_id == project.id, Chapter.index == index).first()
+    if ch is None:
+        raise HTTPException(status_code=404, detail=L(lang, "章节不存在", "Chapter not found"))
+    v = db.get(ChapterVersion, version_id)
+    if v is None or v.chapter_id != ch.id:
+        raise HTTPException(status_code=404, detail=L(lang, "版本不存在", "Version not found"))
+    ch.summary = v.text or ""
+    db.commit()
+    return {"ok": True, "id": v.id}
 
 
 # ---------------- 灵感便签 / 设定集 ----------------

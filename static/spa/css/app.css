@@ -1119,5 +1119,7 @@ img.ds-picked, video.ds-picked { outline: 2px solid var(--brand); outline-offset
 .mm-dot{position:absolute;width:8px;height:6px;margin:-3px 0 0 -4px;background:var(--el-color-primary);border-radius:2px}
 .mm-idea{position:absolute;width:6px;height:6px;margin:-3px 0 0 -3px;background:var(--el-color-warning);border-radius:50%}
 .mm-view{position:absolute;border:1px solid var(--el-color-info);border-radius:2px}
+.ver-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.25)}
+.ver-text{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .canvas-hud{position:absolute;left:10px;top:8px;font-size:11px;color:var(--el-text-color-secondary);pointer-events:none;display:flex;align-items:center}
 .canvas-hud button{pointer-events:auto;margin-left:8px;border:1px solid var(--el-border-color);border-radius:6px;background:var(--el-bg-color);color:var(--el-text-color-regular);font-size:11px;padding:2px 8px;cursor:pointer}
