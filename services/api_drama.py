@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from config_store import ConfigStore
 from db import SessionLocal, get_db
 from i18n import L
-from models import Chapter, Project, ProjectJob, Season
+from models import BibleEntry, CanvasIdea, Chapter, Project, ProjectJob, Season
 from services import events as E
 from services import jobs, task_manager
 from services.api_common import (
@@ -246,6 +246,8 @@ def project_view(request: Request, project_id: str, db: Session = Depends(get_db
             for s in (db.query(Season).filter(Season.project_id == project.id).order_by(Season.number).all())
         ],
         "chapters": [_chapter_view(c) for c in chapters],
+        "ideas": _ideas_view(db, project.id),
+        "bible": _bible_view(db, project.id),
     }
     data.update(_config_lists(db, project))
     return data
@@ -1276,6 +1278,155 @@ async def chapter_position(request: Request, project_id: str, index: int, db: Se
     ch.y = float(body.get("y") or 0)
     db.commit()
     return {"ok": True, "index": index, "x": ch.x, "y": ch.y}
+
+
+# ---------------- 灵感便签 / 设定集 ----------------
+
+
+def _ideas_view(db: Session, project_id: str):
+    return [
+        {"id": i.id, "x": i.x or 0, "y": i.y or 0, "text": i.text or ""}
+        for i in db.query(CanvasIdea)
+        .filter(CanvasIdea.project_id == project_id)
+        .order_by(CanvasIdea.id)
+        .all()
+    ]
+
+
+def _bible_view(db: Session, project_id: str):
+    return [
+        {"id": b.id, "kind": b.kind or "", "name": b.name or "", "note": b.note or ""}
+        for b in db.query(BibleEntry)
+        .filter(BibleEntry.project_id == project_id)
+        .order_by(BibleEntry.id)
+        .all()
+    ]
+
+
+@router.get("/{project_id}/ideas")
+async def list_ideas(request: Request, project_id: str, db: Session = Depends(get_db)):
+    """画布灵感便签列表。"""
+    lang = _lang(request)
+    project = _drama_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    return {"ideas": _ideas_view(db, project.id)}
+
+
+@router.post("/{project_id}/ideas")
+async def create_idea(request: Request, project_id: str, db: Session = Depends(get_db)):
+    """新建灵感便签（body: {text, x, y}）。"""
+    lang = _lang(request)
+    body = await _json_body(request)
+    project = _drama_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    text = str(body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail=L(lang, "便签内容不能为空", "Idea text required"))
+    idea = CanvasIdea(
+        project_id=project.id, x=float(body.get("x") or 0), y=float(body.get("y") or 0), text=text
+    )
+    db.add(idea)
+    db.commit()
+    return {"ok": True, "id": idea.id, "x": idea.x, "y": idea.y, "text": idea.text}
+
+
+@router.post("/{project_id}/ideas/{idea_id}/position")
+async def idea_position(request: Request, project_id: str, idea_id: int, db: Session = Depends(get_db)):
+    """拖动便签改位置（body: {x, y}）。"""
+    lang = _lang(request)
+    body = await _json_body(request)
+    project = _drama_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    idea = db.get(CanvasIdea, idea_id)
+    if idea is None or idea.project_id != project.id:
+        raise HTTPException(status_code=404, detail=L(lang, "便签不存在", "Idea not found"))
+    idea.x = float(body.get("x") or 0)
+    idea.y = float(body.get("y") or 0)
+    db.commit()
+    return {"ok": True, "id": idea.id, "x": idea.x, "y": idea.y}
+
+
+@router.delete("/{project_id}/ideas/{idea_id}")
+async def delete_idea(request: Request, project_id: str, idea_id: int, db: Session = Depends(get_db)):
+    """删除灵感便签。"""
+    lang = _lang(request)
+    project = _drama_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    idea = db.get(CanvasIdea, idea_id)
+    if idea is None or idea.project_id != project.id:
+        raise HTTPException(status_code=404, detail=L(lang, "便签不存在", "Idea not found"))
+    db.delete(idea)
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/{project_id}/bible")
+async def list_bible(request: Request, project_id: str, db: Session = Depends(get_db)):
+    """设定集列表（人物 / 世界 / 物件）。"""
+    lang = _lang(request)
+    project = _drama_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    return {"bible": _bible_view(db, project.id)}
+
+
+@router.post("/{project_id}/bible")
+async def create_bible(request: Request, project_id: str, db: Session = Depends(get_db)):
+    """新建设定条目（body: {kind, name, note}）。"""
+    lang = _lang(request)
+    body = await _json_body(request)
+    project = _drama_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    name = str(body.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail=L(lang, "条目名称不能为空", "Bible name required"))
+    entry = BibleEntry(
+        project_id=project.id, kind=str(body.get("kind") or ""), name=name, note=str(body.get("note") or "")
+    )
+    db.add(entry)
+    db.commit()
+    return {"ok": True, "id": entry.id, "kind": entry.kind, "name": entry.name, "note": entry.note}
+
+
+@router.post("/{project_id}/bible/{entry_id}")
+async def update_bible(request: Request, project_id: str, entry_id: int, db: Session = Depends(get_db)):
+    """修改设定条目（body: {kind?, name?, note?}）。"""
+    lang = _lang(request)
+    body = await _json_body(request)
+    project = _drama_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    entry = db.get(BibleEntry, entry_id)
+    if entry is None or entry.project_id != project.id:
+        raise HTTPException(status_code=404, detail=L(lang, "条目不存在", "Bible entry not found"))
+    if "kind" in body:
+        entry.kind = str(body.get("kind") or "")
+    if "name" in body:
+        entry.name = str(body.get("name") or "")
+    if "note" in body:
+        entry.note = str(body.get("note") or "")
+    db.commit()
+    return {"ok": True, "id": entry.id, "kind": entry.kind, "name": entry.name, "note": entry.note}
+
+
+@router.delete("/{project_id}/bible/{entry_id}")
+async def delete_bible(request: Request, project_id: str, entry_id: int, db: Session = Depends(get_db)):
+    """删除设定条目。"""
+    lang = _lang(request)
+    project = _drama_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    entry = db.get(BibleEntry, entry_id)
+    if entry is None or entry.project_id != project.id:
+        raise HTTPException(status_code=404, detail=L(lang, "条目不存在", "Bible entry not found"))
+    db.delete(entry)
+    db.commit()
+    return {"ok": True}
 
 
 # ---------------- 封面 / 大纲 ----------------

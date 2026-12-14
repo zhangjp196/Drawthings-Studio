@@ -63,3 +63,19 @@ def test_settings_update_roundtrip(env):
     llm = cs.create_llm("m", "http://127.0.0.1:1/v1", "k", "model-x")
     assert client.put("/api/settings", json={"default_llm_config_id": llm.id}).status_code == 200
     assert llm.id in client.get("/api/settings").text
+
+
+def test_comic_ideas_bible(env):
+    """漫画线对称：便签 / 设定集 CRUD 与详情回传。"""
+    client, s, cs = env
+    llm = cs.create_llm("m", "http://127.0.0.1:1/v1", "k", "model-x")
+    cs.create_drawthing("dt", "http://127.0.0.1:1")  # 漫画创建要求存在 DrawThings 配置
+    pid = client.post("/api/comics", json={"name": "设定", "llm_config_id": llm.id}).json()["id"]
+    idea = client.post(f"/api/comics/{pid}/ideas", json={"text": "反转", "x": 5, "y": 6}).json()
+    assert idea["ok"] and idea["id"]
+    entry = client.post(f"/api/comics/{pid}/bible", json={"kind": "人物", "name": "阿零"}).json()
+    assert entry["ok"] and entry["id"]
+    detail = client.get(f"/api/comics/{pid}").json()
+    assert detail["ideas"][0]["text"] == "反转" and detail["bible"][0]["name"] == "阿零"
+    assert client.delete(f"/api/comics/{pid}/ideas/{idea['id']}").json()["ok"]
+    assert client.delete(f"/api/comics/{pid}/bible/{entry['id']}").json()["ok"]
