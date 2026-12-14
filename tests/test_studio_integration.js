@@ -1,0 +1,79 @@
+// Run with: node --test tests/test_studio_integration.js
+// studio v10 接线锁：index.html 资源顺序 / 壳注册全量子组件 / 画布 Vue Flow 写法 / StUI 单例。
+// （防「漏注册 = 整页空白」「边不渲染」「全局名误用」三类回归。）
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const root = path.resolve(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+
+test('index.html: vue-flow 依赖 + studio 资源按序加载', () => {
+  const s = read('static/spa/index.html');
+  const order = [
+    'vue-flow/style.css',
+    'studio.css',
+    '<script defer src="/static/vendor/vue.global.prod.js">',
+    '<script defer src="/static/vendor/vue-flow/vue-flow-core.iife.js">',
+    'studio-ui.js',
+    'studio-canvas.js',
+    'views/studio.js',
+  ];
+  let prev = -1;
+  for (const k of order) {
+    const i = s.indexOf(k);
+    assert.ok(i > 0, `index.html 缺少 ${k}`);
+    assert.ok(i > prev, `${k} 顺序过前`);
+    prev = i;
+  }
+});
+
+test('壳注册全部子组件（漏一个就整页空白）', () => {
+  const src = read('static/spa/js/views/studio.js');
+  for (const name of ['studio-rail', 'studio-strip', 'studio-canvas', 'studio-sheet', 'studio-zen', 'studio-palette', 'studio-dialog']) {
+    assert.ok(src.includes(`'${name}'`), `studio.js 未注册 ${name}`);
+  }
+  assert.ok(src.includes('Views.studioCanvas'), '壳未引用画布组件');
+});
+
+test('画布：VueFlowCore 局部注册 + Handle + default 边', () => {
+  const src = read('static/spa/js/views/studio-canvas.js');
+  assert.ok(src.includes('VueFlowCore'), '画布未用 vendor 全局');
+  assert.ok(src.includes('components: {') && src.includes('VueFlow: VFC.VueFlow'), 'VueFlow 未局部注册');
+  assert.ok(src.includes('type="target"') && src.includes('type="source"'), '自定义节点缺 Handle');
+  assert.ok(/type: 'default'/.test(src), '边类型应为 default');
+  assert.ok(!/type: 'bezier'/.test(src), 'bezier 类型不存在');
+});
+
+test('StUI 单例：双语 t / 打卡 / 持久化', () => {
+  const src = read('static/spa/js/studio-ui.js');
+  assert.ok(src.includes('window.StUI'), '未挂全局');
+  for (const k of ['function t(', 'addDaily', 'persist', 'fmtT', 'unit']) {
+    assert.ok(src.includes(k), `studio-ui 缺少 ${k}`);
+  }
+});
+
+test('三个后端线对称：存版本路由齐', () => {
+  for (const f of ['services/api_novel.py', 'services/api_comic.py', 'services/api_drama.py']) {
+    const s = read(f);
+    assert.ok(s.includes('async def save_version'), `${f} 缺 save_version`);
+    assert.ok(s.includes('chapters/{index}/versions"'), `${f} 缺路由`);
+  }
+});
+
+test('旧页面深链保留：router 仍挂 project-* 视图', () => {
+  const s = read('static/spa/js/router.js');
+  for (const k of ['projectNovel', 'projectComic', 'projectDrama']) {
+    assert.ok(s.includes(k), `router 丢了 ${k}`);
+  }
+});
+
+test('夹具可编译：preview 引用的视图文件全部存在', () => {
+  const fx = read('prototype/studio-preview.html');
+  const srcs = [...fx.matchAll(/src="(\.\.\/static\/[^"]+)"/g)].map((m) => m[1]);
+  assert.ok(srcs.length >= 8, '夹具脚本数不足');
+  for (const rel of srcs) {
+    assert.ok(fs.existsSync(path.join(root, 'prototype', rel)), `夹具缺文件 ${rel}`);
+  }
+});

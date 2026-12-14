@@ -1,84 +1,127 @@
-// 创作外壳 · ⌘K 检索面板（v10 palette）：当前项目章节 / 灵感 / 设定集条目 + 其它项目（名称匹配）。
-// ↑↓ 移动、Enter 跳转（emit 'jump' {type,id}）；空态 pal.empty。数据来自父级 ctx {detail, projects}。
+// 创作外壳 · ⌘K 检索面板（v10 palette）：节点（章标题）→ 动作（13 项固定）→ 全文（正文命中）→ 项目。
+// ↑↓ 移动高亮、Enter 执行、点击执行；空态「无结果 / No results」；挂载自动聚焦。
+// 契约：props chapters/ideas/bible/projects/line；emits jump({type,id})、action(name)。
 window.Views = window.Views || {};
 
 Views.studioPalette = {
   props: {
-    ctx: { type: Object, default: () => ({}) },
+    chapters: { type: Array, default: () => [] },
+    ideas: { type: Array, default: () => [] },
+    bible: { type: Array, default: () => [] },
+    projects: { type: Array, default: () => [] },
+    line: { type: String, default: 'novel' },
   },
-  emits: ['jump'],
+  emits: ['jump', 'action'],
   template: `
-    <div class="pa-pop">
-      <input ref="inputEl" class="pa-input" type="text" :placeholder="I18N.t('pal.ph')" v-model="q"
-             @keydown.up.prevent="move(-1)" @keydown.down.prevent="move(1)" @keydown.enter.prevent="run()" />
-      <div class="pa-items" v-if="items.length">
-        <div v-for="(it, i) in items" :key="it.type + ':' + it.id" class="pa-it" :class="{ on: i === idx }"
-             @click="runAt(i)" @mouseenter="idx = i">
-          <span class="pa-label">{{ it.label }}</span>
-          <span class="pa-group">{{ it.group }}</span>
+    <div class="st-pal st-on">
+      <input ref="qEl" class="st-q" type="text" v-model="q"
+             :placeholder="T('检索节点 / 动作 / 项目…', 'Search chapters, actions, projects…')"
+             @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="run()" />
+      <div class="st-items">
+        <div v-for="(it, i) in items" :key="i" class="st-it" :class="{ 'st-on': i === idx }"
+             @click="runAt(i)">
+          <span>{{ it.label }}</span>
+          <span class="st-g">{{ it.group }}</span>
+        </div>
+        <div v-if="!items.length" style="color:var(--ink3);text-align:center;padding:20px">
+          {{ T('无结果', 'No results') }}
         </div>
       </div>
-      <div v-else class="pa-empty">{{ I18N.t('pal.empty') }}</div>
     </div>
   `,
   setup(props, { emit }) {
+    const { ref, computed, watch, onMounted, nextTick } = Vue;
+    const T = (zh, en) => StUI.t(zh, en);
     const q = ref('');
     const idx = ref(0);
-    const inputEl = ref(null);
-    const kindLabel = (k) => I18N.t('proj.' + k);
+    const qEl = ref(null);
+
+    // 动作名是壳的动作总线契约，顺序与原型一致；label 参与检索。
+    const ACTIONS = [
+      ['add-chapter', T('落一章', 'Add chapter')],
+      ['add-season', T('加一季', 'Add season')],
+      ['add-idea', T('灵感卡', 'Idea card')],
+      ['gen', T('生成当前', 'Generate current')],
+      ['zen', T('沉浸', 'Zen')],
+      ['export', T('导出', 'Export')],
+      ['tasks', T('工单', 'Tasks')],
+      ['micro', T('微创作', 'Micro')],
+      ['outline', T('大纲', 'Outline')],
+      ['tidy', T('排布', 'Tidy')],
+      ['bible', T('设定集', 'Bible')],
+      ['new', T('新建', 'New')],
+      ['fit', T('适配视图', 'Fit view')],
+    ];
+
+    const kw = computed(() => String(q.value || '').trim().toLowerCase());
+    const hit = (s) => {
+      const k = kw.value;
+      return !k || String(s == null ? '' : s).toLowerCase().includes(k);
+    };
+    const chapterTitle = (c) => String((c && c.title) || '') || T('未命名', 'Untitled');
 
     const items = computed(() => {
-      const kw = String(q.value || '').trim().toLowerCase();
       const out = [];
-      const d = props.ctx && props.ctx.detail;
-      const curId = d && d.project && d.project.id;
-      if (d) {
-        (d.chapters || []).forEach((c) => {
-          const t = String(c.title || '');
-          if (!kw || t.toLowerCase().includes(kw)) {
-            out.push({ type: 'chapter', id: c.index, label: t || I18N.t('common.unnamed'), group: I18N.t('novel.tabChapters') });
-          }
-        });
-        (d.ideas || []).forEach((i) => {
-          const t = String(i.text || '');
-          if (!kw || t.toLowerCase().includes(kw)) {
-            out.push({ type: 'idea', id: i.id, label: t || I18N.t('common.unnamed'), group: I18N.t('sheet.idea') });
-          }
-        });
-        (d.bible || []).forEach((b) => {
-          const t = String(b.name || '');
-          const note = String(b.note || '');
-          if (!kw || t.toLowerCase().includes(kw) || note.toLowerCase().includes(kw)) {
-            out.push({ type: 'entry', id: b.id, label: t + (note ? ' · ' + note : ''), group: I18N.t('sheet.bible') });
-          }
+      const k = kw.value;
+      // 1) 节点：章标题匹配
+      (props.chapters || []).forEach((c) => {
+        if (hit(chapterTitle(c))) out.push({ group: T('节点', 'Node'), label: chapterTitle(c), type: 'chapter', id: c.index });
+      });
+      // 2) 动作：固定 13 项
+      ACTIONS.forEach(([name, label]) => {
+        if (hit(label)) out.push({ group: T('动作', 'Action'), label, action: name });
+      });
+      // 3) 全文：有查询词才扫正文，命中显示上下文片段
+      if (k) {
+        (props.chapters || []).forEach((c) => {
+          const text = String((c && c.content) || '');
+          const i = text.toLowerCase().indexOf(k);
+          if (i < 0) return;
+          out.push({
+            group: T('全文', 'Full text'),
+            label: `${chapterTitle(c)} · ${text.slice(Math.max(0, i - 10), i + 14)}`,
+            type: 'chapter',
+            id: c.index,
+          });
         });
       }
-      ((props.ctx && props.ctx.projects) || []).forEach((p) => {
-        if (p.id === curId) return; // 当前项目已由章节/灵感/设定集覆盖
-        const t = String(p.title || p.origin || '');
-        if (!kw || t.toLowerCase().includes(kw)) {
-          out.push({ type: 'project', id: p.id, label: t || I18N.t('common.unnamed'), group: kindLabel(p.kind) });
-        }
+      // 4) 项目：其它项目标题（壳负责把当前项目排除后传入）
+      (props.projects || []).forEach((p) => {
+        const t = String((p && (p.title || p.origin)) || '') || T('未命名', 'Untitled');
+        if (hit(t)) out.push({ group: T('项目', 'Project'), label: t, type: 'project', id: p.id });
       });
       return out;
     });
 
-    watch(items, () => { idx.value = 0; });
+    watch(q, () => { idx.value = 0; });
+    watch(() => items.value.length, (n) => {
+      if (idx.value > n - 1) idx.value = Math.max(0, n - 1);
+    });
 
     function move(d) {
       const n = items.value.length;
       if (!n) return;
-      idx.value = Math.max(0, Math.min(n - 1, idx.value + d));
+      idx.value = Math.max(0, Math.min(n - 1, idx.value + d)); // 原型是钳制，不循环
     }
-    function runAt(i) { idx.value = i; run(); }
+    function runAt(i) {
+      idx.value = i;
+      run();
+    }
     function run() {
       const it = items.value[idx.value];
       if (!it) return;
-      emit('jump', { type: it.type, id: it.id });
+      if (it.action) emit('action', it.action);
+      else emit('jump', { type: it.type, id: it.id });
     }
 
-    onMounted(() => { try { if (inputEl.value) inputEl.value.focus(); } catch (e) { /* ignore */ } });
+    onMounted(() => {
+      nextTick(() => {
+        try {
+          if (qEl.value) qEl.value.focus();
+        } catch (e) { /* 无头环境忽略 */ }
+      });
+    });
 
-    return { q, idx, items, inputEl, move, run, runAt };
+    return { q, idx, qEl, items, move, run, runAt, T };
   },
 };

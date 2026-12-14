@@ -1,106 +1,125 @@
-// 创作外壳 · 左栏（v10 rail）：品牌 + 时段问候、三线路项目检索四件套、全局动作、打卡条。
-// 数据：/api/comics、/api/dramas、/api/novels 三线各自拉取（AGENTS：三线不合并，仅外壳聚合）；
-// 过滤 / 排序 / 分页（10 条/页）全部在前端 computed 完成，搜索与切换即重置到第 1 页。
+// studio v10 · 左栏（A）：品牌头 + 时段问候、「项目」检索四件套（搜索 / 类型 chip / 排序 / 分页）、
+// 「全局」5 个 frow、底部打卡条。视觉唯一依据 prototype/studio-v10.html 的 .rail（236px），
+// 样式全部来自 studio.css 的 .st-rail 系列（.st-hd/.st-logo/.st-bt/.st-sec/.st-pfilter/.st-pchips/
+// .st-pch/.st-ppager/.st-prow/.st-kt/.st-ft/.st-frow/.st-daily），本组件不新增任何样式。
+// 数据：三线各自拉取（AGENTS：漫画 / 短剧刻意分开，仅外壳聚合），合并补 kind 后在前端过滤 / 排序 / 分页。
+// 打卡：单一来源 StUI.state.daily（壳与各组件都走 StUI.addDaily）；工单角标：window.Tasks.activeCount()。
 window.Views = window.Views || {};
 
 Views.studioRail = {
   props: {
-    selected: { type: String, default: '' },    // 外部传入的当前项目 id（行高亮）
-    dailyGoal: { type: Number, default: 1000 }, // 每日打卡目标字数（localStorage 持久化）
+    // 当前项目 id（壳持有选中态，行卡据此高亮 .st-on）
+    selected: { type: String, default: '' },
   },
-  emits: ['open', 'new', 'tasks', 'micro', 'configs', 'theme'],
+  emits: ['open', 'new', 'tasks', 'micro', 'set', 'theme'],
   template: `
-    <aside class="ru-rail">
-      <div class="ru-hd">
-        <span class="ru-logo">D</span>
-        <span class="ru-bt">Drawthings</span>
-        <span class="ru-greet">{{ greet }}</span>
+    <aside class="st-rail">
+      <div class="st-hd">
+        <div class="st-logo">D</div>
+        <div class="st-bt">Drawthings</div>
+        <span style="margin-left:auto;font-size:11px;color:var(--ink3)">{{ greet }}</span>
       </div>
-      <div class="ru-filter">
-        <input class="ru-q" type="text" :placeholder="I18N.t('rail.search')" v-model="f.q" />
-        <div class="ru-chips">
-          <button type="button" class="ru-chip" :class="{ on: f.kind === 'all' }" @click="pickKind('all')">{{ I18N.t('rail.all') }}</button>
-          <button v-for="k in kinds" :key="k" type="button" class="ru-chip" :class="{ on: f.kind === k }" @click="pickKind(k)">{{ kindLabel(k) }}</button>
+
+      <div class="st-sec">{{ t.projects }}</div>
+      <div class="st-pfilter">
+        <input type="text" :placeholder="t.search" :aria-label="t.search" v-model="f.q" />
+        <div class="st-pchips">
+          <button type="button" class="st-pch" :class="{ 'st-on': f.kind === 'all' }" @click="pickKind('all')">{{ t.all }}</button>
+          <button v-for="k in kinds" :key="k" type="button" class="st-pch" :class="{ 'st-on': f.kind === k }" @click="pickKind(k)">{{ kindLabel(k) }}</button>
         </div>
-        <select class="ru-sort" v-model="f.sort">
-          <option value="recent">{{ I18N.t('rail.recent') }}</option>
-          <option value="name">{{ I18N.t('rail.name') }}</option>
-          <option value="words">{{ I18N.t('rail.words') }}</option>
+        <select v-model="f.sort" :aria-label="t.sort">
+          <option value="recent">{{ t.recent }}</option>
+          <option value="name">{{ t.name }}</option>
+          <option value="words">{{ t.words }}</option>
         </select>
       </div>
-      <div class="ru-list" v-if="rows.length">
-        <div v-for="p in rows" :key="p.id" class="ru-row" :class="{ on: selected === p.id }" @click="open(p)">
-          <button type="button" class="ru-kind" :class="p.kind" @click.stop="pickKind(p.kind)">{{ kindLabel(p.kind) }}</button>
-          <span class="ru-title">{{ p.title || p.origin || I18N.t('common.unnamed') }}</span>
-          <span class="ru-meta">{{ p.chapter_count }} · {{ (p.updated_at || '').slice(0, 10) }}</span>
+
+      <div class="st-plist">
+        <div v-for="p in rows" :key="p.kind + ':' + p.id" class="st-prow" :class="{ 'st-on': selected === p.id }" @click="openRow(p)">
+          <span class="st-kt" :class="p.kind" :title="kindLabel(p.kind)" @click.stop="toggleKind(p.kind)">{{ kindLabel(p.kind) }}</span>
+          <span class="st-t" :title="p.title">{{ rowTitle(p) }}</span>
+          <span class="st-w">{{ wordCount(p) }}</span>
         </div>
+        <div v-if="showEmpty" style="padding:10px 12px;color:var(--ink3);font-size:12px">{{ t.empty }}</div>
       </div>
-      <div class="ru-empty" v-else-if="!loading">{{ I18N.t('proj.empty') }}</div>
-      <div class="ru-pager" v-if="totalPages > 1">
-        <button type="button" :disabled="f.page <= 1" @click="stepPage(-1)">‹</button>
-        <span>{{ f.page }} / {{ totalPages }}</span>
-        <button type="button" :disabled="f.page >= totalPages" @click="stepPage(1)">›</button>
+
+      <div class="st-ppager">
+        <button type="button" :disabled="page <= 1" @click="step(-1)">‹</button>
+        <span>{{ page }} / {{ pages }}</span>
+        <button type="button" :disabled="page >= pages" @click="step(1)">›</button>
       </div>
-      <div class="ru-ft">
-        <div class="ru-new">
-          <button type="button" class="ru-btn" @click="newOpen = !newOpen"><ds-icon name="plus" /><span>{{ I18N.t('rail.new') }}</span></button>
-          <div class="ru-menu" v-if="newOpen">
-            <button v-for="k in kinds" :key="k" type="button" @click="doNew(k)">{{ kindLabel(k) }}</button>
-          </div>
-        </div>
-        <button type="button" class="ru-btn" @click="$emit('tasks')"><ds-icon name="tasks" /><span>{{ I18N.t('rail.tasks') }}</span></button>
-        <button type="button" class="ru-btn" @click="$emit('micro')"><ds-icon name="quick" /><span>{{ I18N.t('rail.micro') }}</span></button>
-        <button type="button" class="ru-btn" @click="$emit('configs')"><ds-icon name="settings" /><span>{{ I18N.t('rail.configs') }}</span></button>
-        <button type="button" class="ru-btn" @click="$emit('theme')"><ds-icon name="moon" /><span>{{ I18N.t('rail.theme') }}</span></button>
+
+      <div class="st-sec">{{ t.global }}</div>
+      <div class="st-ft">
+        <button type="button" class="st-frow" @click="$emit('new')">
+          <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>{{ t.newProject }}
+        </button>
+        <button type="button" class="st-frow" @click="$emit('tasks')">
+          <svg class="ic" viewBox="0 0 16 16"><path d="M5 4h9M5 8h9M5 12h9M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>{{ t.tasks }}<span v-if="running" class="st-b">{{ running }}</span>
+        </button>
+        <button type="button" class="st-frow" @click="$emit('micro')">
+          <svg class="ic" viewBox="0 0 16 16"><path d="M13 10a2 2 0 0 1-2 2H6l-3 2.5V12a2 2 0 0 1-1-1.7V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2z"/></svg>{{ t.micro }}
+        </button>
+        <button type="button" class="st-frow" @click="$emit('set')">
+          <svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4"/></svg>{{ t.settings }}
+        </button>
+        <button type="button" class="st-frow" @click="$emit('theme')">
+          <svg class="ic" viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z"/></svg>{{ t.theme }}
+        </button>
       </div>
-      <div class="ru-daily">
-        <span class="ru-daily-t">{{ I18N.t('rail.checkin') }} {{ daily.chars }} / {{ daily.goal }}</span>
-        <span class="ru-bar"><i :style="{ width: dailyPct + '%' }"></i></span>
-      </div>
+
+      <div class="st-daily">{{ dailyText }}<span class="st-bar"><i :style="{ width: dailyPct + '%' }"></i></span></div>
     </aside>
   `,
   setup(props, { emit }) {
+    // 免构建 UMD：Vue 组合式 API 显式从全局解构（与 studio-canvas.js 同款），不依赖 router.js 的 bare 全局
+    const { ref, reactive, computed, watch, onMounted } = Vue;
+    // 三线并列拉取（漫画 / 短剧刻意分开演进，这里只做展示层聚合，不合并业务）
     const LINES = [
+      ['novel', '/api/novels'],
       ['comic', '/api/comics'],
       ['drama', '/api/dramas'],
-      ['novel', '/api/novels'],
     ];
     const kinds = ['novel', 'comic', 'drama'];
+    const PAGE_SIZE = 10;
+
     const f = reactive({ q: '', kind: 'all', sort: 'recent', page: 1 });
     const projects = ref([]);
     const loading = ref(true);
-    const loadErr = ref('');
-    const selected = ref(props.selected || '');
-    const newOpen = ref(false);
-    const daily = ref({ date: '', chars: 0, streak: 0, goal: props.dailyGoal });
 
-    const kindLabel = (k) => I18N.t('proj.' + k);
-    const wordCount = (p) => Number((p && (p.word_count ?? p.words)) || 0);
+    const t = computed(() => ({
+      projects: StUI.t('项目', 'Projects'),
+      search: StUI.t('搜索项目', 'Search projects'),
+      all: StUI.t('全部', 'All'),
+      recent: StUI.t('最近', 'Recent'),
+      name: StUI.t('名称', 'Name'),
+      words: StUI.t('字数', 'Words'),
+      sort: StUI.t('排序', 'Sort'),
+      empty: StUI.t('无匹配项目', 'No matching projects'),
+      global: StUI.t('全局', 'Global'),
+      newProject: StUI.t('新建项目', 'New project'),
+      tasks: StUI.t('工单', 'Tasks'),
+      micro: StUI.t('微创作', 'Micro'),
+      settings: StUI.t('设置', 'Settings'),
+      theme: StUI.t('夜 / 昼', 'Night / Day'),
+      unnamed: StUI.t('未命名', 'Untitled'),
+    }));
 
-    // 按时段问候（无 i18n 键，外壳内双语小字典；I18N.isEn 读取语言 ref，切换语言即刷新）。
-    const GREET = {
-      zh: ['夜深了，记得休息', '早安，今天也写一点', '下午好，继续写', '晚上好，写一段也好'],
-      en: ['Late night — take care', 'Good morning — write a bit', 'Good afternoon — keep writing', 'Good evening — write a line'],
-    };
-    const greet = computed(() => {
-      const h = new Date().getHours();
-      const i = h < 6 ? 0 : h < 12 ? 1 : h < 18 ? 2 : 3;
-      return (I18N.isEn() ? GREET.en : GREET.zh)[i];
-    });
+    const wordCount = (p) => Number((p && p.word_count) || 0);
+    const rowTitle = (p) => (p && (p.title || p.origin)) || t.value.unnamed;
+    const kindLabel = (k) => StUI.kindLabel(k);
 
+    // 三线并行；单线失败不拖垮整栏（老项目可能只在一条线上）
     async function load() {
       loading.value = true;
-      loadErr.value = '';
       try {
-        const qs = new URLSearchParams({ page: 1, size: 100, sort: 'active' });
-        const res = await Promise.all(LINES.map(([, url]) => API.get(url + '?' + qs)));
+        const res = await Promise.all(LINES.map(([, u]) => API.get(u + '?size=100&sort=desc').catch(() => null)));
         const all = [];
         res.forEach((r, i) => {
-          ((r && r.projects) || []).forEach((p) => all.push({ ...p, kind: LINES[i][0] }));
+          ((r && r.projects) || []).forEach((p) => all.push({ ...p, kind: p.kind || LINES[i][0] }));
         });
         projects.value = all;
       } catch (e) {
-        loadErr.value = (e && e.message) || 'error';
         projects.value = [];
       } finally {
         loading.value = false;
@@ -109,77 +128,60 @@ Views.studioRail = {
 
     const list = computed(() => {
       const q = String(f.q || '').trim().toLowerCase();
-      let arr = projects.value;
-      if (f.kind !== 'all') arr = arr.filter((p) => p.kind === f.kind);
-      if (q) arr = arr.filter((p) => String(p.title || '').toLowerCase().includes(q));
+      let arr = projects.value.filter((p) => f.kind === 'all' || p.kind === f.kind);
+      if (q) arr = arr.filter((p) => rowTitle(p).toLowerCase().includes(q));
       arr = arr.slice();
-      if (f.sort === 'name') arr.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'zh'));
+      if (f.sort === 'name') arr.sort((a, b) => rowTitle(a).localeCompare(rowTitle(b), 'zh'));
       else if (f.sort === 'words') arr.sort((a, b) => wordCount(b) - wordCount(a));
+      // recent：三线各自 desc 合并后按 updated_at 全局倒序
       else arr.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
       return arr;
     });
-    const totalPages = computed(() => Math.max(1, Math.ceil(list.value.length / 10)));
-    const rows = computed(() => {
-      const page = Math.min(Math.max(1, f.page), totalPages.value);
-      return list.value.slice((page - 1) * 10, page * 10);
-    });
+    const pages = computed(() => Math.max(1, Math.ceil(list.value.length / PAGE_SIZE)));
+    const page = computed(() => Math.min(Math.max(1, f.page), pages.value));
+    const rows = computed(() => list.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE));
+    // 空态只在加载完成后出现（原型：无匹配项目）
+    const showEmpty = computed(() => !rows.value.length && !loading.value);
 
+    // 条件变化回第 1 页（排序也回，与原型一致）
     watch(() => [f.q, f.kind, f.sort], () => { f.page = 1; });
-    watch(() => props.selected, (v) => { if (v) selected.value = v; });
 
-    function stepPage(d) {
-      f.page = Math.min(Math.max(1, f.page + d), totalPages.value);
+    function step(d) {
+      f.page = Math.min(Math.max(1, page.value + d), pages.value);
     }
     function pickKind(k) { f.kind = k; }
-    function open(p) {
-      selected.value = p.id;
-      emit('open', { line: p.kind, id: p.id });
-    }
-    function doNew(kind) {
-      newOpen.value = false;
-      emit('new', { kind });
-    }
+    // 行卡类型 chip：点当前类型回到「全部」，其余切到该类型（原型行为）
+    function toggleKind(k) { f.kind = f.kind === k ? 'all' : k; }
+    function openRow(p) { emit('open', { line: p.kind, id: p.id }); }
 
-    // 打卡条：当日字数存 localStorage（跨天清零，连续天数 +1）。
-    const DAILY_KEY = 'ds-studio-daily';
-    function today() {
-      const d = new Date();
-      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    }
-    function loadDaily() {
-      try {
-        const raw = localStorage.getItem(DAILY_KEY);
-        if (raw) daily.value = Object.assign({ date: '', chars: 0, streak: 0, goal: props.dailyGoal }, JSON.parse(raw));
-      } catch (e) { /* 存储不可用时用默认值 */ }
-      if (daily.value.date !== today()) {
-        daily.value.date = today();
-        daily.value.chars = 0;
-        persistDaily();
-      }
-    }
-    function persistDaily() {
-      try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily.value)); } catch (e) { /* ignore */ }
-    }
+    // 打卡条：单一来源 StUI.state.daily（chars/streak/goal），目标缺省回落到 cfg.dailyGoal
+    const daily = computed(() => StUI.state.daily);
+    const dailyGoal = computed(() => Number(daily.value.goal || StUI.state.cfg.dailyGoal) || 1000);
+    const dailyPct = computed(() => Math.min(100, Math.round(((daily.value.chars || 0) / dailyGoal.value) * 100)));
+    const dailyText = computed(() =>
+      StUI.t(
+        `今日 +${daily.value.chars || 0} 字 · 连写 ${daily.value.streak || 0} 天`,
+        `Today +${daily.value.chars || 0} words · ${daily.value.streak || 0}-day streak`,
+      ),
+    );
+    const greet = computed(() => StUI.greet());
+
+    // 工单角标：Tasks.runningIds 是 Vue.reactive(Set)，computed 内读取 size 即响应式
+    const running = computed(() => (window.Tasks && Tasks.activeCount ? Tasks.activeCount() : 0));
+
+    // 兼容壳（studio.js 当前仍调用 railRef.addChars(delta)）：统一记账交给 StUI.addDaily
     function addChars(n) {
-      n = Math.max(0, Number(n) || 0);
-      if (!n) return;
-      if (daily.value.date !== today()) {
-        daily.value.date = today();
-        daily.value.chars = n;
-        daily.value.streak += 1;
-      } else {
-        daily.value.chars += n;
-      }
-      persistDaily();
+      if (StUI && StUI.addDaily) StUI.addDaily(n);
     }
-    const dailyPct = computed(() => Math.min(100, Math.round((daily.value.chars / Math.max(1, daily.value.goal)) * 100)));
 
-    onMounted(() => { load(); loadDaily(); });
+    onMounted(load);
 
     return {
-      f, projects, loading, loadErr, selected, newOpen, daily, dailyPct,
-      kinds, list, totalPages, rows, greet, kindLabel, wordCount,
-      load, stepPage, pickKind, open, doNew, addChars,
+      f, projects, loading, kinds, t,
+      list, pages, page, rows, showEmpty,
+      step, pickKind, toggleKind, openRow, kindLabel, wordCount, rowTitle,
+      daily, dailyGoal, dailyPct, dailyText, greet, running,
+      load, reload: load, addChars,
     };
   },
 };

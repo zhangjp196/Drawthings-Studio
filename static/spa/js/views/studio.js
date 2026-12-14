@@ -1,307 +1,423 @@
-// studio 壳：v10 布局（左栏 rail + 顶条 strip + 画布 stage + 右 sheet + 沉浸/⌘K）。
-// 路由 '/' 进本壳；旧项目页（/novel/:id 等）保留为深链与重活入口。
+// studio v10 壳：左栏 rail + 顶条 strip + Vue Flow 画布 + 右 sheet + 沉浸/⌘K/弹窗 + toast。
+// 数据层：三线统一（novels/comics/dramas），旧项目页保留为深链。
 window.Views = window.Views || {};
 Views.studio = {
   components: {
     'studio-rail': Views.studioRail,
     'studio-strip': Views.studioStrip,
-    'studio-palette': Views.studioPalette,
-    'studio-zen': Views.zenOverlay,
+    'studio-canvas': Views.studioCanvas,
     'studio-sheet': Views.studioSheet,
+    'studio-zen': Views.zenOverlay || Views.studioZen,
+    'studio-palette': Views.studioPalette,
+    'studio-dialog': Views.studioDialog,
   },
   template: `
-    <div class="studio-shell">
+    <div class="st-app">
       <studio-rail ref="railRef" :selected="sel.id" @open="openProject" @new="newProject" @tasks="openSheet('tasks')"
-        @micro="go('/micro')" @configs="go('/configs')" @theme="cycleTheme" />
-      <div class="studio-main">
-        <studio-strip v-if="detail" :project="proj" :detail="detail"
-          @add-chapter="addChapter" @idea="addIdea" @zen="openZen" @palette="palOpen = true" />
-        <canvas-board v-if="detail" ref="board" :chapters="chapters" :ideas="ideas" :seasons="seasons"
-          @open="openChapter($event.chapter)" @idea-edit="openIdea($event.idea)" @season-rename="renameSeason" @tidy="tidy"
-          @position="savePos" @idea-add="addIdeaAt" @idea-move="moveIdea" @idea-del="delIdea" />
-        <div v-else class="studio-blank"><span>{{ I18N.t('sheet.empty') }}</span></div>
+        @micro="openSheet('micro')" @set="openSheet('set')" @theme="toggleNight" />
+      <div class="st-col">
+        <studio-strip v-if="project" :project="project" :detail="detail" :line="sel.line"
+          @add-chapter="addChapter" @add-idea="addIdea" @palette="palOpen = true"
+          @zen="openZen(null)" @new="newProject" />
+        <studio-canvas ref="canvasRef"
+          :line="sel.line" :project="project" :chapters="chapters" :seasons="seasons" :ideas="ideas"
+          :selected="sheetChapter ? sheetChapter.index : -1"
+          @open="openChapter" @idea-edit="toggleIdea" @season-rename="renameSeason"
+          @move="savePos" @idea-move="moveIdea" @tidy="tidy"
+          @bible="openSheet('bible')" @export="openSheet('export')" @delete-project="delProject"
+          @add-chapter="addChapter" @outline="outline" />
+        <studio-sheet v-if="sheetMode" :mode="sheetMode" :chapter="sheetChapter" :project="project"
+          :line="sel.line" :seasons="seasons" :chapters="chapters" :ideas="ideas" :idea="curIdea" :bible="bible"
+          @close="closeSheet" @mutated="load" @zen="openZen" @gen="gen" @review="review" />
       </div>
-      <studio-sheet :mode="sheetMode" :ctx="ctx" :chapter="sheetChapter" :idea="sheetIdea" :entry="sheetEntry"
-        @close="closeSheet" @mutated="load" />
-      <studio-zen v-if="zenChapter" :chapter="zenChapter" @save="saveZen" @close="zenChapter = null" />
-      <studio-palette v-if="palOpen" :ctx="ctx" @jump="paletteJump" />
+
+      <div v-if="palOpen" class="st-mask st-on" @click="palOpen = false"></div>
+      <studio-zen ref="zenRef" v-if="zenChapter" :chapter="zenChapter" @save="saveZen" @close="zenChapter = null" />
+      <studio-palette v-if="palOpen" :chapters="chapters" :ideas="ideas" :bible="bible" :projects="projects"
+        :line="sel.line" @jump="paletteJump" @action="paletteAction" />
+      <studio-dialog v-if="dlg" :kind="dlg.kind" :payload="dlg.payload"
+        @done="dlgDone" @close="dlg = null" />
+
+      <div class="st-toasts">
+        <div v-for="t in StUI.state.toasts" :key="t.id" class="st-toast" :class="t.cls ? 'st-' + t.cls : ''">{{ t.msg }}</div>
+      </div>
     </div>
   `,
   setup() {
-    const url = (line) => ({ novel: '/api/novels', comic: '/api/comics', drama: '/api/dramas' })[line];
+    const { ref, computed, onMounted, onBeforeUnmount, nextTick } = Vue;
+    const StUI = window.StUI;
+    const T = StUI.t;
+    const base = (line) => ({ novel: '/api/novels', comic: '/api/comics', drama: '/api/dramas' }[line] || '/api/novels');
+
     const sel = ref(readSel());
     const detail = ref(null);
+    const projects = ref([]);
     const sheetMode = ref('');
+    const railRef = ref(null);
+    const canvasRef = ref(null);
+    const zenRef = ref(null);
+    const reloadRail = () => { const el = railRef.value; if (el && el.reload) el.reload(); };
     const sheetChapter = ref(null);
-    const sheetIdea = ref(null);
-    const sheetEntry = ref(null);
+    const curIdea = ref(null);
     const zenChapter = ref(null);
     const palOpen = ref(false);
-    const board = ref(null);
-
-    const proj = computed(() => (detail.value ? detail.value.project || detail.value : null));
-    const chapters = computed(() => (detail.value ? detail.value.chapters || [] : []));
-    const ideas = computed(() => (detail.value ? detail.value.ideas || [] : []));
-    const seasons = computed(() => (detail.value ? detail.value.seasons || [] : []));
-    const projects = ref([]);
-    const railRef = ref(null);
-    // 打卡联动：load 前后对比各章正文长度，增量累加进左栏打卡（只计已有章，新建章不计）
-    const contentKey = (c) => `${c.season_id}:${c.index}`;
-    const snapLens = () => {
-      const m = {};
-      (detail.value ? detail.value.chapters || [] : []).forEach((c) => { m[contentKey(c)] = (c.content || '').length; });
-      return m;
-    };
-    const ctx = computed(() => ({
-      line: sel.value.line,
-      project: proj.value,
-      detail: detail.value,
-      projects: projects.value,
-    }));
+    const dlg = ref(null);
 
     function readSel() {
       try {
-        return JSON.parse(localStorage.getItem('studio.sel') || 'null') || { line: 'novel', id: '' };
-      } catch (e) {
-        return { line: 'novel', id: '' };
-      }
+        const s = JSON.parse(localStorage.getItem('studio.sel') || 'null');
+        if (s && s.line && s.id) return s;
+      } catch (e) { /* 忽略 */ }
+      return { line: 'novel', id: '' };
     }
-    async function load() {
-      if (!sel.value.id) {
-        detail.value = null;
-        return;
-      }
-      const before = snapLens();
-      try {
-        detail.value = await API.get(`${url(sel.value.line)}/${sel.value.id}`);
-        let delta = 0;
-        (detail.value ? detail.value.chapters || [] : []).forEach((c) => {
-          const k = contentKey(c);
-          if (k in before) delta += Math.max(0, (c.content || '').length - before[k]);
-        });
-        if (delta > 0 && railRef.value) railRef.value.addChars(delta);
-      } catch (e) {
-        detail.value = null;
-        ElementPlus.ElMessage.error(e.message);
-      }
+    function writeSel() {
+      try { localStorage.setItem('studio.sel', JSON.stringify(sel.value)); } catch (e) { /* 忽略 */ }
     }
+
+    const project = computed(() => (detail.value ? detail.value.project || null : null));
+    const chapters = computed(() => (detail.value ? detail.value.chapters || [] : []));
+    const seasons = computed(() => (detail.value ? detail.value.seasons || [] : []));
+    const ideas = computed(() => (detail.value ? detail.value.ideas || [] : []));
+    const bible = computed(() => (detail.value ? detail.value.bible || [] : []));
+
     async function loadProjects() {
       const lines = [['novel', '/api/novels'], ['comic', '/api/comics'], ['drama', '/api/dramas']];
       const all = [];
       for (const [line, u] of lines) {
         try {
-          const r = await API.get(u);
-          ((r && r.projects) || []).forEach((p) => all.push({ ...p, kind: line }));
+          const r = await API.get(`${u}?size=100`);
+          ((r && r.projects) || []).forEach((p) => all.push(Object.assign({}, p, { kind: line, line })));
         } catch (e) { /* 单线失败不阻塞壳 */ }
       }
       projects.value = all;
     }
-    function go(path) {
-      window.router.push(path);
-    }
-    function openProject(p) {
-      sel.value = { line: p.line, id: p.id };
+
+    async function load() {
+      if (!sel.value.id) { detail.value = null; return; }
+      const before = {};
+      chapters.value.forEach((c) => { before[c.season_id + ':' + c.index] = (c.content || '').length; });
       try {
-        localStorage.setItem('studio.sel', JSON.stringify(sel.value));
-      } catch (e) { /* 隐私模式忽略 */ }
+        detail.value = await API.get(`${base(sel.value.line)}/${sel.value.id}`);
+        let delta = 0;
+        (detail.value.chapters || []).forEach((c) => {
+          const k = c.season_id + ':' + c.index;
+          if (k in before) delta += Math.max(0, (c.content || '').length - before[k]);
+        });
+        if (delta > 0) StUI.addDaily(delta);
+        // 生成中的章：状态从 running 回来时清掉进度环
+        Object.keys(StUI.state.gen).forEach((k) => {
+          const idx = +String(k).replace('ch:', '');
+          const c = (detail.value.chapters || []).find((x) => x.index === idx);
+          if (!c || (c.status !== 'running' && c.status !== 'gen')) delete StUI.state.gen[k];
+        });
+      } catch (e) {
+        detail.value = null;
+        StUI.toast(e.message);
+      }
+    }
+
+    async function boot() {
+      await loadProjects();
+      if (!sel.value.id && projects.value.length) {
+        const first = projects.value[0];
+        sel.value = { line: first.line, id: first.id };
+        writeSel();
+      }
+      await load();
+    }
+
+    function openProject(p) {
+      sel.value = { line: p.line || p.kind, id: p.id };
+      writeSel();
       closeSheet();
       zenChapter.value = null;
+      detail.value = null;
       load();
     }
-    function newProject(kind) {
-      go('/new/' + kind);
-    }
-    function cycleTheme() {
-      const order = ['light', 'dark', 'system'];
-      Theme.set(order[(order.indexOf(Theme.current()) + 1) % order.length]);
-    }
-    function openSheet(mode, ch, idea, entry) {
+
+    // ---- sheet / zen / palette / dialog ----
+    function openSheet(mode, ch) {
       sheetMode.value = mode;
-      sheetChapter.value = ch || null;
-      sheetIdea.value = idea || null;
-      sheetEntry.value = entry || null;
+      sheetChapter.value = ch || sheetChapter.value;
     }
-    function closeSheet() {
-      sheetMode.value = '';
-      sheetChapter.value = null;
-      sheetIdea.value = null;
-      sheetEntry.value = null;
+    function closeSheet() { sheetMode.value = ''; sheetChapter.value = null; }
+    function openChapter(c) { if (c) { sheetChapter.value = c; curIdea.value = null; sheetMode.value = 'edit'; } }
+    function toggleIdea(i) { openIdea(i); }
+    function openIdea(i) { sheetMode.value = 'idea'; sheetChapter.value = null; curIdea.value = i || null; }
+
+    function openZen(ch) {
+      const c = ch || sheetChapter.value || chapters.value[0];
+      if (!c) { StUI.toast(T('没有可写的' + StUI.unit(sel.value.line, 'chapter'), 'No chapter to write')); return; }
+      zenChapter.value = c;
     }
-    function openChapter(ch) {
-      openSheet('edit', ch);
+    async function saveZen(patch) {
+      const c = zenChapter.value;
+      zenChapter.value = null;
+      if (c && patch) await saveChapterText(c, patch);
     }
-    function openIdea(i) {
-      openSheet('idea', null, i);
-    }
-    async function renameSeason(p) {
-      try {
-        await API.patch(`${url(sel.value.line)}/${sel.value.id}/seasons/${p.season_id}`, { title: p.name });
-        await load();
-      } catch (e) {
-        ElementPlus.ElMessage.error(e.message);
+
+    function newProject() { dlg.value = { kind: 'new', payload: {} }; }
+
+    async function dlgDone(v) {
+      const d = dlg.value;
+      dlg.value = null;
+      const kind = d && d.kind;
+      const payload = (d && d.payload) || {};
+      if (kind === 'new' && v) {
+        try {
+          const r = await API.post(base(v.kind), { title: v.title || T('未命名', 'Untitled'), origin: v.origin || '' });
+          await loadProjects();
+          reloadRail();
+          const id = (r && (r.id || (r.project && r.project.id))) || '';
+          if (id) { openProject({ line: v.kind, id }); }
+          StUI.toast(T('已创建', 'Created'), 'ok');
+        } catch (e) { StUI.toast(e.message); }
+      } else if (kind === 'note') {
+        StUI.state.tomorrow = v || '';
+        StUI.persist();
+        StUI.toast(T('已留下', 'Saved'), 'ok');
+      } else if (kind === 'rename' && v) {
+        if (payload.season) await patchSeason(payload.season.id, { title: v });
+      } else if (kind === 'confirm' && v) {
+        if (typeof payload.run === 'function') await payload.run();
       }
+    }
+
+    // ---- 章节写操作 ----
+    async function patchSeason(sid, body) {
+      try {
+        await API.patch(`${base(sel.value.line)}/${sel.value.id}/seasons/${sid}`, body);
+        await load();
+      } catch (e) { StUI.toast(e.message); }
+    }
+    async function saveChapterText(c, patch) {
+      const ord = chapters.value.filter((x) => x.season_id === c.season_id).sort((a, b) => a.index - b.index);
+      const list = ord.map((x) => {
+        const merged = x.index === c.index ? Object.assign({}, x, patch) : x;
+        if (sel.value.line === 'novel') {
+          return { title: merged.title || '', summary: merged.summary || '', content: merged.content || '' };
+        }
+        return { title: merged.title || '', summary: merged.summary || '' };
+      });
+      await patchSeason(c.season_id, { chapters: list });
+      if (sel.value.line !== 'novel' && patch.content != null) {
+        try {
+          await API.post(`${base(sel.value.line)}/${sel.value.id}/edit/${c.index}`,
+            { season_id: c.season_id, prompt: patch.content });
+          await load();
+        } catch (e) { StUI.toast(e.message); }
+      }
+    }
+    async function addChapter() {
+      if (!sel.value.id) return;
+      const sid = seasons.value.length ? seasons.value[seasons.value.length - 1].id : '';
+      try {
+        await API.post(`${base(sel.value.line)}/${sel.value.id}/chapters`, { season_id: sid });
+        await load();
+        StUI.toast(T('已落一笔', 'Chapter added'), 'ok');
+      } catch (e) { StUI.toast(e.message); }
+    }
+    async function addIdea() {
+      try {
+        await API.post(`${base(sel.value.line)}/${sel.value.id}/ideas`,
+          { text: T('新灵感…', 'New idea…'), x: 760, y: 120 });
+        await load();
+      } catch (e) { StUI.toast(e.message); }
+    }
+    async function savePos(p) {
+      try {
+        await API.post(`${base(sel.value.line)}/${sel.value.id}/chapters/${p.index}/position`, { x: p.x, y: p.y });
+        const c = chapters.value.find((x) => x.index === p.index);
+        if (c) { c.x = p.x; c.y = p.y; }
+      } catch (e) { StUI.toast(e.message); }
+    }
+    async function moveIdea(p) {
+      try {
+        await API.post(`${base(sel.value.line)}/${sel.value.id}/ideas/${p.id}/position`, { x: p.x, y: p.y });
+        const d = ideas.value.find((x) => x.id === p.id);
+        if (d) { d.x = p.x; d.y = p.y; }
+      } catch (e) { StUI.toast(e.message); }
+    }
+    async function renameSeason(s) {
+      dlg.value = { kind: 'rename', payload: { season: s, name: s.title } };
     }
     async function tidy() {
       const jobs = [];
       seasons.value.forEach((s, si) => {
-        chapters.value
-          .filter((c) => c.season_id === s.id)
-          .sort((a, b) => a.index - b.index)
+        chapters.value.filter((c) => c.season_id === s.id).sort((a, b) => a.index - b.index)
           .forEach((c, ci) => {
-            const x = si * 430 + 70;
-            const y = ci * 132 + 80;
-            if (c.x !== x || c.y !== y) jobs.push(API.post(`${url(sel.value.line)}/${sel.value.id}/chapters/${c.index}/position`, { x, y }));
+            const x = si * 430 + 70 + Math.floor(ci / 8) * 210;
+            const y = (ci % 8) * 132 + 80;
+            if (c.x !== x || c.y !== y) {
+              jobs.push(API.post(`${base(sel.value.line)}/${sel.value.id}/chapters/${c.index}/position`, { x, y }));
+            }
           });
       });
       try {
         await Promise.all(jobs);
         await load();
-        ElementPlus.ElMessage.success(I18N.t('canvas.tidied'));
-      } catch (e) {
-        ElementPlus.ElMessage.error(e.message);
-      }
+        StUI.toast(T('已排布', 'Tidied'), 'ok');
+      } catch (e) { StUI.toast(e.message); }
     }
-    async function savePos(p) {
+
+    // ---- 大纲 / 生成 / 评审 ----
+    async function outline() {
+      if (!seasons.value.length) { StUI.toast(T('先建一季', 'Create a season first')); return; }
+      const sid = seasons.value[0].id;
       try {
-        await API.post(`${url(sel.value.line)}/${sel.value.id}/chapters/${p.index}/position`, { x: p.x, y: p.y });
-      } catch (e) {
-        ElementPlus.ElMessage.error(e.message);
-      }
+        if (sel.value.line === 'novel') {
+          await API.post(`${base('novel')}/${sel.value.id}/action`,
+            { step: 'chapters', season_id: sid, count_min: 4, count_max: 6 }, 180000);
+          StUI.toast(T('大纲已生成', 'Outline generated'), 'ok');
+        } else {
+          StUI.toast(T('漫画/短剧请在规划里生成大纲', 'Use the plan dialog for comic / short'), '');
+          window.router.push(`/${sel.value.line}/${sel.value.id}`);
+          return;
+        }
+        await load();
+      } catch (e) { StUI.toast(e.message); }
     }
-    async function addIdea() {
+
+    async function gen(payload) {
+      const c = payload && payload.chapter;
+      if (!c) return;
+      const kind = (payload.kind || 'generate');
+      const key = 'ch:' + c.index;
+      StUI.state.gen[key] = 0;
+      let pct = 0;
+      const timer = setInterval(() => {                     // 无细粒度进度时给个匀速观感
+        pct = Math.min(90, pct + 3);
+        if (StUI.state.gen[key] != null && StUI.state.gen[key] < 90) StUI.state.gen[key] = pct;
+      }, 400);
       try {
-        const r = await API.post(`${url(sel.value.line)}/${sel.value.id}/ideas`, {
-          text: '',
-          x: 260 + Math.round(Math.random() * 60),
-          y: 180 + Math.round(Math.random() * 60),
+        const url = `${base(sel.value.line)}/${sel.value.id}/tasks`;
+        const body = { step: 'generate', season_id: c.season_id, indices: [c.index], mode: kind };
+        await window.Tasks.run(url, body, {
+          onEvent: (ev) => {
+            if (!ev || !ev.data) return;
+            const d = ev.data;
+            const p = d.pct != null ? d.pct : (d.progress != null ? d.progress : null);
+            if (p != null) StUI.state.gen[key] = Math.max(1, Math.min(99, Math.round(p)));
+          },
         });
+        StUI.toast(T('已成：', 'Done: ') + (c.title || ''), 'ok');
+      } catch (e) {
+        StUI.toast(e.message);
+      } finally {
+        clearInterval(timer);
+        delete StUI.state.gen[key];
         await load();
-        openSheet('idea', null, r);
-      } catch (e) {
-        ElementPlus.ElMessage.error(e.message);
       }
     }
-    async function addIdeaAt(i) {
+
+    async function review(c) {
+      if (!c) return;
+      if (sel.value.line === 'novel') { StUI.toast(T('小说线暂无自动评审', 'No auto review on the novel line')); return; }
       try {
-        await API.post(`${url(sel.value.line)}/${sel.value.id}/ideas`, { text: i.text, x: i.x, y: i.y });
+        StUI.toast(T('评审中…', 'Reviewing…'));
+        await API.post(`${base(sel.value.line)}/${sel.value.id}/chapters/${c.index}/score`, {}, 300000);
         await load();
-      } catch (e) {
-        ElementPlus.ElMessage.error(e.message);
-      }
+        StUI.toast(T('评审完成', 'Review done'), 'ok');
+      } catch (e) { StUI.toast(e.message); }
     }
-    async function moveIdea(p) {
-      const it = ideas.value.find((i) => i.id === p.id);
-      if (it) {
-        it.x = p.x;
-        it.y = p.y;
-      }
-      try {
-        await API.post(`${url(sel.value.line)}/${sel.value.id}/ideas/${p.id}/position`, { x: p.x, y: p.y });
-      } catch (e) {
-        ElementPlus.ElMessage.error(e.message);
-      }
+
+    async function delProject() {
+      dlg.value = {
+        kind: 'confirm',
+        payload: {
+          title: T('删除项目', 'Delete project'),
+          text: T(`删除「${project.value ? project.value.title : ''}」？章节一并丢弃。`,
+            'Delete this project and all its chapters?'),
+          danger: true,
+          run: async () => {
+            try {
+              await API.post(`${base(sel.value.line)}/${sel.value.id}/delete`, {});
+              await loadProjects();
+              reloadRail();
+              const first = projects.value[0];
+              if (first) { openProject(first); } else { sel.value = { line: 'novel', id: '' }; detail.value = null; }
+              StUI.toast(T('已删除', 'Deleted'), 'ok');
+            } catch (e) { StUI.toast(e.message); }
+          },
+        },
+      };
     }
-    async function delIdea(i) {
-      try {
-        await API.del(`${url(sel.value.line)}/${sel.value.id}/ideas/${i.id}`);
-        await load();
-      } catch (e) {
-        ElementPlus.ElMessage.error(e.message);
-      }
-    }
-    async function addChapter() {
-      if (sel.value.line === 'novel') {
-        ElementPlus.ElMessage.info(I18N.t('common.usePlan'));
-        return;
-      }
-      const sid = seasons.value.length ? seasons.value[seasons.value.length - 1].id : '';
-      try {
-        await API.post(`${url(sel.value.line)}/${sel.value.id}/chapters`, { season_id: sid });
-        await load();
-      } catch (e) {
-        ElementPlus.ElMessage.error(e.message);
-      }
-    }
-    // 章节手改：整季 chapters 按季内序号对账（与项目页同款路由）
-    async function saveChapter(ch, patch) {
-      const sid = ch.season_id;
-      const ord = chapters.value.filter((c) => c.season_id === sid).sort((a, b) => a.index - b.index);
-      const pos = ord.findIndex((c) => c.index === ch.index);
-      if (pos < 0) return;
-      const merged = Object.assign({}, ord[pos], patch);
-      const list = ord.map((c, i) =>
-        sel.value.line === 'novel'
-          ? { title: (i === pos ? merged : c).title || '', summary: (i === pos ? merged : c).summary || '', content: (i === pos ? merged : c).content || '' }
-          : { title: (i === pos ? merged : c).title || '', summary: (i === pos ? merged : c).summary || '' },
-      );
-      try {
-        await API.patch(`${url(sel.value.line)}/${sel.value.id}/seasons/${sid}`, { chapters: list });
-        await load();
-      } catch (e) {
-        ElementPlus.ElMessage.error(e.message);
-      }
-    }
-    function openZen() {
-      const ch = sheetChapter.value || chapters.value[0] || null;
-      if (!ch) {
-        ElementPlus.ElMessage.info(I18N.t('sheet.empty'));
-        return;
-      }
-      zenChapter.value = ch;
-    }
-    async function saveZen(patch) {
-      const ch = zenChapter.value;
-      zenChapter.value = null;
-      if (ch) await saveChapter(ch, patch);
-    }
+
+    // ---- ⌘K / 动作分发 ----
     function paletteJump(j) {
       palOpen.value = false;
+      if (!j) return;
       if (j.type === 'project') {
         const p = projects.value.find((x) => x.id === j.id);
-        openProject({ line: p ? p.kind : sel.value.line, id: j.id });
-        return;
-      }
-      if (j.type === 'chapter') {
-        const ch = chapters.value.find((c) => c.index === j.id);
-        if (ch) openSheet('edit', ch);
-        return;
-      }
-      if (j.type === 'idea') {
-        const it = ideas.value.find((i) => i.id === j.id);
-        if (it) openSheet('idea', null, it);
-        return;
-      }
-      if (j.type === 'entry') {
-        const en = (detail.value && detail.value.bible) || [];
-        const it = en.find((x) => x.id === j.id);
-        if (it) openSheet('bible', null, null, it);
+        if (p) openProject(p);
+      } else if (j.type === 'chapter') {
+        const c = chapters.value.find((x) => x.index === j.id);
+        if (c) openChapter(c);
+      } else if (j.type === 'idea') {
+        const d = ideas.value.find((x) => x.id === j.id);
+        if (d) openIdea(d);
+      } else if (j.type === 'entry') {
+        sheetMode.value = 'bible';
       }
     }
+    function paletteAction(name) {
+      palOpen.value = false;
+      const map = {
+        'add-chapter': addChapter, 'add-idea': addIdea, outline, tidy, zen: () => openZen(null),
+        export: () => openSheet('export'), tasks: () => openSheet('tasks'), micro: () => openSheet('micro'),
+        bible: () => openSheet('bible'), new: newProject, gen: () => openSheet('edit', sheetChapter.value || chapters.value[0]),
+        'add-season': addSeason,
+        fit: () => { const c = canvasRef.value; if (c && c.fit) c.fit(); },
+      };
+      const fn = map[name];
+      if (fn) fn();
+    }
+    async function addSeason() {
+      try {
+        await API.post(`${base(sel.value.line)}/${sel.value.id}/seasons`, {});
+        await load();
+      } catch (e) { StUI.toast(e.message); }
+    }
+
+    function toggleNight() {
+      const dark = document.documentElement.classList.contains('dark');
+      Theme.set(dark ? 'light' : 'dark');
+    }
+
     function onKey(e) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); palOpen.value = !palOpen.value; return; }
+      if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        palOpen.value = !palOpen.value;
+        const c = sheetChapter.value || chapters.value[0];
+        if (c) saveVersion(c);
         return;
       }
       if (e.key === 'Escape') {
-        if (palOpen.value) palOpen.value = false;
-        else if (zenChapter.value) zenChapter.value = null;
+        if (zenChapter.value) { if (zenRef.value && zenRef.value.save) zenRef.value.save(); zenChapter.value = null; }
+        else if (palOpen.value) palOpen.value = false;
+        else if (dlg.value) dlg.value = null;
         else if (sheetMode.value) closeSheet();
       }
     }
-    onMounted(() => {
-      load();
-      loadProjects();
-      window.addEventListener('keydown', onKey);
-    });
+    async function saveVersion(c) {
+      try {
+        await API.post(`${base(sel.value.line)}/${sel.value.id}/chapters/${c.index}/versions`,
+          { text: c.content || '' });
+        StUI.toast(T('已存版本', 'Version saved'), 'ok');
+      } catch (e) { StUI.toast(e.message); }
+    }
+
+    onMounted(() => { boot(); window.addEventListener('keydown', onKey); });
     onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
     return {
-      sel, detail, proj, chapters, ideas, seasons, ctx, board, railRef,
-      sheetMode, sheetChapter, sheetIdea, sheetEntry, zenChapter, palOpen,
-      load, go, openProject, newProject, cycleTheme, openSheet, closeSheet,
-      openChapter, openIdea, renameSeason, tidy, savePos, addIdea, addIdeaAt,
-      moveIdea, delIdea, addChapter, openZen, saveZen, paletteJump,
+      StUI, sel, detail, project, chapters, seasons, ideas, bible, projects,
+      sheetMode, sheetChapter, zenChapter, palOpen, dlg,
+      railRef, canvasRef, zenRef,
+      load, openProject, newProject, openSheet, closeSheet, openChapter, openIdea, toggleIdea,
+      openZen, saveZen, dlgDone, addChapter, addIdea, savePos, moveIdea, renameSeason, tidy,
+      outline, gen, review, delProject, paletteJump, paletteAction, toggleNight, saveVersion, curIdea, openIdea,
     };
   },
 };

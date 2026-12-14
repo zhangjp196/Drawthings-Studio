@@ -1,34 +1,68 @@
-// 创作外壳 · 顶条（v10 strip，48px）：标题 + 类型 chip + 章节完成度进度条 + 四个动作按钮。
-// 纯展示 + 事件：数据（project/detail）由父级持有，本组件只发 add-chapter / idea / zen / palette。
+// studio v10 · 顶条（B）：项目名 + 类型标记 + 目标进度 + 四个图标钮 + 新建主按钮。
+// 视觉唯一依据 prototype/studio-v10.html 的 .strip（48px），样式全部来自 studio.css（.st-strip 系列）。
+// 纯展示 + 事件：数据（project/detail/line）由壳持有，本组件不发请求。
 window.Views = window.Views || {};
 
 Views.studioStrip = {
   props: {
     project: { type: Object, default: null },
     detail: { type: Object, default: null },
+    line: { type: String, default: '' },
   },
-  emits: ['add-chapter', 'idea', 'zen', 'palette'],
+  emits: ['add-chapter', 'add-idea', 'palette', 'zen', 'new'],
   template: `
-    <div class="su-strip">
-      <span class="su-title">{{ (project && (project.title || project.origin)) || I18N.t('common.unnamed') }}</span>
-      <span v-if="project" class="su-kind" :class="project.kind">{{ kindLabel(project.kind) }}</span>
-      <span class="su-goal" v-if="detail">
-        <span class="su-bar"><i :style="{ width: donePct + '%' }"></i></span>
-        <span class="su-goal-t">{{ done }} / {{ total }}</span>
+    <div class="st-strip">
+      <span class="st-ti" :title="title">{{ title }}</span>
+      <span v-if="kindMark" class="st-kind">{{ kindMark }}</span>
+      <span class="st-goal">
+        <span class="st-bar"><i :style="{ width: pct + '%' }"></i></span>
+        <span>{{ goalText }}</span>
       </span>
-      <span class="su-sp"></span>
-      <button type="button" class="su-ib" :title="I18N.t('strip.addChapter')" @click="$emit('add-chapter')"><ds-icon name="plus" /></button>
-      <button type="button" class="su-ib" :title="I18N.t('strip.idea')" @click="$emit('idea')"><ds-icon name="sparkle" /></button>
-      <button type="button" class="su-ib" :title="I18N.t('strip.palette')" @click="$emit('palette')"><ds-icon name="search" /></button>
-      <button type="button" class="su-ib" :title="I18N.t('strip.zen')" @click="$emit('zen')"><ds-icon name="moon" /></button>
+      <span style="flex:1"></span>
+      <button type="button" class="st-ib" :title="tip.addChapter" @click="$emit('add-chapter')">
+        <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>
+      </button>
+      <button type="button" class="st-ib" :title="tip.addIdea" @click="$emit('add-idea')">
+        <svg class="ic" viewBox="0 0 16 16"><path d="M3 3h10v7l-3 3H3zM10 13v-3h3"/></svg>
+      </button>
+      <button type="button" class="st-ib" :title="tip.palette" @click="$emit('palette')">
+        <svg class="ic" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4L14 14"/></svg>
+      </button>
+      <button type="button" class="st-ib" :title="tip.zen" @click="$emit('zen')">
+        <svg class="ic" viewBox="0 0 16 16"><path d="M2.5 12.5l1-3.5 8-8 2.5 2.5-8 8z M2.5 12.5L5 12"/></svg>
+      </button>
+      <button type="button" class="st-btn st-pri" @click="$emit('new')">
+        <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>{{ tip.new }}
+      </button>
     </div>
   `,
   setup(props) {
-    const kindLabel = (k) => I18N.t('proj.' + k);
-    const chapters = computed(() => (props.detail && props.detail.chapters) || []);
-    const total = computed(() => chapters.value.length);
-    const done = computed(() => chapters.value.filter((c) => c.status === 'done').length);
-    const donePct = computed(() => (total.value ? Math.round((done.value / total.value) * 100) : 0));
-    return { kindLabel, chapters, total, done, donePct };
+    const { computed, ref } = Vue;
+    const lineKey = () => props.line || (props.project && props.project.kind) || '';
+    const title = computed(() => {
+      const p = props.project;
+      return (p && (p.title || p.origin)) || '';
+    });
+    const kindMark = computed(() => {
+      const k = lineKey();
+      return k ? `${StUI.unit(k, 'season')}/${StUI.unit(k, 'chapter')}` : '';
+    });
+    const words = computed(() => StUI.words(props.detail));
+    const goal = computed(() => {
+      const g = Number(StUI.state.cfg.goal);
+      return Number.isFinite(g) && g > 0 ? g : 0;
+    });
+    const pct = computed(() => (goal.value ? Math.min(100, Math.round((words.value / goal.value) * 100)) : 0));
+    const goalText = computed(
+      () => `${words.value.toLocaleString()} / ${goal.value.toLocaleString()} ${StUI.t('字', 'words')}`,
+    );
+    const tip = computed(() => ({
+      addChapter: StUI.t('落一章', 'Add a chapter'),
+      addIdea: StUI.t('灵感卡', 'Idea card'),
+      palette: StUI.t('检索 ⌘K', 'Search ⌘K'),
+      zen: StUI.t('沉浸', 'Focus mode'),
+      new: StUI.t('新建', 'New'),
+    }));
+    return { title, kindMark, words, goal, pct, goalText, tip };
   },
 };

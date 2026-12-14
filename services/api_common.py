@@ -194,7 +194,7 @@ def _dt_gen_fields(body: dict, lang: str = "zh") -> dict:
     }
 
 
-def _project_view(p: Project, chapter_count: int = 0) -> dict:
+def _project_view(p: Project, chapter_count: int = 0, word_count: int = 0) -> dict:
     return {
         "id": p.id,
         "kind": p.kind,
@@ -205,6 +205,7 @@ def _project_view(p: Project, chapter_count: int = 0) -> dict:
         "updated_at": p.updated_at,
         "first_image_url": _media_url(p.first_image or ""),
         "chapter_count": chapter_count,
+        "word_count": int(word_count or 0),
     }
 
 

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>studio v10 · 预览夹具（不连后端）</title>
+<!-- 夹具：用假 API 挂载 Views.studio，用于无头截图比对 prototype/studio-v10.html。
+     真实运行请打开 http://127.0.0.1:<port>/ 。 -->
+<link rel="stylesheet" href="../static/vendor/vue-flow/style.css">
+<link rel="stylesheet" href="../static/spa/css/app.css">
+<link rel="stylesheet" href="../static/spa/css/studio.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#f6f6f4}
+html.dark,html.dark body{background:#141413}</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script src="../static/vendor/vue.global.prod.js"></script>
+<script src="../static/vendor/vue-flow/vue-flow-core.iife.js"></script>
+<script src="../static/spa/js/theme.js"></script>
+<script src="../static/spa/js/i18n.js"></script>
+<script src="../static/spa/js/studio-ui.js"></script>
+
+<!-- 假 API：只读夹具数据 -->
+<script>
+  const FIXTURE = {
+    projects: [
+      { id: 'n1', kind: 'novel', title: '雾港来信', word_count: 48, chapter_count: 5, updated_at: '2026-12-14' },
+      { id: 'c1', kind: 'comic', title: '齿轮城', word_count: 4, chapter_count: 2, updated_at: '2026-12-13' },
+      { id: 'd1', kind: 'drama', title: '反向时空', word_count: 0, chapter_count: 1, updated_at: '2026-12-12' },
+      { id: 'n2', kind: 'novel', title: '雪线 above', word_count: 0, chapter_count: 0, updated_at: '2026-12-11' },
+    ],
+    detail: {
+      project: { id: 'n1', kind: 'novel', title: '雾港来信', origin: '第七封信的邮戳是退潮那天。' },
+      seasons: [{ id: 's1', title: '第一季 · 潮水' }, { id: 's2', title: '第二季 · 灯塔' }],
+      ideas: [{ id: 'i1', x: 760, y: 120, text: '第七封信的邮戳是退潮那天。' }],
+      bible: [
+        { id: 'w1', type: '人物', name: '林晚', note: '归乡者，收第七封信。' },
+        { id: 'w2', type: '人物', name: '老邮差', note: '记得每一封投出的信。' },
+      ],
+      chapters: [
+        { index: 0, season_id: 's1', title: '潮水来信', summary: '第七封信没有署名。', status: 'done', x: 70, y: 80,
+          content: '海雾漫过栈桥的时候，林晚才真正意识到自己回来了。钥匙在锁孔里转了两周——她根本没打算再开这扇门。' },
+        { index: 1, season_id: 's1', title: '母亲的抽屉', summary: '六封信，缺第七封。', status: 'pending', x: 70, y: 212, content: '' },
+        { index: 2, season_id: 's1', title: '邮差的证词', summary: '老邮差记得那封信。', status: 'pending', x: 70, y: 344, content: '' },
+        { index: 3, season_id: 's2', title: '灯塔的光', summary: '记忆开始倒叙。', status: 'pending', x: 500, y: 80, content: '' },
+        { index: 4, season_id: 's2', title: '退潮', summary: '真相随潮水退去。', status: 'pending', x: 500, y: 212, content: '' },
+      ],
+    },
+  };
+  window.API = {
+    async get(u) {
+      if (u.startsWith('/api/novels') && !u.match(/\/api\/novels\/[^?]+/)) return { projects: FIXTURE.projects.filter(p => p.kind === 'novel'), total: 3, page: 1, size: 100, total_pages: 1 };
+      if (u.startsWith('/api/comics')) return { projects: FIXTURE.projects.filter(p => p.kind === 'comic'), total: 1, page: 1, size: 100, total_pages: 1 };
+      if (u.startsWith('/api/dramas')) return { projects: FIXTURE.projects.filter(p => p.kind === 'drama'), total: 1, page: 1, size: 100, total_pages: 1 };
+      if (u.match(/\/api\/(novels|comics|dramas)\/[^/]+$/)) return JSON.parse(JSON.stringify(FIXTURE.detail));
+      if (u.includes('/versions')) return { versions: [] };
+      if (u.includes('/bible')) return { entries: FIXTURE.detail.bible };
+      if (u.startsWith('/api/tasks')) return { jobs: [] };
+      return {};
+    },
+    async post(u, body) { return { ok: true, id: 'x', job_id: 'job1' }; },
+    async patch() { return { ok: true }; },
+    async put() { return { ok: true }; },
+    async del() { return { ok: true }; },
+    async download() { return null; },
+    invalidate() {},
+  };
+  window.Tasks = { activeCount: () => 0, run: async () => ({}), cancel: async () => {}, ensure() {}, state: { jobs: {} } };
+  window.SSE = { start() {}, onMessage() {}, connected: false };
+</script>
+
+<script src="../static/spa/js/views/studio-rail.js"></script>
+<script src="../static/spa/js/views/studio-strip.js"></script>
+<script src="../static/spa/js/views/studio-canvas.js"></script>
+<script src="../static/spa/js/views/studio-sheet.js"></script>
+<script src="../static/spa/js/views/studio-zen.js"></script>
+<script src="../static/spa/js/views/studio-palette.js"></script>
+<script src="../static/spa/js/views/studio-dialog.js"></script>
+<script src="../static/spa/js/views/studio.js"></script>
+<script>
+  const app = Vue.createApp({ template: '<studio-app />' });
+  app.component('studio-app', window.Views.studio);
+  app.config.globalProperties.router = { push() {}, currentRoute: { value: { path: '/', query: {} } } };
+  window.router = app.config.globalProperties.router;
+  app.config.errorHandler = (err, inst, info) => {
+    const d = document.createElement('pre');
+    d.id = 'vue-err';
+    d.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;background:#fee;color:#900;font:11px monospace;max-width:100%;white-space:pre-wrap';
+    d.textContent = 'ERR[' + info + '] ' + (err && err.stack ? err.stack : err);
+    document.body.appendChild(d);
+  };
+  app.config.globalProperties.I18N = window.I18N;
+  app.mount('#app');
+  setTimeout(() => {
+    const d = document.createElement('pre'); d.id = 'probe-nodes';
+    const els = [...document.querySelectorAll('.vue-flow__node')].slice(0, 4);
+    d.textContent = els.map((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); const inner = e.firstElementChild; const ir = inner ? inner.getBoundingClientRect() : null; return e.getAttribute('data-id') + ' wrap:' + Math.round(r.x) + ',' + Math.round(r.y) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' vis:' + cs.visibility + ' disp:' + cs.display + ' inner:' + (ir ? Math.round(ir.width) + 'x' + Math.round(ir.height) : 'none'); }).join('\n');
+    d.style.cssText = 'position:fixed;right:0;top:0;z-index:9999;background:#eef;font:10px monospace';
+    document.body.appendChild(d);
+  }, 1500);
+</script>
+</body>
+</html>

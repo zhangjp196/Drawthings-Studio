@@ -86,6 +86,7 @@ def projects_list(
     rows, total = novel.list_projects(db, q.strip(), status or None, sort, size, (page - 1) * size)
     page_ids = [p.id for p in rows]
     counts: dict = {}
+    words: dict = {}
     if page_ids:
         counts = dict(
             db.query(Chapter.project_id, func.count(Chapter.id))
@@ -93,8 +94,14 @@ def projects_list(
             .group_by(Chapter.project_id)
             .all()
         )
+        words = dict(
+            db.query(Chapter.project_id, func.coalesce(func.sum(func.length(Chapter.content)), 0))
+            .filter(Chapter.project_id.in_(page_ids))
+            .group_by(Chapter.project_id)
+            .all()
+        )
     return {
-        "projects": [_project_view(p, counts.get(p.id, 0)) for p in rows],
+        "projects": [_project_view(p, counts.get(p.id, 0), words.get(p.id, 0)) for p in rows],
         "total": total,
         "page": page,
         "size": size,
@@ -286,6 +293,24 @@ async def chapter_versions(request: Request, project_id: str, index: int, db: Se
         .all()
     )
     return {"versions": [{"id": v.id, "ts": v.ts or "", "text": v.text or ""} for v in versions]}
+
+
+@router.post("/{project_id}/chapters/{index}/versions")
+async def save_version(request: Request, project_id: str, index: int, db: Session = Depends(get_db)):
+    """保存一个版本快照（前端「存版本」/⌘S）。body：`{text}`，省略则取当前正文。"""
+    lang = _lang(request)
+    body = await _json_body(request)
+    project = _novel_project(db, project_id, lang)
+    if project is None:
+        raise HTTPException(status_code=404, detail=L(lang, "项目不存在", "Project not found"))
+    ch = db.query(Chapter).filter(Chapter.project_id == project.id, Chapter.index == index).first()
+    if ch is None:
+        raise HTTPException(status_code=404, detail=L(lang, "章节不存在", "Chapter not found"))
+    text = body.get("text")
+    v = ChapterVersion(chapter_id=ch.id, ts=_now(), text=(ch.content if text is None else str(text)))
+    db.add(v)
+    db.commit()
+    return {"ok": True, "id": v.id, "ts": v.ts}
 
 
 @router.post("/{project_id}/chapters/{index}/versions/{version_id}/restore")

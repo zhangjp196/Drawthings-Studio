@@ -26,10 +26,12 @@
   <link rel="preload" as="script" href="/static/vendor/element-plus/index.full.min.js">
   <link rel="stylesheet" href="/static/vendor/element-plus/index.css">
   <link rel="stylesheet" href="/static/vendor/element-plus/dark.css">
+  <link rel="stylesheet" href="/static/vendor/vue-flow/style.css">
   <link rel="stylesheet" href="/static/spa/css/app.css">
   <link rel="stylesheet" href="/static/spa/css/canvas.css">
   <link rel="stylesheet" href="/static/spa/css/shell.css">
   <link rel="stylesheet" href="/static/spa/css/sheet.css">
+  <link rel="stylesheet" href="/static/spa/css/studio.css">
   <link rel="stylesheet" href="/static/spa/css/configs.css">
   <style>
     /* 首屏骨架：JS 尚未就绪时先给一个品牌化画面，避免白屏/闪烁（app.js 挂载后移除） */
@@ -53,6 +55,7 @@
   <div id="app" v-cloak></div>
   <!-- defer：50+ 个无构建 UMD 脚本并行下载、按文档顺序执行，不再逐个阻塞 HTML 解析 -->
   <script defer src="/static/vendor/vue.global.prod.js"></script>
+  <script defer src="/static/vendor/vue-flow/vue-flow-core.iife.js"></script>
   <script defer src="/static/vendor/vue-router.global.js"></script>
   <script defer src="/static/vendor/element-plus/index.full.min.js"></script>
   <script defer src="/static/vendor/element-plus/zh-cn.js"></script>
@@ -64,6 +67,7 @@
   <script defer src="/static/spa/js/tasks.js"></script>
   <script defer src="/static/spa/js/theme.js"></script>
   <script defer src="/static/spa/js/i18n.js"></script>
+  <script defer src="/static/spa/js/studio-ui.js"></script>
   <script defer src="/static/spa/js/clipboard.js"></script>
   <script defer src="/static/spa/js/md.js"></script>
   <script defer src="/static/spa/js/views/create-form-comic.js"></script>
@@ -86,7 +90,9 @@
   <script defer src="/static/spa/js/views/studio-strip.js"></script>
   <script defer src="/static/spa/js/views/studio-palette.js"></script>
   <script defer src="/static/spa/js/views/studio-zen.js"></script>
+  <script defer src="/static/spa/js/views/studio-dialog.js"></script>
   <script defer src="/static/spa/js/views/studio-sheet.js"></script>
+  <script defer src="/static/spa/js/views/studio-canvas.js"></script>
   <script defer src="/static/spa/js/views/studio.js"></script>
   <script defer src="/static/spa/js/views/chapter-list-comic.js"></script>
   <script defer src="/static/spa/js/views/chapter-list-drama.js"></script>
