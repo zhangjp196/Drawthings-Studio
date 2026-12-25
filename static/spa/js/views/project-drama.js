@@ -32,7 +32,6 @@ Views.projectDrama = {
         </div>
         <div class="proj-head-actions">
           <el-button  @click="openCfg">{{ I18N.t('p.settings') }}</el-button>
-          <el-button @click="router.push(backTo())">{{ I18N.t('p.back') }}</el-button>
         </div>
       </div>
 

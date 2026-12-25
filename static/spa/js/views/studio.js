@@ -18,7 +18,7 @@ Views.studio = {
       <div class="st-col">
         <studio-strip v-if="project" :project="project" :detail="detail" :line="sel.line"
           @add-chapter="addChapter" @add-idea="addIdea" @palette="palOpen = true"
-          @zen="openZen(null)" @new="newProject" />
+          @zen="openZen(null)" @new="newProject" @back="goProjects" />
         <studio-canvas ref="canvasRef"
           :line="sel.line" :project="project" :chapters="chapters" :seasons="seasons" :ideas="ideas"
           :selected="sheetChapter ? sheetChapter.index : -1"
@@ -133,6 +133,12 @@ Views.studio = {
       zenChapter.value = null;
       detail.value = null;
       load();
+    }
+
+    // 返回对应业务线列表（漫画/短剧/小说列表页）
+    function goProjects() {
+      const line = (sel.value && sel.value.line) || 'novel';
+      window.router.push(`/projects?kind=${line}`);
     }
 
     // ---- sheet / zen / palette / dialog ----
@@ -415,7 +421,7 @@ Views.studio = {
       StUI, sel, detail, project, chapters, seasons, ideas, bible, projects,
       sheetMode, sheetChapter, zenChapter, palOpen, dlg,
       railRef, canvasRef, zenRef,
-      load, openProject, newProject, openSheet, closeSheet, openChapter, openIdea, toggleIdea,
+      load, openProject, newProject, goProjects, openSheet, closeSheet, openChapter, openIdea, toggleIdea,
       openZen, saveZen, dlgDone, addChapter, addIdea, savePos, moveIdea, renameSeason, tidy,
       outline, gen, review, delProject, paletteJump, paletteAction, toggleNight, saveVersion, curIdea, openIdea,
     };

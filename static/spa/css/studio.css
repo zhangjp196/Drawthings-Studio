@@ -108,6 +108,11 @@
   .st-ib{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--ink2);
     transition:background .15s var(--ease),color .15s var(--ease)}
   .st-ib:hover{background:var(--sf2);color:var(--ink)}
+  .st-backbtn{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--ink3);flex:none;
+    border:1px solid var(--line);background:var(--sf);
+    transition:background .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease)}
+  .st-backbtn:hover{background:var(--sf2);color:var(--ink);border-color:var(--acc)}
+  .st-backbtn .ic{width:14px;height:14px}
   .st-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--r-sm);border:1px solid var(--line-soft);
     background:var(--sf);font-size:12.5px;font-weight:600;color:var(--ink2);box-shadow:var(--shadow-sm);
     transition:color .15s var(--ease),border-color .15s var(--ease),box-shadow .15s var(--ease),transform .15s var(--ease)}

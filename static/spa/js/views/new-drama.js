@@ -11,9 +11,6 @@ Views.newDrama = {
           <h1>{{ I18N.t('new.dramaTitle') }}</h1>
           <p class="ds-page-sub">{{ I18N.t('new.dramaHint') }}</p>
         </div>
-        <div class="ds-page-actions">
-          <el-button @click="router.back()">{{ I18N.t('new.back') }}</el-button>
-        </div>
       </div>
 
       <div class="new-flow">

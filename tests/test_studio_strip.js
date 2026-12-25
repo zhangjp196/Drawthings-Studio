@@ -43,7 +43,7 @@ test('strip compiles, registers and declares the v10 emits', () => {
   assert.doesNotThrow(() => ctx.Vue.compile(comp.template), 'template must compile');
   assert.equal(
     JSON.stringify(comp.emits),
-    JSON.stringify(['add-chapter', 'add-idea', 'palette', 'zen', 'new']),
+    JSON.stringify(['add-chapter', 'add-idea', 'palette', 'zen', 'new', 'back']),
   );
   // 顶层就是原型 .strip，复用 studio.css，不引入私有类名
   assert.match(comp.template.trim(), /^<div class="st-strip">/);
@@ -58,7 +58,7 @@ test('strip compiles, registers and declares the v10 emits', () => {
 test('strip emits from its five controls', () => {
   const ctx = makeCtx();
   const tpl = ctx.Views.studioStrip.template;
-  for (const ev of ['add-chapter', 'add-idea', 'palette', 'zen', 'new']) {
+  for (const ev of ['add-chapter', 'add-idea', 'palette', 'zen', 'new', 'back']) {
     assert.ok(tpl.includes(`$emit('${ev}')`), `missing emit ${ev}`);
   }
   // 四个图标钮 16×16 SVG 与原型一致
@@ -70,7 +70,7 @@ test('strip emits from its five controls', () => {
   ]) {
     assert.ok(tpl.includes(svg), `missing icon ${svg}`);
   }
-  assert.equal((tpl.match(/class="ic" viewBox="0 0 16 16"/g) || []).length, 5);
+  assert.equal((tpl.match(/class="ic" viewBox="0 0 16 16"/g) || []).length, 6);
 });
 
 test('strip shows title, kind mark, goal progress and word count', () => {

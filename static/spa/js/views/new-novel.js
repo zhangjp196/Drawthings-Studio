@@ -10,9 +10,6 @@ Views.newNovel = {
           <h1>{{ I18N.t('new.novelTitle') }}</h1>
           <p class="ds-page-sub">{{ I18N.t('new.novelHint') }}</p>
         </div>
-        <div class="ds-page-actions">
-          <el-button @click="router.back()">{{ I18N.t('new.back') }}</el-button>
-        </div>
       </div>
 
       <div class="new-flow">

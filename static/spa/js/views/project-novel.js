@@ -24,7 +24,6 @@ Views.projectNovel = {
         </div>
         <div class="proj-head-actions">
           <el-button @click="openCfg">{{ I18N.t('novel.settings') }}</el-button>
-          <el-button @click="router.push('/')">{{ I18N.t('novel.back') }}</el-button>
         </div>
       </div>
 

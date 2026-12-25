@@ -53,6 +53,10 @@
         </aside>
 
         <header class="ds-topbar">
+          <button v-if="canBack" type="button" class="ds-backbtn" :title="I18N.t('nav.back')" @click="goBack">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            <span>{{ I18N.t('nav.back') }}</span>
+          </button>
           <div class="ds-top-title">{{ pageTitle }}</div>
           <div class="ds-top-actions">
             <button type="button" class="ds-cmd" :title="I18N.t('cmd.search')" @click="cmdOpen = true">
@@ -156,6 +160,21 @@
 
       // studio 模式：'/' 路由由 studio 壳接管全屏，隐藏外壳侧栏/顶栏
       const studioMode = computed(() => path() === '/');
+      // 顶层导航页（侧栏已直达）不需要返回；其余子页统一在顶栏给「返回」
+      const TOP_PATHS = ['/', '/home', '/projects', '/micro', '/configs'];
+      const canBack = computed(() => !TOP_PATHS.includes(path()));
+      function goBack() {
+        const p = path();
+        const q = router.currentRoute.value.query || {};
+        // 项目详情 → 回所属列表；其余子页 → 回上一级
+        if (p.startsWith('/comic/')) return router.push('/projects?kind=comic');
+        if (p.startsWith('/drama/')) return router.push('/projects?kind=drama');
+        if (p.startsWith('/novel/')) return router.push('/projects?kind=novel');
+        if (p.startsWith('/new')) return router.push('/');
+        if (p.startsWith('/micro/')) return router.push('/micro');
+        if (window.history && window.history.length > 1) router.back();
+        else router.push(q.kind ? '/projects?kind=' + q.kind : '/');
+      }
       const pageTitle = computed(() => {
         const p = path();
         if (p === '/') return I18N.t('nav.workspace');
@@ -234,6 +253,7 @@
       I18N.onChange(v => { lang.value = v; });
       return {
         I18N, Theme, theme, navs, navCollapsed, toggleNav, running, openTasks, pageTitle, wsOk, studioMode,
+        canBack, goBack,
         cmdOpen, cmdQuery, cmdSel, cmdInput, filtered, cmdGo, onCmdKey,
         elLocale: computed(() => (lang.value === 'en' ? window.ElementPlusLocaleEn : window.ElementPlusLocaleZhCn)),
         lang,

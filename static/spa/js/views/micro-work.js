@@ -23,7 +23,6 @@ Views.microWork = {
         </div>
         <div class="proj-head-actions">
           <el-button @click="openCfg"><ds-icon name="settings" /> {{ I18N.t('mw.options') }}</el-button>
-          <el-button @click="router.push('/micro')">{{ I18N.t('p.back') }}</el-button>
         </div>
       </div>
 

@@ -192,6 +192,15 @@ html.dark ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .16); back
   background: var(--surface); position: relative; z-index: 20;
 }
 .ds-top-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; color: var(--ink-2); }
+/* 顶栏返回：非顶层子页统一入口（各页内不再重复放返回按钮） */
+.ds-backbtn {
+  display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px 0 8px;
+  margin-right: -8px; border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600;
+  cursor: pointer; flex-shrink: 0; transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+}
+.ds-backbtn:hover { color: var(--brand-ink); border-color: var(--brand); background: var(--brand-soft); }
+.ds-backbtn:active { transform: translateY(1px); }
 .ds-brand { display: flex; align-items: center; gap: 11px; flex-shrink: 0; }
 .ds-brand-mark {
   width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;

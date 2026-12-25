@@ -9,9 +9,12 @@ Views.studioStrip = {
     detail: { type: Object, default: null },
     line: { type: String, default: '' },
   },
-  emits: ['add-chapter', 'add-idea', 'palette', 'zen', 'new'],
+  emits: ['add-chapter', 'add-idea', 'palette', 'zen', 'new', 'back'],
   template: `
     <div class="st-strip">
+      <button type="button" class="st-backbtn" :title="tip.back" @click="$emit('back')">
+        <svg class="ic" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
+      </button>
       <span class="st-ti" :title="title">{{ title }}</span>
       <span v-if="kindMark" class="st-kind">{{ kindMark }}</span>
       <span class="st-goal">
@@ -71,6 +74,7 @@ Views.studioStrip = {
       palette: StUI.t('检索 ⌘K', 'Search ⌘K'),
       zen: StUI.t('沉浸', 'Focus mode'),
       new: StUI.t('新建', 'New'),
+      back: StUI.t('返回', 'Back'),
     }));
     return { title, kindMark, words, goal, pct, goalText, tip };
   },
