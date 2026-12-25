@@ -605,7 +605,7 @@ html.dark .st-app {
 /* logo 唯一且更精致：渐变发光 app 图标 */
 .st-topnav .st-tn-brand {
   width: 24px; height: 24px; border-radius: 7px;
-  box-shadow: 0 2px 10px rgba(255, 90, 54, .38), 0 0 0 1px rgba(255, 255, 255, .14) inset;
+  box-shadow: 0 2px 12px rgba(59, 130, 246, .45), 0 0 0 1px rgba(255, 255, 255, .16) inset;
 }
 /* 顶条/微创作顶条内：topnav 融入同一条顶栏（去独立底、分段控件改流式居中） */
 .st-strip .st-topnav, .st-mtop .st-topnav {
