@@ -451,3 +451,19 @@
 .st-app .vue-flow__edge{pointer-events:none}
 .st-app .vue-flow__node-dots{pointer-events:none}
 .st-app .st-dots{width:6000px;height:6000px;background-image:radial-gradient(circle,var(--dot) 1.1px,transparent 1.1px);background-size:26px 26px}
+
+/* ===== 全局顶部 tab 导航（五分区统一切换，替代旧侧栏重复入口） ===== */
+.st-topnav {
+  flex: none; display: flex; align-items: center; gap: 4px; height: 46px;
+  padding: 0 14px; background: #101114; border-bottom: 1px solid #23252b; z-index: 30;
+}
+.st-topnav .st-tn-brand { display: flex; width: 22px; height: 22px; border-radius: 6px; overflow: hidden; margin-right: 10px; }
+.st-topnav .st-tn-brand img { width: 100%; height: 100%; display: block; }
+.st-topnav .st-tn {
+  font: inherit; font-size: 12.5px; font-weight: 600; color: #9a9da6;
+  padding: 6px 12px; border-radius: 8px; border: 1px solid transparent;
+  background: transparent; cursor: pointer;
+  transition: color .15s ease, background .15s ease, border-color .15s ease;
+}
+.st-topnav .st-tn:hover { color: #d6d8dc; background: rgba(255, 255, 255, .05); }
+.st-topnav .st-tn.st-on { color: #ff7a4d; background: rgba(255, 90, 54, .12); border-color: rgba(255, 90, 54, .35); }

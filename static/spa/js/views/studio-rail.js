@@ -10,8 +10,10 @@ Views.studioRail = {
   props: {
     // 当前项目 id（壳持有选中态，行卡据此高亮 .st-on）
     selected: { type: String, default: '' },
+    // 顶部 tab 同步的当前线（novel/comic/drama），变化时联动类型过滤
+    kind: { type: String, default: '' },
   },
-  emits: ['open', 'new', 'tasks', 'micro', 'set', 'theme'],
+  emits: ['open', 'new', 'tasks', 'theme'],
   template: `
     <aside class="st-rail">
       <div class="st-hd">
@@ -57,12 +59,6 @@ Views.studioRail = {
         <button type="button" class="st-frow" @click="$emit('tasks')">
           <svg class="ic" viewBox="0 0 16 16"><path d="M5 4h9M5 8h9M5 12h9M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>{{ t.tasks }}<span v-if="running" class="st-b">{{ running }}</span>
         </button>
-        <button type="button" class="st-frow" @click="$emit('micro')">
-          <svg class="ic" viewBox="0 0 16 16"><path d="M13 10a2 2 0 0 1-2 2H6l-3 2.5V12a2 2 0 0 1-1-1.7V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2z"/></svg>{{ t.micro }}
-        </button>
-        <button type="button" class="st-frow" @click="$emit('set')">
-          <svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4"/></svg>{{ t.settings }}
-        </button>
         <button type="button" class="st-frow" @click="$emit('theme')">
           <svg class="ic" viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z"/></svg>{{ t.theme }}
         </button>
@@ -99,8 +95,6 @@ Views.studioRail = {
       global: StUI.t('全局', 'Global'),
       newProject: StUI.t('新建项目', 'New project'),
       tasks: StUI.t('工单', 'Tasks'),
-      micro: StUI.t('微创作', 'Micro'),
-      settings: StUI.t('设置', 'Settings'),
       theme: StUI.t('夜 / 昼', 'Night / Day'),
       unnamed: StUI.t('未命名', 'Untitled'),
     }));
@@ -158,6 +152,7 @@ Views.studioRail = {
       f.page = Math.min(Math.max(1, page.value + d), pages.value);
     }
     function pickKind(k) { f.kind = k; }
+    watch(() => props.kind, (k) => { if (k) f.kind = k; }, { immediate: true });
     // 行卡类型 chip：点当前类型回到「全部」，其余切到该类型（原型行为）
     function toggleKind(k) { f.kind = f.kind === k ? 'all' : k; }
     function openRow(p) { emit('open', { line: p.kind, id: p.id }); }

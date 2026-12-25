@@ -14,8 +14,8 @@ Views.studio = {
   },
   template: `
     <div class="st-app">
-      <studio-rail ref="railRef" :selected="sel.id" @open="openProject" @new="newProject" @tasks="openSheet('tasks')"
-        @micro="goMicro" @set="goSettings" @theme="toggleNight" />
+      <studio-rail ref="railRef" :selected="sel.id" :kind="sel.line" @open="openProject" @new="newProject" @tasks="openSheet('tasks')"
+        @theme="toggleNight" />
       <div class="st-col">
         <studio-strip v-if="project" :project="project" :detail="detail" :line="sel.line" :view="view"
           @add-chapter="addChapter" @palette="palOpen = true" @zen="openZen(null)" @back="goProjects"
@@ -47,7 +47,7 @@ Views.studio = {
     </div>
   `,
   setup() {
-    const { ref, computed, onMounted, onBeforeUnmount, nextTick } = Vue;
+    const { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } = Vue;
     const StUI = window.StUI;
     const T = StUI.t;
     const base = (line) => ({ novel: '/api/novels', comic: '/api/comics', drama: '/api/dramas' }[line] || '/api/novels');
@@ -66,6 +66,16 @@ Views.studio = {
     const zenChapter = ref(null);
     const palOpen = ref(false);
     const dlg = ref(null);
+
+    // 顶部 tab 切线：漫画 / 视频 / 小说
+    watch(() => StUI.state.navLine, (v) => {
+      if (v && v.line && v.line !== sel.value.line) {
+        sel.value = { line: v.line, id: '' };
+        writeSel();
+        detail.value = null;
+      }
+    }, { deep: true });
+    watch(sel, (v) => { StUI.state.curLine = v.line; }, { immediate: true, deep: true });
 
     function readSel() {
       try {

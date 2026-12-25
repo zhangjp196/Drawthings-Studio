@@ -77,14 +77,15 @@ test('rail compiles, registers and declares the v10 contract', () => {
   const comp = ctx.Views.studioRail;
   assert.ok(comp, 'Views.studioRail missing');
   assert.doesNotThrow(() => ctx.Vue.compile(comp.template), 'template compiles');
-  assert.equal(JSON.stringify(comp.emits), JSON.stringify(['open', 'new', 'tasks', 'micro', 'set', 'theme']));
-  assert.equal(JSON.stringify(Object.keys(comp.props)), JSON.stringify(['selected']));
+  assert.equal(JSON.stringify(comp.emits), JSON.stringify(['open', 'new', 'tasks', 'theme']));
+  assert.equal(JSON.stringify(Object.keys(comp.props)), JSON.stringify(['selected', 'kind']));
   assert.equal(comp.props.selected.type.name, 'String');
-  // 五个全局 frow 逐个接线
-  for (const ev of ['new', 'tasks', 'micro', 'set', 'theme']) {
+  // 全局 frow（微创作 / 设置已上移到顶部 tab，左栏不再重复）
+  for (const ev of ['new', 'tasks', 'theme']) {
     assert.ok(comp.template.includes(`$emit('${ev}')`), `frow → ${ev}`);
   }
   // 打卡条与工单角标的数据源
+  assert.ok(!comp.template.includes("$emit('micro')") && !comp.template.includes("$emit('set')"), '左栏不应再重复微创作/设置入口');
   assert.ok(comp.template.includes('st-daily') && comp.template.includes('dailyPct'));
   assert.ok(comp.template.includes('running') && comp.template.includes('st-b'));
   assert.equal(api.daily.value, ctx.StUI.state.daily, 'daily 单一来源 StUI.state.daily');

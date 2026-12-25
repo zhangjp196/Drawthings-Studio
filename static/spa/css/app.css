@@ -269,8 +269,8 @@ html.dark .ds-iconbtn.on { color: var(--brand-ink); }
 .ds-count.idle { background: var(--surface-2); color: var(--faint); }
 
 /* 内容区 */
-.ds-body { grid-area: body; min-width: 0; min-height: 0; position: relative; }
-.ds-content { height: 100%; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; }
+.ds-body { grid-area: body; min-width: 0; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.ds-content { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; }
 /* studio 模式：外壳 chrome 隐藏，studio 壳全屏接管 */
 .ds-shell.studio-mode { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--statusbar-h); grid-template-areas: 'body' 'status'; }
 .ds-shell.studio-mode .ds-sidebar, .ds-shell.studio-mode .ds-topbar { display: none; }
