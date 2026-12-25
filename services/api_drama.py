@@ -1876,7 +1876,7 @@ async def project_outline_save(request: Request, project_id: str, db: Session = 
 def project_export_zip(
     request: Request, project_id: str, season_id: str | None = None, db: Session = Depends(get_db)
 ):
-    """导出 ZIP：媒体（图/视频）+ 首图 + 大纲/角色/各章剧本文本；season_id 非空时仅导出该季章节。"""
+    """导出 ZIP（短剧）：只打包本季/全部片段视频（不夹带剧本/提示词等文本）；season_id 非空时仅导出该季片段。"""
     lang = _lang(request)
     project = _drama_project(db, project_id, lang)
     if project is None:

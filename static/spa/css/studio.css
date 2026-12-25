@@ -221,61 +221,60 @@
   .st-sheet .st-in button{padding:8px 14px;border-radius:var(--r-sm);background:var(--acc);color:#fff;font-weight:700;
     box-shadow:0 2px 6px -1px color-mix(in srgb,var(--acc) 55%,transparent)}
 
-  /* ---- 成稿预览（导出后的完整串稿） ---- */
+  /* ---- 成稿预览（按线区分：小说=正文 / 漫画=漫画页 / 短剧=片段视频） ---- */
   .st-preview{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
   .st-pvbar{height:56px;flex:none;display:flex;align-items:center;gap:8px;padding:0 20px;background:var(--sf);border-bottom:1px solid var(--line)}
   .st-pvbar-info{display:flex;flex-direction:column;min-width:0}
   .st-pvbar-eyebrow{font-size:12.5px;font-weight:700;color:var(--ink)}
   .st-pvbar-meta{font-size:11px;color:var(--ink3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .st-pvbar .st-btn{padding:6px 12px}
-  .st-pvscroll{flex:1;min-height:0;overflow-y:auto;padding:28px 24px 72px}
-  .st-doc{max-width:840px;margin:0 auto;background:var(--sf);border:1px solid var(--line-soft);border-radius:20px;
-    box-shadow:var(--shadow);padding:32px 40px 48px;user-select:text}
-  .st-doc-hero{display:flex;gap:22px;align-items:flex-start;padding-bottom:24px;border-bottom:1px solid var(--line)}
-  .st-doc-cover{width:148px;height:186px;flex:none;object-fit:cover;border-radius:14px;background:var(--sf2);box-shadow:var(--shadow)}
-  .st-doc-hero-main{flex:1;min-width:0}
-  .st-doc-kind{display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);
-    background:var(--acc-soft);border-radius:99px;padding:2px 10px}
-  .st-doc-title{margin:10px 0 8px;font-size:30px;font-weight:800;line-height:1.25;letter-spacing:-.01em}
-  .st-doc-origin{font-size:13.5px;line-height:1.8;color:var(--ink2);white-space:pre-wrap;margin-bottom:12px}
-  .st-doc-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px;margin:12px 0 0}
-  .st-doc-meta>div{min-width:0}
-  .st-doc-meta dt{font-size:10.5px;font-weight:700;color:var(--ink3);letter-spacing:.04em;margin-bottom:2px}
-  .st-doc-meta dd{font-size:12.5px;line-height:1.65;color:var(--ink2);white-space:pre-wrap;overflow-wrap:anywhere}
-  .st-doc-sec{padding-top:30px}
-  .st-doc-sec-title{display:flex;align-items:center;gap:10px;font-family:Georgia,"Songti SC","Noto Serif SC",serif;font-size:21px;font-weight:700;line-height:1.4;margin-bottom:14px}
-  .st-doc-sec-title::before{content:'';width:4px;height:22px;border-radius:4px;background:var(--acc);flex:none}
-  .st-doc-arc{font-size:13.5px;line-height:1.95;color:var(--ink2);white-space:pre-wrap;background:var(--sf2);border-radius:12px;padding:14px 16px;margin-bottom:12px}
-  .st-doc-chars{margin:0 0 14px;padding-left:18px;font-size:12.5px;line-height:1.8;color:var(--ink2)}
-  .st-doc-ch{padding:22px 0 6px;border-top:1px dashed var(--line);margin-top:18px}
-  .st-doc-ch-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-  .st-doc-ch-num{font-size:11.5px;font-weight:700;color:var(--acc);background:var(--acc-soft);border-radius:8px;padding:2px 8px}
-  .st-doc-ch-title{flex:1;min-width:0;font-size:17px;font-weight:750;line-height:1.45}
-  .st-doc-badge{font-size:10px;font-weight:700;border-radius:99px;padding:1px 8px;border:1px solid var(--line);color:var(--ink3)}
-  .st-doc-badge.st-done{color:var(--ok);border-color:var(--ok)}
-  .st-doc-edit{font-size:11.5px;color:var(--ink3);border:1px solid transparent;border-radius:8px;padding:2px 8px;transition:all .15s var(--ease)}
-  .st-doc-edit:hover{color:var(--acc);border-color:var(--acc);background:var(--acc-soft)}
-  .st-doc-media{margin:14px 0 16px;display:flex;justify-content:center}
-  .st-doc-media img{display:block;max-width:100%;max-height:560px;border-radius:14px;box-shadow:var(--shadow);background:var(--sf2)}
-  .st-doc-media video{display:block;width:100%;max-height:440px;border-radius:14px;background:#000}
-  .st-doc-summary{font-size:13px;line-height:1.85;color:var(--ink2);background:var(--sf2);border-radius:12px;padding:10px 14px;margin:8px 0 12px;white-space:pre-wrap}
-  .st-doc-body{font-family:Georgia,"Songti SC","Noto Serif SC",serif;font-size:15px;line-height:2;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 0 4px}
-  .st-doc-prompt{margin-top:14px;background:var(--sf2);border:1px solid var(--line-soft);border-radius:12px;padding:10px 14px}
-  .st-doc-lbl{font-size:10.5px;font-weight:700;letter-spacing:.05em;color:var(--ink3);margin-bottom:4px}
-  .st-doc-prompt pre{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.75;color:var(--ink2);user-select:text}
-  .st-doc-chmeta{margin-top:10px;font-size:11px;color:var(--ink3)}
-  .st-doc-empty{font-size:12.5px;color:var(--ink3);padding:14px 0}
-  .st-doc-empty.big{text-align:center;padding:64px 0;font-size:13.5px}
+  .st-pvscroll{flex:1;min-height:0;overflow-y:auto;padding:30px 24px 72px}
+  .st-rd{user-select:text}
+  .st-rd-title{font-size:26px;font-weight:800;line-height:1.35;margin-bottom:22px;overflow-wrap:anywhere}
+  .st-rd-sec-title{font-size:15px;font-weight:700;color:var(--acc);letter-spacing:.02em;margin:28px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .st-rd-num{font-size:10.5px;font-weight:700;color:var(--acc);background:var(--acc-soft);border-radius:99px;padding:1px 8px;flex:none;line-height:1.6}
+  .st-rd-missing{font-size:12.5px;color:var(--ink3);padding:14px 0}
+  .st-rd-missing.box{text-align:center;padding:64px 0;font-size:13.5px}
+
+  /* 小说：纸面书稿 */
+  .st-rd-novel{max-width:780px;margin:0 auto;background:var(--sf);border:1px solid var(--line-soft);border-radius:20px;
+    box-shadow:var(--shadow);padding:44px 56px 60px}
+  .st-rd-novel .st-rd-title{font-family:Georgia,"Songti SC","Noto Serif SC",serif;text-align:center;font-size:29px;margin-bottom:8px}
+  .st-rd-ch{padding:22px 0 6px}
+  .st-rd-ch:first-of-type{padding-top:6px}
+  .st-rd-ch-title{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:750;line-height:1.5;margin-bottom:10px}
+  .st-rd-prose{font-family:Georgia,"Songti SC","Noto Serif SC",serif;font-size:15.5px;line-height:2.05;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+
+  /* 漫画：纯漫画页阅读列（无剧本/提示词/摘要等） */
+  .st-rd-comic{max-width:600px;margin:0 auto}
+  .st-rd-comic .st-rd-title{text-align:center;font-size:23px;margin-bottom:18px}
+  .st-rd-comic .st-rd-sec-title{text-align:center;border-bottom:none;margin:22px 0 16px;color:var(--ink2);font-size:13.5px}
+  .st-cm-page{margin:0 auto 26px}
+  .st-cm-cap{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);margin-bottom:8px;padding:0 2px}
+  .st-cm-cap b{font-weight:650}
+  .st-cm-img{display:block;width:100%;height:auto;border-radius:14px;background:var(--sf2);box-shadow:var(--shadow-lg)}
+  .st-cm-missing{display:grid;place-items:center;height:260px;background:var(--sf2);border:1px dashed var(--line2);border-radius:14px;color:var(--ink3);font-size:12.5px}
+  .st-rd-comic .st-rd-missing.box{background:var(--sf);border:1px solid var(--line-soft);border-radius:16px}
+
+  /* 短剧：纯片段视频列（无剧本/提示词/摘要等） */
+  .st-rd-drama{max-width:900px;margin:0 auto}
+  .st-rd-drama .st-rd-title{text-align:center;font-size:23px;margin-bottom:18px}
+  .st-rd-drama .st-rd-sec-title{text-align:center;border-bottom:none;margin:22px 0 16px;color:var(--ink2);font-size:13.5px}
+  .st-dr-clip{margin-bottom:20px;background:var(--sf);border:1px solid var(--line-soft);border-radius:16px;overflow:hidden;box-shadow:var(--shadow-sm)}
+  .st-dr-cap{display:flex;align-items:center;gap:8px;padding:11px 14px;font-size:12.5px;color:var(--ink2)}
+  .st-dr-cap b{font-weight:650}
+  .st-dr-video{display:block;width:100%;max-height:540px;background:#000}
+  .st-dr-missing{display:grid;place-items:center;height:220px;background:var(--sf2);color:var(--ink3);font-size:12.5px}
+  .st-rd-drama .st-rd-missing.box{background:var(--sf);border:1px solid var(--line-soft);border-radius:16px}
+
   @media (max-width: 1180px){
     .st-strip .st-goaltxt{display:none}
     .st-strip .st-goal .st-bar{width:72px}
   }
   @media (max-width: 960px){
     .st-sheet{position:absolute;top:0;right:0;bottom:0;width:min(384px,92vw);z-index:35;box-shadow:var(--shadow-lg)}
-    .st-doc{padding:24px 22px 36px;border-radius:16px}
-    .st-doc-hero{flex-direction:column;gap:14px}
-    .st-doc-cover{width:110px;height:138px}
-    .st-doc-title{font-size:24px}
+    .st-rd-novel{padding:24px 22px 36px;border-radius:16px}
+    .st-rd-title{font-size:22px}
     .st-pvscroll{padding:18px 12px 56px}
   }
   .st-zen{position:fixed;inset:0;background:var(--bg);z-index:70;display:none;flex-direction:column;align-items:center;padding:44px 26px}

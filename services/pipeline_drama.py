@@ -2121,8 +2121,8 @@ class DramaPipeline:
         return safe_file_base(project.title or project.origin or "", project.id)[:40]
 
     def export_zip(self, db, project: Project, season: Season | None = None) -> tuple[str, str]:
-        """导出 ZIP：大纲/角色/各章剧本文本 + 媒体（图/视频）+ 首图。
-        season 非空时仅导出该季章节（文件名带 S<季号> 后缀）。返回 (zip 绝对路径, 文件名)。"""
+        """导出 ZIP（短剧专属）：只打包短剧片段视频，按片段顺序命名；不夹带剧本/提示词/摘要/大纲等文本。
+        season 非空时仅导出该集片段（文件名带 S<集号> 后缀）。返回 (zip 绝对路径, 文件名)。"""
         chapters = (
             self._episode_clips(db, project, season)
             if season is not None
@@ -2135,63 +2135,11 @@ class DramaPipeline:
             base = f"{base}_S{season.number}"
         fname = f"{base}.zip"
         zpath = export_dir / fname
-        # 季封面（总体导出 = 全部季；单季导出 = 仅该季）
-        seasons_all = (
-            [season]
-            if season is not None
-            else db.query(Season).filter(Season.project_id == project.id).order_by(Season.number).all()
-        )
-        cover_lines = []
-        if project.first_image and Path(project.first_image).is_file():
-            cover_lines.append(f"项目封面：media/00_first_{Path(project.first_image).name}")
-        for s in seasons_all:
-            if s.first_image and Path(s.first_image).is_file():
-                cover_lines.append(
-                    f"第{s.number}集封面：media/00_first_S{s.number}_{Path(s.first_image).name}"
-                )
-        scope_line = (
-            (f"导出范围：第{season.number}集" + (f"（{season.title}）" if season.title else "") + "\n")
-            if season is not None
-            else ""
-        )
-        readme = (
-            f"标题：{project.title}\n类型：{project.kind}\n项目名称（主题）：{project.origin}\n"
-            + scope_line
-            + f"全局要求：{project.global_prompt or ''}\n"
-            f"默认分辨率：{project.res_width}×{project.res_height}\n"
-            + (("\n".join(cover_lines) + "\n") if cover_lines else "")
-        )
-        # 各集大纲 + 各集角色（已无项目层总纲 / 核心角色；剧情与人物依据均在季上）
-        for s in seasons_all:
-            label = f"第{s.number}集" + (f"（{s.title}）" if s.title else "")
-            if (s.arc or "").strip():
-                readme += f"\n{label}大纲：\n{s.arc.strip()}\n"
-            s_chars = chars_from_raw(s.characters)
-            if s_chars:
-                readme += f"\n{label}角色：\n{chars_to_text(s_chars)}\n"
-        # 角色参考图：角色只挂在集上，故收集**各集**角色的 image（原先此处引用了
-        # 未定义的 chars，导出 ZIP 必然抛 NameError）
-        all_chars = [c for s in seasons_all for c in chars_from_raw(s.characters)]
         with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
-            z.writestr("README.txt", readme.encode("utf-8"))
-            # 封面排最前（README 之后）：项目封面 + 各季封面
-            if project.first_image and Path(project.first_image).is_file():
-                z.write(project.first_image, f"media/00_first_{Path(project.first_image).name}")
-            for s in seasons_all:
-                if s.first_image and Path(s.first_image).is_file():
-                    z.write(s.first_image, f"media/00_first_S{s.number}_{Path(s.first_image).name}")
-            for c in all_chars:
-                img = (c.get("image") or "").strip()
-                if img and Path(img).is_file():
-                    z.write(img, f"media/char_{Path(img).name}")
             for i, ch in enumerate(chapters):
-                chap_txt = (
-                    f"标题：{ch.title}\n主题摘要：{ch.summary}\n剧本：{ch.description}\n"
-                    f"提示词：{ch.prompt}\n分辨率：{ch.width}×{ch.height}\n时长：{ch.seconds or 0} 秒\n媒体：{ch.media_path}\n"
-                )
-                z.writestr(f"clips/{i:02d}.txt", chap_txt.encode("utf-8"))
-                if ch.media_path and Path(ch.media_path).is_file():
-                    z.write(ch.media_path, f"media/{i:02d}_{Path(ch.media_path).name}")
+                path = Path(ch.media_path or "")
+                if ch.media_path and path.is_file():
+                    z.write(path, f"{i:02d}{path.suffix or '.mp4'}")
         return str(zpath), fname
 
     def export_video(self, db, project: Project, season: Season | None = None) -> tuple[str, str]:
