@@ -502,3 +502,97 @@
 .st-cdot.off { background: #ef4444; }
 .st-cempty { padding: 18px; text-align: center; font-size: 12.5px; color: var(--ink3); border: 1px dashed var(--line-soft); border-radius: 12px; }
 .st-btn.busy { opacity: .6; pointer-events: none; }
+
+/* ===== iOS 化 · 科技感视觉层（后置覆盖：令牌 + 玻璃拟态 + 分段控件 + 胶囊按钮） ===== */
+.st-app {
+  /* iOS 浅色令牌 */
+  --bg: #f2f2f7; --dot: #e5e5ea; --sf: rgba(255, 255, 255, .78); --sf2: rgba(120, 120, 128, .12);
+  --ink: #1c1c1e; --ink2: rgba(60, 60, 67, .72); --ink3: rgba(60, 60, 67, .45);
+  --line: rgba(60, 60, 67, .14); --line2: rgba(60, 60, 67, .26);
+  --acc: #007aff; --acc-soft: rgba(0, 122, 255, .14); --ok: #34c759; --bad: #ff3b30; --warn: #ff9500;
+  --seg: rgba(120, 120, 128, .16); --seg-on: #ffffff; --seg-ink: rgba(60, 60, 67, .7);
+  --glass: rgba(255, 255, 255, .62); --hairline: rgba(60, 60, 67, .12);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 12px 32px -12px rgba(0, 0, 0, .16);
+  --shadow-lg: 0 2px 8px -2px rgba(0, 0, 0, .08), 0 28px 64px -20px rgba(0, 0, 0, .24);
+}
+html.dark .st-app {
+  /* iOS 深色令牌 */
+  --bg: #000000; --dot: #1c1c1e; --sf: rgba(28, 28, 30, .66); --sf2: rgba(120, 120, 128, .2);
+  --ink: #f5f5f7; --ink2: rgba(235, 235, 245, .68); --ink3: rgba(235, 235, 245, .4);
+  --line: rgba(255, 255, 255, .1); --line2: rgba(255, 255, 255, .2);
+  --acc: #0a84ff; --acc-soft: rgba(10, 132, 255, .2); --ok: #30d158; --bad: #ff453a; --warn: #ff9f0a;
+  --seg: rgba(120, 120, 128, .24); --seg-on: rgba(255, 255, 255, .16); --seg-ink: rgba(235, 235, 245, .72);
+  --glass: rgba(10, 10, 12, .55); --hairline: rgba(255, 255, 255, .09);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .5);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 16px 40px -16px rgba(0, 0, 0, .7);
+  --shadow-lg: 0 2px 8px -2px rgba(0, 0, 0, .6), 0 32px 72px -24px rgba(0, 0, 0, .85);
+}
+/* 环境光晕：科技感底光（蓝 + 品牌橙，极低透明度） */
+.st-app {
+  background:
+    radial-gradient(1100px 560px at 88% -12%, color-mix(in srgb, var(--acc) 13%, transparent), transparent 62%),
+    radial-gradient(900px 520px at -12% 112%, rgba(255, 149, 10, .09), transparent 60%),
+    var(--bg);
+}
+html.dark .st-app {
+  background:
+    radial-gradient(1100px 560px at 88% -12%, color-mix(in srgb, var(--acc) 16%, transparent), transparent 62%),
+    radial-gradient(900px 520px at -12% 112%, rgba(255, 159, 10, .07), transparent 60%),
+    var(--bg);
+}
+/* 字体：iOS 系统字重 */
+.st-app { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif; }
+.st-app :where(button) { transition: color .18s var(--ease), background .18s var(--ease), border-color .18s var(--ease), transform .12s var(--ease), opacity .18s var(--ease); }
+.st-app :where(button):active { transform: scale(.97); }
+/* 滚动条：iOS 细 overlays */
+.st-app ::-webkit-scrollbar { width: 6px; height: 6px; }
+.st-app ::-webkit-scrollbar-track { background: transparent; }
+.st-app ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink3) 45%, transparent); border-radius: 99px; }
+/* 胶囊按钮 */
+.st-app .st-btn { border-radius: 999px; padding: 7px 14px; font-weight: 600; letter-spacing: .1px; }
+.st-app .st-btn.st-pri { background: var(--acc); border-color: var(--acc); color: #fff; box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--acc) 60%, transparent); }
+.st-app .st-btn.st-pri:hover { filter: brightness(1.08); }
+.st-app .st-btn.st-danger { color: var(--bad); }
+.st-app .st-ib { border-radius: 999px; }
+/* 顶栏：玻璃 + 分段控件 */
+.st-topnav {
+  background: var(--glass); backdrop-filter: blur(28px) saturate(160%); -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border-bottom: 1px solid var(--hairline);
+}
+.st-topnav .st-tn-brand { border-radius: 7px; box-shadow: var(--shadow-sm); }
+.st-topnav .st-tn-group {
+  background: var(--seg); border-radius: 999px; padding: 3px; gap: 2px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .06);
+}
+.st-topnav .st-tn { border-radius: 999px; padding: 5px 14px; font-size: 12.5px; font-weight: 500; color: var(--seg-ink); }
+.st-topnav .st-tn:hover { color: var(--ink); background: transparent; }
+.st-topnav .st-tn.st-on {
+  color: var(--ink); background: var(--seg-on); border-color: transparent;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .12), 0 0 0 .5px var(--hairline); font-weight: 600;
+}
+/* 左栏 / 微创作左栏：玻璃拟态 */
+.st-rail, .st-mrail {
+  background: var(--glass); backdrop-filter: blur(28px) saturate(150%); -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border-right: 1px solid var(--hairline);
+}
+.st-rail .st-logo, .st-mrail .st-logo { border-radius: 8px; }
+.st-rail .st-prow, .st-mrail .st-prow { border-radius: 10px; }
+/* 顶条：玻璃 */
+.st-strip, .st-mtop {
+  background: var(--glass); backdrop-filter: blur(24px) saturate(150%); -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border-bottom: 1px solid var(--hairline);
+}
+/* 卡片 / 弹层：半透 + 模糊 + 大圆角 */
+.st-cset, .st-ccard, .st-msetcard, .st-mdlg, .st-mwelcome {
+  backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border-radius: 18px; border-color: var(--hairline);
+}
+.st-mdlg { border-radius: 20px; }
+.st-app .st-vtab { border-radius: 999px; }
+.st-app .st-pch { border-radius: 999px; }
+/* 输入：iOS 灰底胶囊感 */
+.st-app :where(input, textarea, select) { border-radius: 10px; background: var(--sf2); }
+.st-app :where(input, textarea, select):focus { border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent); }
+/* 焦点环：iOS 细环 */
+.st-app :focus-visible { outline: 2px solid color-mix(in srgb, var(--acc) 65%, transparent); outline-offset: 2px; }
