@@ -17,8 +17,6 @@ Views.studioRail = {
   template: `
     <aside class="st-rail">
       <div class="st-hd">
-        <div class="st-logo">D</div>
-        <div class="st-bt">Drawthings</div>
         <span style="margin-left:auto;font-size:11px;color:var(--ink3)">{{ greet }}</span>
       </div>
 

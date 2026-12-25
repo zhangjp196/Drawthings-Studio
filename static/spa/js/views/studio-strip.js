@@ -12,6 +12,7 @@ Views.studioStrip = {
   emits: ['new', 'tasks', 'theme', 'add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project'],
   template: `
     <div class="st-strip">
+      <top-tabs />
       <button v-if="project" type="button" class="st-backbtn" :title="tip.back" @click="$emit('back')">
         <svg class="ic" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
       </button>

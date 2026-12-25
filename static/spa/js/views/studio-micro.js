@@ -29,11 +29,6 @@
             <button type="button" class="st-backbtn" :title="T('返回工作台', 'Back to workspace')" @click="goHome">
               <svg class="ic" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
             </button>
-            <span class="st-mlogo">微</span>
-            <div class="st-mbrand-txt">
-              <b>{{ T('微创作', 'Micro studio') }}</b>
-              <small>{{ T('自由对话 · 即时生成', 'Chat & create instantly') }}</small>
-            </div>
           </div>
           <button type="button" class="st-btn st-pri st-mnew" @click="openNewWork">
             <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>{{ T('新建作品', 'New work') }}
@@ -72,6 +67,7 @@
         <main class="st-mmain">
           <template v-if="hasWork">
             <header class="st-mtop">
+              <top-tabs />
               <div class="st-mtop-main">
                 <span class="st-mkindtag" :class="kindClass(work)">{{ workKindLabel(work) }}</span>
                 <h1 class="st-mtitle">{{ work.title || T('未命名作品', 'Untitled') }}</h1>

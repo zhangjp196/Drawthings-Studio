@@ -6,6 +6,7 @@ window.Views = window.Views || {};
 Views.configs = {
   template: `
     <div class="st-app st-cfg-app">
+      <top-tabs />
       <div class="st-cfg-wrap">
         <section class="st-cset" id="sec-basic">
           <header class="st-cset-hd"><span class="st-cset-ico">基</span><h3>{{ I18N.t('cfg.secBasic') }}</h3></header>

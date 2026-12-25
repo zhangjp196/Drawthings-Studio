@@ -257,7 +257,7 @@ test('rail uses only the existing studio.css st- classes (no new style block)', 
   const src = read('static/spa/js/views/studio-rail.js');
   const tpl = src.slice(src.indexOf('template: `'), src.indexOf('setup(props'));
   for (const cls of [
-    'st-rail', 'st-hd', 'st-logo', 'st-bt', 'st-sec',
+    'st-rail', 'st-hd', 'st-sec',
     'st-plist', 'st-prow', 'st-kt', 'st-t', 'st-w', 'st-on', 'st-ppager',
     'st-daily', 'st-bar',
   ]) {

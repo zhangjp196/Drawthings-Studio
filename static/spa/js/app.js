@@ -76,7 +76,6 @@
         </header>
 
         <div class="ds-body">
-          <top-tabs v-if="showTopTabs" />
           <main class="ds-content">
             <router-view v-slot="{ Component }">
               <transition name="page" mode="out-in">
@@ -162,8 +161,6 @@
       // studio 模式：'/' 路由由 studio 壳接管全屏，隐藏外壳侧栏/顶栏
       // studio 模式（含微创作工作台）：外壳 chrome 隐藏，由 studio / studio-micro 接管全屏
       const studioMode = computed(() => path() === '/' || path() === '/micro' || path().startsWith('/micro/') || path().startsWith('/configs'));
-      // 顶部 tab 导航：五个主分区统一切换，不再出现旧侧栏 + 新壳叠加
-      const showTopTabs = computed(() => path() === '/' || path().startsWith('/micro') || path().startsWith('/configs'));
       // 顶层导航页（侧栏已直达）不需要返回；其余子页统一在顶栏给「返回」
       const TOP_PATHS = ['/', '/home', '/projects', '/micro', '/configs'];
       const canBack = computed(() => !TOP_PATHS.includes(path()));
@@ -256,7 +253,7 @@
       const lang = ref(I18N.current());
       I18N.onChange(v => { lang.value = v; });
       return {
-        I18N, Theme, theme, navs, navCollapsed, toggleNav, running, openTasks, pageTitle, wsOk, studioMode, showTopTabs,
+        I18N, Theme, theme, navs, navCollapsed, toggleNav, running, openTasks, pageTitle, wsOk, studioMode,
         canBack, goBack,
         cmdOpen, cmdQuery, cmdSel, cmdInput, filtered, cmdGo, onCmdKey,
         elLocale: computed(() => (lang.value === 'en' ? window.ElementPlusLocaleEn : window.ElementPlusLocaleZhCn)),

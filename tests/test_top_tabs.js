@@ -19,7 +19,10 @@ test('top-tabs 组件存在且五分区接线正确', () => {
 
 test('app.js 外壳：顶部 tab 在五个主分区显示，设置页隐藏旧侧栏', () => {
   const app = read('static/spa/js/app.js');
-  assert.ok(app.includes("<top-tabs v-if=\"showTopTabs\" />"), '外壳应渲染顶部 tab 栏');
+  assert.ok(!app.includes('<top-tabs'), '外壳不再单独渲染顶栏（已并入各视图顶条）');
+  for (const f of ['studio-strip.js', 'studio-micro.js', 'configs.js']) {
+    assert.ok(read('static/spa/js/views/' + f).includes('<top-tabs />'), f + ' 应内嵌顶部 tab 栏');
+  }
   assert.ok(app.includes("path().startsWith('/configs')"), '设置页应进入 studio-mode 隐藏旧侧栏');
   assert.ok(app.includes("app.component('top-tabs', Views.topTabs)"), 'top-tabs 应注册为全局组件');
 });

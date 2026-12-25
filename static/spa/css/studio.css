@@ -596,3 +596,58 @@ html.dark .st-app {
 .st-app :where(input, textarea, select):focus { border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent); }
 /* 焦点环：iOS 细环 */
 .st-app :focus-visible { outline: 2px solid color-mix(in srgb, var(--acc) 65%, transparent); outline-offset: 2px; }
+
+/* ===== 顶两条合并 + logo 唯一 + 左栏微调（后置覆盖） ===== */
+/* 高度压缩：iOS 44pt 手感 */
+.st-topnav { height: 44px; }
+.st-strip { height: 48px; padding: 0 12px; gap: 8px; }
+.st-mtop { height: 52px; }
+/* logo 唯一且更精致：渐变发光 app 图标 */
+.st-topnav .st-tn-brand {
+  width: 24px; height: 24px; border-radius: 7px;
+  box-shadow: 0 2px 10px rgba(255, 90, 54, .38), 0 0 0 1px rgba(255, 255, 255, .14) inset;
+}
+/* 顶条/微创作顶条内：topnav 融入同一条顶栏（去独立底、分段控件改流式居中） */
+.st-strip .st-topnav, .st-mtop .st-topnav {
+  flex: none; height: auto; padding: 0; background: transparent;
+  border-bottom: none; backdrop-filter: none; -webkit-backdrop-filter: none; position: static;
+}
+.st-strip .st-topnav .st-tn-group, .st-mtop .st-topnav .st-tn-group {
+  position: static; transform: none; margin: 0 6px 0 10px;
+}
+.st-strip .st-topnav .st-tn-brand, .st-mtop .st-topnav .st-tn-brand { margin-right: 2px; }
+/* 左栏微调：更窄、呼吸感 */
+.st-rail { width: 224px; }
+.st-rail .st-hd { padding: 10px 14px 6px; min-height: 22px; }
+.st-rail .st-sec { padding: 10px 14px 4px; }
+.st-rail .st-plist { padding: 0 8px; }
+.st-rail .st-prow { padding: 7px 9px; border-radius: 10px; }
+.st-mrail { width: 288px; padding: 12px 10px; gap: 8px; }
+/* 设置页：顶栏固定 + 内容滚动 */
+.st-cfg-app { display: flex; flex-direction: column; overflow: hidden; }
+.st-cfg-app .st-cfg-wrap { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* ===== 内部页面风格统一（iOS 层延伸到弹层/EP 控件/内部面板） ===== */
+/* Element Plus 全局主题变量（el-dialog 等 teleport 到 body，需挂在 html 上） */
+html {
+  --el-color-primary: #007aff; --el-color-primary-light-3: #3395ff; --el-color-primary-light-5: #66aeff;
+  --el-color-primary-light-7: #99c7ff; --el-color-primary-light-8: #b3d5ff; --el-color-primary-light-9: #cce4ff;
+  --el-color-primary-dark-2: #0062cc;
+  --el-border-radius-base: 10px; --el-border-radius-small: 8px;
+  --el-fill-color-light: rgba(120, 120, 128, .12);
+}
+html.dark {
+  --el-color-primary: #0a84ff; --el-color-primary-light-3: #3395ff; --el-color-primary-light-5: #66aeff;
+  --el-color-primary-light-7: #99c7ff; --el-color-primary-light-8: #b3d5ff; --el-color-primary-light-9: #cce4ff;
+  --el-color-primary-dark-2: #0062cc;
+}
+/* EP 主按钮跟随系统蓝；弹层大圆角 + 玻璃 */
+.el-button--primary { background: var(--el-color-primary); border-color: var(--el-color-primary); }
+.el-dialog { border-radius: 20px; overflow: hidden; }
+.el-popover.el-popper, .el-popper { border-radius: 12px; }
+/* studio 内部面板玻璃化 */
+.st-sheet { background: var(--glass); backdrop-filter: blur(24px) saturate(150%); -webkit-backdrop-filter: blur(24px) saturate(150%); border-left: 1px solid var(--hairline); }
+.st-pal { background: var(--glass); backdrop-filter: blur(28px) saturate(160%); -webkit-backdrop-filter: blur(28px) saturate(160%); border: 1px solid var(--hairline); border-radius: 18px; }
+.st-toast { background: var(--glass); backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px); border-radius: 14px; border-color: var(--hairline); }
+.st-pmenu-pop { background: var(--sf); backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px); border-radius: 12px; border-color: var(--hairline); }
+.st-msess, .st-mgitem, .st-msetcard { backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px); }
