@@ -346,7 +346,10 @@
   .st-mitem-actions button{font-size:10.5px;color:var(--ink3);padding:1px 6px;border-radius:6px}
   .st-mitem-actions button:hover{color:var(--acc);background:var(--sf)}
   .st-mitem-actions button.danger:hover{color:var(--bad)}
-  .st-mrail-foot{font-size:10.5px;color:var(--ink3);padding:4px 4px 0;border-top:1px solid var(--line-soft);padding-top:10px}
+  .st-mrail-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--ink3);border-top:1px solid var(--line-soft);padding:10px 4px 0}
+  .st-mfoot-btn{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--ink2);padding:5px 9px;border-radius:8px;border:1px solid var(--line-soft);background:var(--sf);transition:color .15s var(--ease),border-color .15s var(--ease),background .15s var(--ease)}
+  .st-mfoot-btn:hover{color:var(--acc);border-color:var(--acc);background:var(--acc-soft)}
+  .st-mfoot-btn .ic{width:13px;height:13px}
   .st-mkindtag{font-size:10px;font-weight:700;border-radius:99px;padding:1px 8px;flex:none;background:var(--sf2);color:var(--ink2)}
   .st-mkindtag.novel{background:var(--acc-soft);color:var(--acc)}
   .st-mkindtag.comic{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}

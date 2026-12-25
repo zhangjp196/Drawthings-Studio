@@ -20,6 +20,7 @@
     components: {
       get MicroChat() { return window.Views.microChat; },
       get WorkLoras() { return window.Views.workLoras; },
+      get StudioSheet() { return window.Views.studioSheet; },
     },
     props: ['id', 'sid'],
     template: `
@@ -61,7 +62,12 @@
               {{ T('还没有作品，点上方「新建作品」开始', 'No works yet — create one above') }}
             </div>
           </div>
-          <div class="st-mrail-foot">{{ T('共', 'Total') }} {{ works.length }} {{ T('个作品', 'works') }}</div>
+          <div class="st-mrail-foot">
+            <span>{{ T('共', 'Total') }} {{ works.length }} {{ T('个作品', 'works') }}</span>
+            <button type="button" class="st-mfoot-btn" @click="settingsOpen = true">
+              <svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4"/></svg>{{ T('全局设置', 'Global settings') }}
+            </button>
+          </div>
         </aside>
 
         <main class="st-mmain">
@@ -75,9 +81,12 @@
               <div class="st-vtabs">
                 <button type="button" class="st-vtab" :class="{ 'st-on': tab === 'chat' }" @click="setTab('chat')">{{ T('对话', 'Chat') }}</button>
                 <button type="button" class="st-vtab" :class="{ 'st-on': tab === 'works' }" @click="setTab('works')">{{ T('作品', 'Works') }}</button>
-                <button type="button" class="st-vtab" :class="{ 'st-on': tab === 'set' }" @click="setTab('set')">{{ T('设置', 'Settings') }}</button>
+                <button type="button" class="st-vtab" :class="{ 'st-on': tab === 'set' }" @click="setTab('set')">{{ T('作品设置', 'Work settings') }}</button>
               </div>
               <span style="flex:1"></span>
+              <button type="button" class="st-btn" @click="settingsOpen = true">
+                <svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4"/></svg>{{ T('全局设置', 'Global settings') }}
+              </button>
               <button type="button" class="st-btn" @click="openNewSession">
                 <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>{{ T('新建会话', 'New session') }}
               </button>
@@ -238,6 +247,9 @@
           </div>
         </main>
 
+        <!-- 全局设置面板（原 studio 五组设置，复用到微创作） -->
+        <studio-sheet v-if="settingsOpen" mode="set" @close="settingsOpen = false" />
+
         <!-- 通用弹层 -->
         <div v-if="modal" class="st-mdmask" @click="modal = null"></div>
         <div v-if="modal" class="st-mdlg">
@@ -293,6 +305,7 @@
       const sessions = ref([]);
       const msgs = ref([]);
       const tab = ref('chat');
+      const settingsOpen = ref(false);
 
       const hasWork = computed(() => !!work.value);
       const isNovel = computed(() => !!work.value && work.value.work_kind === 'novel');
@@ -601,12 +614,13 @@
         if (h === '#works') setTab('works');
         else if (h === '#set') setTab('set');
         else if (h === '#new') await openNewWork();
+        else if (h === '#global') settingsOpen.value = true;
       }
       onMounted(boot);
       onBeforeUnmount(() => { /* noop */ });
 
       return {
-        T, works, llms, dts, q, activeId, activeSid, work, sessions, msgs, tab, hasWork, isNovel, isVision, hasSession,
+        T, works, llms, dts, q, activeId, activeSid, work, sessions, msgs, tab, hasWork, isNovel, isVision, hasSession, settingsOpen,
         filteredWorks, dateOf, kindClass, workKindLabel, goHome, openWork, openWorkSettings, pickSession, onSent, setTab,
         modal, modalBusy, newForm, newIsVisual, openNewWork, openNewSession, askRenameSession, askDeleteSession,
         askDeleteWork, askDeleteWorks, confirmModal,

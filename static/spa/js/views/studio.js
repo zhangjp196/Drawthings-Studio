@@ -112,6 +112,8 @@ Views.studio = {
         if (em) {
           const c = (detail.value.chapters || []).find((x) => x.index === Number(em[1]));
           if (c) openChapter(c);
+        } else if ((typeof location !== 'undefined' && location.hash) === '#set') {
+          openSheet('set');
         }
         // 生成中的章：状态从 running 回来时清掉进度环
         Object.keys(StUI.state.gen).forEach((k) => {

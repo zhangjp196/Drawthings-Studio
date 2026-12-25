@@ -59,6 +59,11 @@ test('新工作台模板可编译，含新建/管理/对话/作品/设置入口'
   }
   // 新工作台不再依赖旧 .page/.mc-tabs 页面外壳
   assert.ok(!tpl.includes('mc-page') && !tpl.includes('el-tabs'), '不应复用旧 micro 页面外壳');
+  // 全局设置：原 studio 五组设置（模型/写作/界面/数据/关于）在微创作里也要可用
+  assert.ok(tpl.includes('<studio-sheet'), '缺全局设置面板');
+  assert.ok(tpl.includes('mode="set"'), '全局设置面板应复用 studio-sheet set 模式');
+  assert.ok(source.includes('settingsOpen'), '缺全局设置开关');
+  assert.ok(tpl.includes("T('全局设置', 'Global settings')"), '缺全局设置入口');
 });
 
 test('新的作品设置按 通用 / 图像 / 视频 分组，小说隐藏生成项', () => {
