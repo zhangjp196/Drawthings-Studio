@@ -5,169 +5,116 @@
 window.Views = window.Views || {};
 Views.configs = {
   template: `
-    <div class="page cfg-page">
-      <div class="ds-page-head">
-        <div>
-          <h1>{{ I18N.t('cfg.title') }}</h1>
-        </div>
-      </div>
-      <div class="cfg-layout">
-        <aside class="cfg-side">
-          <button v-for="s in sections" :key="s.id" type="button" class="cfg-side-item"
-                  :class="{ active: activeSec === s.id }" @click="scrollSection(s.id)">
-            <span class="cfg-side-ico"><ds-icon v-if="s.icon" :name="s.icon" /><template v-else>{{ s.ico }}</template></span>
-            <span class="cfg-side-txt"><b>{{ I18N.t(s.label) }}</b></span>
-          </button>
-        </aside>
-        <div class="cfg-main">
-      <section class="cfg-sec" id="sec-basic">
-        <div class="cfg-sec-head">
-          <div class="cfg-sec-title">
-            <span class="cfg-ico cfg-ico-basic"><ds-icon name="settings" /></span>
-            <h3>{{ I18N.t('cfg.secBasic') }}</h3>
-          </div>
-        </div>
-        <div class="cfg-sec-body">
-          <el-form label-position="top">
-            <el-row :gutter="16">
-              <el-col :xs="24" :md="12">
-                <el-form-item :label="I18N.t('cfg.lang')">
-                  <el-radio-group v-model="lang" @change="setLang">
-                    <el-radio-button value="zh">中文</el-radio-button>
-                    <el-radio-button value="en">English</el-radio-button>
-                  </el-radio-group>
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :md="12">
-                <el-form-item :label="I18N.t('cfg.themeOpt')">
-                  <el-radio-group v-model="theme" @change="setTheme">
-                    <el-radio-button value="light"><ds-icon name="sun" /> {{ I18N.t('theme.light') }}</el-radio-button>
-                    <el-radio-button value="system"><ds-icon name="system" /> {{ I18N.t('theme.system') }}</el-radio-button>
-                    <el-radio-button value="dark"><ds-icon name="moon" /> {{ I18N.t('theme.dark') }}</el-radio-button>
-                  </el-radio-group>
-                </el-form-item>
-              </el-col>
-            </el-row>
-            <el-row :gutter="16">
-              <el-col :xs="24" :md="12">
-                <el-form-item :label="I18N.t('cfg.defLlm')">
-                  <el-select v-model="s.default_llm_config_id" clearable style="width: 100%" :placeholder="I18N.t('cfg.defNone')">
-                    <el-option v-for="c in llmItems" :key="c.id" :value="c.id"
-                               :label="c.name + '（' + c.model + '）'" />
-                  </el-select>
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :md="12">
-                <el-form-item :label="I18N.t('cfg.defDt')">
-                  <el-select v-model="s.default_dt_config_id" clearable style="width: 100%" :placeholder="I18N.t('cfg.defNone')">
-                    <el-option v-for="c in dtItems" :key="c.id" :value="c.id" :label="c.name" />
-                  </el-select>
-                </el-form-item>
-              </el-col>
-            </el-row>
-            <div class="actions">
-              <el-button type="primary" :loading="savingBasic" @click="saveBasic">{{ I18N.t('common.save') }}</el-button>
-            </div>
-          </el-form>
-        </div>
-      </section>
-
-
-      <section class="cfg-sec" id="sec-llm">
-        <div class="cfg-sec-head">
-          <div class="cfg-sec-title">
-            <span class="cfg-ico cfg-ico-llm">LLM</span>
-            <h3>{{ I18N.t('cfg.secLlm') }}</h3>
-            <span class="cfg-quota" :class="{ full: llmCount >= llmMax }">{{ llmCount }}/{{ llmMax }}</span>
-          </div>
-          <el-button size="small" type="primary" :disabled="llmCount >= llmMax"
-                     :title="llmCount >= llmMax ? I18N.t('cfg.full', llmMax) : ''"
-                     @click="openNew('llm')">{{ I18N.t('cfg.new') }}</el-button>
-        </div>
-        <div class="cfg-sec-body">
-          <div class="cfg-grid" v-if="llmItems.length">
-            <div class="cfg-card" v-for="row in llmItems" :key="row.id">
-              <div class="wc-top"><span class="cfg-name">{{ row.name }}</span></div>
-              <div class="cfg-meta muted">
-                {{ I18N.t('cfg.modelName', row.model) }} ·
-                <span class="cfg-vision" :class="row.supports_vision === 'yes' ? 'on' : 'off'">{{ row.supports_vision === 'yes' ? I18N.t('cfg.visionOn') : I18N.t('cfg.visionOff') }}</span><template v-if="row.thinking && row.thinking !== 'default'"> · {{ row.thinking === 'yes' ? I18N.t('cfg.thinkingYes') : I18N.t('cfg.thinkingNo') }}</template>
+    <div class="st-app st-cfg-app">
+      <div class="st-cfg-wrap">
+        <section class="st-cset" id="sec-basic">
+          <header class="st-cset-hd"><span class="st-cset-ico">基</span><h3>{{ I18N.t('cfg.secBasic') }}</h3></header>
+          <div class="st-cset-bd">
+            <div class="st-cfields">
+              <div class="st-cfield">
+                <label>{{ I18N.t('cfg.lang') }}</label>
+                <el-radio-group v-model="lang" @change="setLang">
+                  <el-radio-button value="zh">中文</el-radio-button>
+                  <el-radio-button value="en">English</el-radio-button>
+                </el-radio-group>
               </div>
-              <div class="cfg-url" :title="row.base_url">{{ row.base_url }}</div>
-              <div class="wc-meta muted">{{ I18N.t('cfg.created', fmt(row.created_at)) }}</div>
-              <div class="wc-actions">
-                <el-button size="small" @click="openEdit('llm', row)">{{ I18N.t('cfg.edit') }}</el-button>
-                <el-popconfirm :title="I18N.t('cfg.delConfirm')" @confirm="del('llm', row)">
-                  <template #reference><el-button size="small" type="danger" plain>{{ I18N.t('proj.delete') }}</el-button></template>
-                </el-popconfirm>
+              <div class="st-cfield">
+                <label>{{ I18N.t('cfg.themeOpt') }}</label>
+                <el-radio-group v-model="theme" @change="setTheme">
+                  <el-radio-button value="light">{{ I18N.t('theme.light') }}</el-radio-button>
+                  <el-radio-button value="system">{{ I18N.t('theme.system') }}</el-radio-button>
+                  <el-radio-button value="dark">{{ I18N.t('theme.dark') }}</el-radio-button>
+                </el-radio-group>
+              </div>
+              <div class="st-cfield">
+                <label>{{ I18N.t('cfg.defLlm') }}</label>
+                <el-select v-model="s.default_llm_config_id" clearable style="width:100%" :placeholder="I18N.t('cfg.defNone')">
+                  <el-option v-for="c in llmItems" :key="c.id" :value="c.id" :label="c.name + '（' + c.model + '）'" />
+                </el-select>
+              </div>
+              <div class="st-cfield">
+                <label>{{ I18N.t('cfg.defDt') }}</label>
+                <el-select v-model="s.default_dt_config_id" clearable style="width:100%" :placeholder="I18N.t('cfg.defNone')">
+                  <el-option v-for="c in dtItems" :key="c.id" :value="c.id" :label="c.name" />
+                </el-select>
               </div>
             </div>
+            <div class="st-cset-act"><button type="button" class="st-btn st-pri" :disabled="savingBasic" @click="saveBasic">{{ I18N.t('common.save') }}</button></div>
           </div>
-          <el-empty v-else :image-size="56" :description="I18N.t('cfg.empty', 'LLM')" />
-        </div>
-      </section>
+        </section>
 
-      <section class="cfg-sec" id="sec-dt">
-        <div class="cfg-sec-head">
-          <div class="cfg-sec-title">
-            <span class="cfg-ico cfg-ico-dt">DT</span>
-            <h3>{{ I18N.t('cfg.secDt') }}</h3>
-            <span class="cfg-quota" :class="{ full: dtCount >= dtMax }">{{ dtCount }}/{{ dtMax }}</span>
-          </div>
-          <div class="cfg-head-actions">
-            <el-button size="small" :loading="checkingStatus" @click="checkAllStatus">
-              {{ I18N.t('cfg.dtStatusCheck') }}
-            </el-button>
-            <el-button size="small" type="primary" :disabled="dtCount >= dtMax"
-                       :title="dtCount >= dtMax ? I18N.t('cfg.full', dtMax) : ''"
-                       @click="openNew('drawthings')">{{ I18N.t('cfg.new') }}</el-button>
-          </div>
-        </div>
-        <div class="cfg-sec-body">
-          <div class="cfg-grid" v-if="dtItems.length">
-            <div class="cfg-card" v-for="row in dtItems" :key="row.id">
-              <div class="wc-top" :title="statusTip(row.id)">
-                <span class="cfg-name">{{ row.name }}</span>
-                <span class="dt-dot" :class="statusClass(row.id)"></span>
-                <span class="cfg-meta muted">{{ statusText(row.id) }}</span>
-              </div>
-              <div class="cfg-url" :title="row.base_url">{{ row.base_url }}</div>
-              <div class="wc-meta muted">{{ I18N.t('cfg.created', fmt(row.created_at)) }}</div>
-              <div class="wc-actions">
-                <el-button size="small" @click="openEdit('drawthings', row)">{{ I18N.t('cfg.edit') }}</el-button>
-                <el-button size="small" :loading="checkingStatus" @click="checkStatusOne(row.id)">
-                  {{ I18N.t('cfg.dtStatusCheck') }}
-                </el-button>
-                <el-popconfirm :title="I18N.t('cfg.delConfirm')" @confirm="del('drawthings', row)">
-                  <template #reference><el-button size="small" type="danger" plain>{{ I18N.t('proj.delete') }}</el-button></template>
-                </el-popconfirm>
+        <section class="st-cset" id="sec-llm">
+          <header class="st-cset-hd">
+            <span class="st-cset-ico llm">LLM</span><h3>{{ I18N.t('cfg.secLlm') }}</h3>
+            <span class="st-cset-quota" :class="{ full: llmCount >= llmMax }">{{ llmCount }}/{{ llmMax }}</span>
+            <span style="flex:1"></span>
+            <button type="button" class="st-btn st-pri" :disabled="llmCount >= llmMax" :title="llmCount >= llmMax ? I18N.t('cfg.full', llmMax) : ''" @click="openNew('llm')">＋ {{ I18N.t('cfg.new') }}</button>
+          </header>
+          <div class="st-cset-bd">
+            <div class="st-cgrid" v-if="llmItems.length">
+              <div class="st-ccard" v-for="row in llmItems" :key="row.id">
+                <div class="st-ccard-name">{{ row.name }}</div>
+                <div class="st-ccard-meta">
+                  {{ I18N.t('cfg.modelName', row.model) }} ·
+                  <span class="st-ccard-vision" :class="row.supports_vision === 'yes' ? 'on' : 'off'">{{ row.supports_vision === 'yes' ? I18N.t('cfg.visionOn') : I18N.t('cfg.visionOff') }}</span><template v-if="row.thinking && row.thinking !== 'default'"> · {{ row.thinking === 'yes' ? I18N.t('cfg.thinkingYes') : I18N.t('cfg.thinkingNo') }}</template>
+                </div>
+                <div class="st-ccard-url" :title="row.base_url">{{ row.base_url }}</div>
+                <div class="st-ccard-meta">{{ I18N.t('cfg.created', fmt(row.created_at)) }}</div>
+                <div class="st-ccard-act">
+                  <button type="button" class="st-btn" @click="openEdit('llm', row)">{{ I18N.t('cfg.edit') }}</button>
+                  <el-popconfirm :title="I18N.t('cfg.delConfirm')" @confirm="del('llm', row)">
+                    <template #reference><button type="button" class="st-btn st-danger">{{ I18N.t('proj.delete') }}</button></template>
+                  </el-popconfirm>
+                </div>
               </div>
             </div>
+            <div v-else class="st-cempty">{{ I18N.t('cfg.empty', 'LLM') }}</div>
           </div>
-          <el-empty v-else :image-size="56" :description="I18N.t('cfg.empty', 'DrawThings')" />
-        </div>
-      </section>
+        </section>
 
+        <section class="st-cset" id="sec-dt">
+          <header class="st-cset-hd">
+            <span class="st-cset-ico dt">DT</span><h3>{{ I18N.t('cfg.secDt') }}</h3>
+            <span class="st-cset-quota" :class="{ full: dtCount >= dtMax }">{{ dtCount }}/{{ dtMax }}</span>
+            <span style="flex:1"></span>
+            <button type="button" class="st-btn" :class="{ busy: checkingStatus }" :disabled="checkingStatus" @click="checkAllStatus">{{ I18N.t('cfg.dtStatusCheck') }}</button>
+            <button type="button" class="st-btn st-pri" :disabled="dtCount >= dtMax" :title="dtCount >= dtMax ? I18N.t('cfg.full', dtMax) : ''" @click="openNew('drawthings')">＋ {{ I18N.t('cfg.new') }}</button>
+          </header>
+          <div class="st-cset-bd">
+            <div class="st-cgrid" v-if="dtItems.length">
+              <div class="st-ccard" v-for="row in dtItems" :key="row.id">
+                <div class="st-ccard-name">{{ row.name }}
+                  <span class="st-cdot" :class="statusClass(row.id)"></span>
+                  <span class="st-ccard-meta" :title="statusTip(row.id)">{{ statusText(row.id) }}</span>
+                </div>
+                <div class="st-ccard-url" :title="row.base_url">{{ row.base_url }}</div>
+                <div class="st-ccard-meta">{{ I18N.t('cfg.created', fmt(row.created_at)) }}</div>
+                <div class="st-ccard-act">
+                  <button type="button" class="st-btn" @click="openEdit('drawthings', row)">{{ I18N.t('cfg.edit') }}</button>
+                  <button type="button" class="st-btn" :class="{ busy: checkingStatus }" :disabled="checkingStatus" @click="checkStatusOne(row.id)">{{ I18N.t('cfg.dtStatusCheck') }}</button>
+                  <el-popconfirm :title="I18N.t('cfg.delConfirm')" @confirm="del('drawthings', row)">
+                    <template #reference><button type="button" class="st-btn st-danger">{{ I18N.t('proj.delete') }}</button></template>
+                  </el-popconfirm>
+                </div>
+              </div>
+            </div>
+            <div v-else class="st-cempty">{{ I18N.t('cfg.empty', 'DrawThings') }}</div>
+          </div>
+        </section>
 
-      <section class="cfg-sec" id="sec-maint">
-        <div class="cfg-sec-head">
-          <div class="cfg-sec-title">
-            <span class="cfg-ico cfg-ico-basic"><ds-icon name="wrench" /></span>
-            {{ I18N.t('mt.title') }}
+        <section class="st-cset" id="sec-maint">
+          <header class="st-cset-hd"><span class="st-cset-ico">维</span><h3>{{ I18N.t('mt.title') }}</h3></header>
+          <div class="st-cset-bd">
+            <p class="st-chint">{{ I18N.t('mt.hint') }}</p>
+            <div class="st-cset-act">
+              <button type="button" class="st-btn" :class="{ busy: mtBusy === 'scan' }" :disabled="!!mtBusy" @click="scanOrphans">{{ I18N.t('mt.scan') }}</button>
+              <button type="button" class="st-btn st-danger" :class="{ busy: mtBusy === 'purge' }" :disabled="!!mtBusy || !orphanReport" @click="purgeOrphans">{{ I18N.t('mt.purge') }}</button>
+              <button type="button" class="st-btn" :class="{ busy: mtBusy === 'backup' }" :disabled="!!mtBusy" @click="backupDb">{{ I18N.t('mt.backup') }}</button>
+              <button type="button" class="st-btn" :class="{ busy: mtBusy === 'exports' }" :disabled="!!mtBusy" @click="cleanExports">{{ I18N.t('mt.cleanExports') }}</button>
+            </div>
+            <p v-if="orphanReport" class="st-chint">{{ orphanReport }}</p>
           </div>
-        </div>
-        <div class="maint-box">
-          <p class="hint">{{ I18N.t('mt.hint') }}</p>
-          <div class="actions">
-            <el-button plain :loading="mtBusy === 'scan'" @click="scanOrphans">{{ I18N.t('mt.scan') }}</el-button>
-            <el-button plain type="danger" :loading="mtBusy === 'purge'" :disabled="!orphanReport"
-                       @click="purgeOrphans">{{ I18N.t('mt.purge') }}</el-button>
-            <el-button plain :loading="mtBusy === 'backup'" @click="backupDb">{{ I18N.t('mt.backup') }}</el-button>
-            <el-button plain :loading="mtBusy === 'exports'" @click="cleanExports">{{ I18N.t('mt.cleanExports') }}</el-button>
-          </div>
-          <p v-if="orphanReport" class="hint">{{ orphanReport }}</p>
-        </div>
-      </section>
-        </div>
+        </section>
       </div>
 
       <el-dialog v-model="dlg" :title="editId ? I18N.t('cfg.dlgEdit') : I18N.t('cfg.dlgNew')" class="cfg-dialog ds-tabbed-dialog" width="760px">
