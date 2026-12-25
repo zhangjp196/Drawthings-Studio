@@ -47,6 +47,9 @@ test('画布：VueFlowCore 局部注册 + Handle + default 边', () => {
   assert.ok(!/type: 'bezier'/.test(src), 'bezier 类型不存在');
   assert.ok(read('static/spa/js/views/studio-preview.js').includes('class="st-preview"'), '缺成稿预览组件');
   assert.ok(read('static/spa/js/views/studio.js').includes('studio-preview'), '壳未接入成稿预览');
+  const shell = read('static/spa/js/views/studio.js');
+  assert.ok(shell.includes('goMicro') && shell.includes("router.push('/micro')"), '微创作入口应跳完整管理页');
+  assert.ok(!shell.includes("openSheet('micro')"), '微创作不应再塞进小型 sheet');
   assert.ok(!src.includes('IdeaNode'), '灵感节点应已移除');
 });
 

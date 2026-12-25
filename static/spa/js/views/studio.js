@@ -15,7 +15,7 @@ Views.studio = {
   template: `
     <div class="st-app">
       <studio-rail ref="railRef" :selected="sel.id" @open="openProject" @new="newProject" @tasks="openSheet('tasks')"
-        @micro="openSheet('micro')" @set="openSheet('set')" @theme="toggleNight" />
+        @micro="goMicro" @set="openSheet('set')" @theme="toggleNight" />
       <div class="st-col">
         <studio-strip v-if="project" :project="project" :detail="detail" :line="sel.line" :view="view"
           @add-chapter="addChapter" @palette="palOpen = true" @zen="openZen(null)" @back="goProjects"
@@ -149,6 +149,11 @@ Views.studio = {
     function goProjects() {
       const line = (sel.value && sel.value.line) || 'novel';
       window.router.push(`/projects?kind=${line}`);
+    }
+    // 微创作走完整列表页（新建作品 / 搜索筛选 / 进入管理 / 删除），不在 studio 小面板里做残血聊天
+    function goMicro() {
+      closeSheet();
+      window.router.push('/micro');
     }
 
     // ---- 视图切换 / sheet / zen / palette / dialog ----
@@ -367,7 +372,7 @@ Views.studio = {
       palOpen.value = false;
       const map = {
         'add-chapter': addChapter, outline, tidy, zen: () => openZen(null),
-        export: openPreview, tasks: () => openSheet('tasks'), micro: () => openSheet('micro'),
+        export: openPreview, tasks: () => openSheet('tasks'), micro: goMicro,
         bible: () => openSheet('bible'), new: newProject, gen: () => openSheet('edit', sheetChapter.value || chapters.value[0]),
         'add-season': addSeason,
         fit: () => { const c = canvasRef.value; if (c && c.fit) c.fit(); },
@@ -418,7 +423,7 @@ Views.studio = {
       StUI, sel, detail, project, chapters, seasons, bible, projects,
       sheetMode, sheetChapter, zenChapter, palOpen, dlg, view,
       railRef, canvasRef, zenRef,
-      load, openProject, newProject, goProjects, setView, openPreview, openSheet, closeSheet, openChapter,
+      load, openProject, newProject, goProjects, goMicro, setView, openPreview, openSheet, closeSheet, openChapter,
       openZen, saveZen, dlgDone, addChapter, savePos, renameSeason, tidy,
       outline, gen, review, delProject, paletteJump, paletteAction, toggleNight, saveVersion,
     };
