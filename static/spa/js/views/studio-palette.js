@@ -1,12 +1,11 @@
 // 创作外壳 · ⌘K 检索面板（v10 palette）：节点（章标题）→ 动作（13 项固定）→ 全文（正文命中）→ 项目。
 // ↑↓ 移动高亮、Enter 执行、点击执行；空态「无结果 / No results」；挂载自动聚焦。
-// 契约：props chapters/ideas/bible/projects/line；emits jump({type,id})、action(name)。
+// 契约：props chapters/bible/projects/line；emits jump({type,id})、action(name)。
 window.Views = window.Views || {};
 
 Views.studioPalette = {
   props: {
     chapters: { type: Array, default: () => [] },
-    ideas: { type: Array, default: () => [] },
     bible: { type: Array, default: () => [] },
     projects: { type: Array, default: () => [] },
     line: { type: String, default: 'novel' },
@@ -40,7 +39,6 @@ Views.studioPalette = {
     const ACTIONS = [
       ['add-chapter', T('落一章', 'Add chapter')],
       ['add-season', T('加一季', 'Add season')],
-      ['add-idea', T('灵感卡', 'Idea card')],
       ['gen', T('生成当前', 'Generate current')],
       ['zen', T('沉浸', 'Zen')],
       ['export', T('导出', 'Export')],

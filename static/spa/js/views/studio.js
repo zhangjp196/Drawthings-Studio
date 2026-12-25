@@ -1,4 +1,4 @@
-// studio v10 壳：左栏 rail + 顶条 strip + Vue Flow 画布 + 右 sheet + 沉浸/⌘K/弹窗 + toast。
+// studio v10 壳：左栏 rail + 顶条 strip + 画布/成稿预览工作区 + 停靠 sheet + 沉浸/⌘K/弹窗 + toast。
 // 数据层：三线统一（novels/comics/dramas），旧项目页保留为深链。
 window.Views = window.Views || {};
 Views.studio = {
@@ -6,6 +6,7 @@ Views.studio = {
     'studio-rail': Views.studioRail,
     'studio-strip': Views.studioStrip,
     'studio-canvas': Views.studioCanvas,
+    'studio-preview': Views.studioPreview,
     'studio-sheet': Views.studioSheet,
     'studio-zen': Views.zenOverlay || Views.studioZen,
     'studio-palette': Views.studioPalette,
@@ -16,24 +17,26 @@ Views.studio = {
       <studio-rail ref="railRef" :selected="sel.id" @open="openProject" @new="newProject" @tasks="openSheet('tasks')"
         @micro="openSheet('micro')" @set="openSheet('set')" @theme="toggleNight" />
       <div class="st-col">
-        <studio-strip v-if="project" :project="project" :detail="detail" :line="sel.line"
-          @add-chapter="addChapter" @add-idea="addIdea" @palette="palOpen = true"
-          @zen="openZen(null)" @new="newProject" @back="goProjects" />
-        <studio-canvas ref="canvasRef"
-          :line="sel.line" :project="project" :chapters="chapters" :seasons="seasons" :ideas="ideas"
-          :selected="sheetChapter ? sheetChapter.index : -1"
-          @open="openChapter" @idea-edit="toggleIdea" @season-rename="renameSeason"
-          @move="savePos" @idea-move="moveIdea" @tidy="tidy"
-          @bible="openSheet('bible')" @export="openSheet('export')" @delete-project="delProject"
-          @add-chapter="addChapter" @outline="outline" />
-        <studio-sheet v-if="sheetMode" :mode="sheetMode" :chapter="sheetChapter" :project="project"
-          :line="sel.line" :seasons="seasons" :chapters="chapters" :ideas="ideas" :idea="curIdea" :bible="bible"
-          @close="closeSheet" @mutated="load" @zen="openZen" @gen="gen" @review="review" />
+        <studio-strip v-if="project" :project="project" :detail="detail" :line="sel.line" :view="view"
+          @add-chapter="addChapter" @palette="palOpen = true" @zen="openZen(null)" @back="goProjects"
+          @view="setView" @bible="openSheet('bible')" @export="openPreview" @delete-project="delProject" />
+        <div class="st-work">
+          <studio-canvas v-show="view !== 'preview'" ref="canvasRef"
+            :line="sel.line" :project="project" :chapters="chapters" :seasons="seasons"
+            :selected="sheetChapter ? sheetChapter.index : -1"
+            @open="openChapter" @season-rename="renameSeason" @move="savePos" @tidy="tidy"
+            @add-chapter="addChapter" @outline="outline" />
+          <studio-preview v-if="view === 'preview'" :line="sel.line" :project="project"
+            :seasons="seasons" :chapters="chapters" @edit="openChapter" />
+          <studio-sheet v-if="sheetMode" :mode="sheetMode" :chapter="sheetChapter" :project="project"
+            :line="sel.line" :seasons="seasons" :chapters="chapters" :bible="bible"
+            @close="closeSheet" @mutated="load" @zen="openZen" @gen="gen" @review="review" />
+        </div>
       </div>
 
       <div v-if="palOpen" class="st-mask st-on" @click="palOpen = false"></div>
       <studio-zen ref="zenRef" v-if="zenChapter" :chapter="zenChapter" @save="saveZen" @close="zenChapter = null" />
-      <studio-palette v-if="palOpen" :chapters="chapters" :ideas="ideas" :bible="bible" :projects="projects"
+      <studio-palette v-if="palOpen" :chapters="chapters" :bible="bible" :projects="projects"
         :line="sel.line" @jump="paletteJump" @action="paletteAction" />
       <studio-dialog v-if="dlg" :kind="dlg.kind" :payload="dlg.payload"
         @done="dlgDone" @close="dlg = null" />
@@ -58,7 +61,8 @@ Views.studio = {
     const zenRef = ref(null);
     const reloadRail = () => { const el = railRef.value; if (el && el.reload) el.reload(); };
     const sheetChapter = ref(null);
-    const curIdea = ref(null);
+    // #preview 深链直接打开成稿预览（分享 / 截图 / 书签）
+    const view = ref((typeof location !== 'undefined' && /^#preview/.test(location.hash || '')) ? 'preview' : 'canvas');
     const zenChapter = ref(null);
     const palOpen = ref(false);
     const dlg = ref(null);
@@ -77,7 +81,6 @@ Views.studio = {
     const project = computed(() => (detail.value ? detail.value.project || null : null));
     const chapters = computed(() => (detail.value ? detail.value.chapters || [] : []));
     const seasons = computed(() => (detail.value ? detail.value.seasons || [] : []));
-    const ideas = computed(() => (detail.value ? detail.value.ideas || [] : []));
     const bible = computed(() => (detail.value ? detail.value.bible || [] : []));
 
     async function loadProjects() {
@@ -104,6 +107,12 @@ Views.studio = {
           if (k in before) delta += Math.max(0, (c.content || '').length - before[k]);
         });
         if (delta > 0) StUI.addDaily(delta);
+        // #edit=<index> 深链：直接打开该章编辑面板
+        const em = /^#edit=(\d+)/.exec((typeof location !== 'undefined' && location.hash) || '');
+        if (em) {
+          const c = (detail.value.chapters || []).find((x) => x.index === Number(em[1]));
+          if (c) openChapter(c);
+        }
         // 生成中的章：状态从 running 回来时清掉进度环
         Object.keys(StUI.state.gen).forEach((k) => {
           const idx = +String(k).replace('ch:', '');
@@ -131,6 +140,7 @@ Views.studio = {
       writeSel();
       closeSheet();
       zenChapter.value = null;
+      view.value = 'canvas';
       detail.value = null;
       load();
     }
@@ -141,15 +151,19 @@ Views.studio = {
       window.router.push(`/projects?kind=${line}`);
     }
 
-    // ---- sheet / zen / palette / dialog ----
+    // ---- 视图切换 / sheet / zen / palette / dialog ----
+    function setView(v) {
+      view.value = v === 'preview' ? 'preview' : 'canvas';
+      if (view.value === 'preview') sheetMode.value = '';
+    }
+    function openPreview() { setView('preview'); }
+
     function openSheet(mode, ch) {
       sheetMode.value = mode;
       sheetChapter.value = ch || sheetChapter.value;
     }
     function closeSheet() { sheetMode.value = ''; sheetChapter.value = null; }
-    function openChapter(c) { if (c) { sheetChapter.value = c; curIdea.value = null; sheetMode.value = 'edit'; } }
-    function toggleIdea(i) { openIdea(i); }
-    function openIdea(i) { sheetMode.value = 'idea'; sheetChapter.value = null; curIdea.value = i || null; }
+    function openChapter(c) { if (c) { view.value = 'canvas'; sheetChapter.value = c; sheetMode.value = 'edit'; } }
 
     function openZen(ch) {
       const c = ch || sheetChapter.value || chapters.value[0];
@@ -223,25 +237,11 @@ Views.studio = {
         StUI.toast(T('已落一笔', 'Chapter added'), 'ok');
       } catch (e) { StUI.toast(e.message); }
     }
-    async function addIdea() {
-      try {
-        await API.post(`${base(sel.value.line)}/${sel.value.id}/ideas`,
-          { text: T('新灵感…', 'New idea…'), x: 760, y: 120 });
-        await load();
-      } catch (e) { StUI.toast(e.message); }
-    }
     async function savePos(p) {
       try {
         await API.post(`${base(sel.value.line)}/${sel.value.id}/chapters/${p.index}/position`, { x: p.x, y: p.y });
         const c = chapters.value.find((x) => x.index === p.index);
         if (c) { c.x = p.x; c.y = p.y; }
-      } catch (e) { StUI.toast(e.message); }
-    }
-    async function moveIdea(p) {
-      try {
-        await API.post(`${base(sel.value.line)}/${sel.value.id}/ideas/${p.id}/position`, { x: p.x, y: p.y });
-        const d = ideas.value.find((x) => x.id === p.id);
-        if (d) { d.x = p.x; d.y = p.y; }
       } catch (e) { StUI.toast(e.message); }
     }
     async function renameSeason(s) {
@@ -359,9 +359,6 @@ Views.studio = {
       } else if (j.type === 'chapter') {
         const c = chapters.value.find((x) => x.index === j.id);
         if (c) openChapter(c);
-      } else if (j.type === 'idea') {
-        const d = ideas.value.find((x) => x.id === j.id);
-        if (d) openIdea(d);
       } else if (j.type === 'entry') {
         sheetMode.value = 'bible';
       }
@@ -369,8 +366,8 @@ Views.studio = {
     function paletteAction(name) {
       palOpen.value = false;
       const map = {
-        'add-chapter': addChapter, 'add-idea': addIdea, outline, tidy, zen: () => openZen(null),
-        export: () => openSheet('export'), tasks: () => openSheet('tasks'), micro: () => openSheet('micro'),
+        'add-chapter': addChapter, outline, tidy, zen: () => openZen(null),
+        export: openPreview, tasks: () => openSheet('tasks'), micro: () => openSheet('micro'),
         bible: () => openSheet('bible'), new: newProject, gen: () => openSheet('edit', sheetChapter.value || chapters.value[0]),
         'add-season': addSeason,
         fit: () => { const c = canvasRef.value; if (c && c.fit) c.fit(); },
@@ -418,12 +415,12 @@ Views.studio = {
     onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
     return {
-      StUI, sel, detail, project, chapters, seasons, ideas, bible, projects,
-      sheetMode, sheetChapter, zenChapter, palOpen, dlg,
+      StUI, sel, detail, project, chapters, seasons, bible, projects,
+      sheetMode, sheetChapter, zenChapter, palOpen, dlg, view,
       railRef, canvasRef, zenRef,
-      load, openProject, newProject, goProjects, openSheet, closeSheet, openChapter, openIdea, toggleIdea,
-      openZen, saveZen, dlgDone, addChapter, addIdea, savePos, moveIdea, renameSeason, tidy,
-      outline, gen, review, delProject, paletteJump, paletteAction, toggleNight, saveVersion, curIdea, openIdea,
+      load, openProject, newProject, goProjects, setView, openPreview, openSheet, closeSheet, openChapter,
+      openZen, saveZen, dlgDone, addChapter, savePos, renameSeason, tidy,
+      outline, gen, review, delProject, paletteJump, paletteAction, toggleNight, saveVersion,
     };
   },
 };

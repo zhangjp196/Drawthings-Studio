@@ -127,19 +127,19 @@ test('palette: groups, fixed actions, filtering and full-text snippets', () => {
     { emit: (...a) => emitted.push(a) },
   );
 
-  // 空查询：节点(2) → 动作(13) → 全文(0) → 项目(2)，共 17 项
-  assert.equal(api.items.value.length, 17);
+  // 空查询：节点(2) → 动作(12，已删灵感卡) → 全文(0) → 项目(2)，共 16 项
+  assert.equal(api.items.value.length, 16);
   const groups = plain(api.items.value.map((i) => i.group));
   assert.deepEqual(groups.slice(0, 2), ['节点', '节点']);
   assert.equal(groups[2], '动作');
-  assert.equal(groups[14], '动作');
-  assert.deepEqual(groups.slice(15), ['项目', '项目']);
+  assert.equal(groups[13], '动作');
+  assert.deepEqual(groups.slice(14), ['项目', '项目']);
   assert.equal(groups.includes('全文'), false, '空查询不出全文组');
 
-  // 动作名固定 13 项（顺序即契约）
+  // 动作名固定 12 项（已删灵感卡；顺序即契约）
   const actions = plain(api.items.value.filter((i) => i.action).map((i) => i.action));
   assert.deepEqual(actions, [
-    'add-chapter', 'add-season', 'add-idea', 'gen', 'zen', 'export', 'tasks',
+    'add-chapter', 'add-season', 'gen', 'zen', 'export', 'tasks',
     'micro', 'outline', 'tidy', 'bible', 'new', 'fit',
   ]);
 
@@ -188,7 +188,7 @@ test('palette: index clamps, resets on query, jump on click', async () => {
   api.move(-1);
   assert.equal(api.idx.value, 0, '上界钳制');
   api.move(999);
-  assert.equal(api.idx.value, 14, '钳制到末项（2 章 + 13 动作）');
+  assert.equal(api.idx.value, 13, '钳制到末项（2 章 + 12 动作）');
 
   api.runAt(1);
   assert.deepEqual(plain(emitted.at(-1)), ['jump', { type: 'chapter', id: 1 }]);

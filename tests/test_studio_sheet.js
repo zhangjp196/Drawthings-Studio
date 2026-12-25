@@ -98,17 +98,17 @@ const NOVEL = {
   ],
 };
 
-test('sheet shape: eight mode branches, emits, props, micro-chat getter', () => {
+test('sheet shape: seven mode branches (no idea), emits, props, micro-chat getter', () => {
   const { comp, ctx } = harness();
   assert.ok(comp, 'Views.studioSheet missing');
   eq(comp.emits, ['close', 'mutated', 'zen', 'gen', 'review', 'export']);
   assert.ok('MicroChat' in comp.components, 'micro-chat must be registered lazily');
   assert.equal(typeof Object.getOwnPropertyDescriptor(comp.components, 'MicroChat').get, 'function');
   assert.doesNotThrow(() => ctx.Vue.compile(comp.template), 'template must compile');
-  for (const m of ['edit', 'tasks', 'export', 'set', 'micro', 'idea', 'ver', 'bible']) {
+  for (const m of ['edit', 'tasks', 'export', 'set', 'micro', 'ver', 'bible']) {
     assert.match(comp.template, new RegExp(`v-(if|else-if)="mode === '${m}'"`), `mode ${m} branch`);
   }
-  for (const p of ['mode', 'chapter', 'project', 'line', 'seasons', 'chapters', 'ideas', 'bible']) {
+  for (const p of ['mode', 'chapter', 'project', 'line', 'seasons', 'chapters', 'bible']) {
     assert.ok(p in comp.props, `missing prop ${p}`);
   }
   // 顶层就是原型 .sheet，复用 studio.css；不引入私有样式 / 全局键盘监听
@@ -122,6 +122,7 @@ test('sheet shape: eight mode branches, emits, props, micro-chat getter', () => 
   const src = read('static/spa/js/views/studio-sheet.js');
   assert.ok(!src.includes("addEventListener('keydown'"), 'component must not listen for global keys');
   assert.ok(!src.includes('document.addEventListener'), 'component must not bind document listeners');
+  assert.ok(!src.includes("mode === 'idea'") && !src.includes('saveIdea'), '灵感卡应已移除');
 });
 
 test('edit (novel): wstats / 版式条 / 进度 / acts 一排按钮 / 版本 / 备注流', async () => {
@@ -275,29 +276,6 @@ test('diff follows the prototype algorithm (common prefix/suffix only)', () => {
   assert.equal(row.now.post, 'fgh');
 });
 
-test('idea: 保存 POST text / 删除 DELETE（含 close）', async () => {
-  const { st, events, calls } = setup({
-    props: {
-      mode: 'idea', line: 'comic', project: { id: 'p1', kind: 'comic', title: 'T' },
-      idea: { id: 9, text: '反转' }, ideas: [{ id: 9, text: '反转' }],
-    },
-  });
-  assert.equal(st.ideaText.value, '反转');
-  st.ideaText.value = '改后';
-  await st.saveIdea();
-  eq(calls, [['POST', '/api/comics/p1/ideas/9', { text: '改后' }]]);
-  eq(events, [['mutated'], ['close']]);
-
-  const del = setup({
-    props: {
-      mode: 'idea', line: 'drama', project: { id: 'p2', kind: 'drama', title: 'T' },
-      idea: { id: 4, text: 'x' }, ideas: [{ id: 4, text: 'x' }],
-    },
-  });
-  await del.st.delIdea();
-  eq(del.calls, [['DEL', '/api/dramas/p2/ideas/4']]);
-  eq(del.events, [['mutated'], ['close']]);
-});
 
 test('bible: GET 列表 / 新增 / 修改 / 删除（人物·世界·物件三档）', async () => {
   const { st, events, calls } = setup({
@@ -489,7 +467,7 @@ test('emits: zen / review / gen 交壳处理（不自己跑任务）', () => {
 });
 
 test('empty guards: 无项目 / 无章节 / 无任务 / 无作品都不抛错', async () => {
-  for (const mode of ['edit', 'ver', 'idea', 'bible', 'tasks', 'export', 'set', 'micro']) {
+  for (const mode of ['edit', 'ver', 'bible', 'tasks', 'export', 'set', 'micro']) {
     const { st } = setup({ props: { mode } });
     assert.doesNotThrow(() => st.headTitle.value);
     assert.doesNotThrow(() => st.exportText.value);

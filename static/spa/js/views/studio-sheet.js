@@ -1,6 +1,6 @@
-// studio v10 · 右抽屉 sheet（C）：八模式 edit / tasks / export / set / micro / idea / ver / bible。
+// studio v10 · 右侧面板 sheet（C）：七模式 edit / tasks / export / set / micro / ver / bible。
 // 视觉唯一依据 prototype/studio-v10.html 的 .sheet 段与 renderSheet()；样式全部来自 studio.css（.st- 系列）。
-// 数据由壳持有（props：mode/chapter/project/line/seasons/chapters/ideas/bible）；
+// 数据由壳持有（props：mode/chapter/project/line/seasons/chapters/bible）；
 // 生成/重写/扩写/续写/评审/沉浸交壳处理（emit），本组件只做展示、本地编辑与写库。
 // 组合式 API 从 Vue 解构（与 studio-canvas.js 同款）：视图脚本不依赖 router.js 之后才挂的 window.*。
 (function () {
@@ -17,11 +17,9 @@
     line: { type: String, default: '' },
     seasons: { type: Array, default: null },
     chapters: { type: Array, default: null },
-    ideas: { type: Array, default: null },
     bible: { type: Array, default: null },
-    // 兼容当前壳的旧签名（studio.js 传 ctx/idea/entry）：新壳按契约传上面的扁平 props 即可。
+    // 兼容当前壳的旧签名（studio.js 传 ctx/entry）：新壳按契约传上面的扁平 props 即可。
     ctx: { type: Object, default: null },
-    idea: { type: Object, default: null },
     entry: { type: Object, default: null },
   },
   emits: ['close', 'mutated', 'zen', 'gen', 'review', 'export'],
@@ -148,15 +146,6 @@
             </template>
           </template>
           <div v-else style="font-size:12px;color:var(--ink3)">{{ t('未选择章节', 'No chapter selected') }}</div>
-        </template>
-
-        <!-- ========== 灵感卡 ========== -->
-        <template v-else-if="mode === 'idea'">
-          <textarea v-model="ideaText" style="min-height:120px" :placeholder="t('灵感…', 'Idea…')"></textarea>
-          <div class="st-acts">
-            <button type="button" class="st-btn st-pri" :disabled="busy" @click="saveIdea">{{ t('保存', 'Save') }}</button>
-            <button v-if="currentIdea" type="button" :disabled="busy" @click="delIdea">{{ t('删除', 'Delete') }}</button>
-          </div>
         </template>
 
         <!-- ========== 设定集 ========== -->
@@ -296,7 +285,6 @@
     const chapter = computed(() => props.chapter || null);
     const seasons = computed(() => props.seasons || (detail.value && detail.value.seasons) || []);
     const chapters = computed(() => props.chapters || (detail.value && detail.value.chapters) || []);
-    const ideaList = computed(() => props.ideas || (detail.value && detail.value.ideas) || []);
     const bibleProp = computed(() => props.bible || (detail.value && detail.value.bible) || []);
 
     const busy = ref(false);
@@ -570,46 +558,6 @@
     function closeDiff() {
       verSel.value = -1;
       if (props.mode === 'ver') emit('close');
-    }
-
-    // ---------- 灵感卡 ----------
-    const ideaText = ref('');
-    const currentIdea = computed(() => props.idea || ideaList.value[0] || null);
-
-    async function saveIdea() {
-      const p = project.value;
-      const val = String(ideaText.value || '').trim();
-      if (!val) { StUI.toast(t('灵感不能为空', 'Idea cannot be empty')); return; }
-      if (!p || busy.value) return;
-      busy.value = true;
-      try {
-        const cur = currentIdea.value;
-        if (cur && cur.id != null) await API.post(`${base.value}/${p.id}/ideas/${cur.id}`, { text: val });
-        else await API.post(`${base.value}/${p.id}/ideas`, { text: val });
-        StUI.toast(t('灵感已存', 'Idea saved'), 'ok');
-        emit('mutated');
-        emit('close');
-      } catch (e) {
-        StUI.toast(e.message || String(e));
-      } finally {
-        busy.value = false;
-      }
-    }
-    async function delIdea() {
-      const p = project.value;
-      const cur = currentIdea.value;
-      if (!p || !cur || cur.id == null || busy.value) return;
-      busy.value = true;
-      try {
-        await API.del(`${base.value}/${p.id}/ideas/${cur.id}`);
-        emit('mutated');
-        emit('close');
-        StUI.toast(t('已删除', 'Deleted'), 'ok');
-      } catch (e) {
-        StUI.toast(e.message || String(e));
-      } finally {
-        busy.value = false;
-      }
     }
 
     // ---------- 设定集 ----------
@@ -990,7 +938,6 @@
       if (props.mode === 'export') return `${t('导出', 'Export')} · ${p.title || ''}`;
       if (props.mode === 'set') return t('设置', 'Settings');
       if (props.mode === 'micro') return t('微创作', 'Micro studio');
-      if (props.mode === 'idea') return t('灵感卡', 'Idea card');
       if (props.mode === 'ver') return t('版本对比', 'Version diff');
       if (props.mode === 'bible') return t('设定集', 'Bible');
       return '';
@@ -1022,8 +969,6 @@
         if (props.entry) selectEntry(props.entry);
       } else if (m === 'set') {
         loadConfigs();
-      } else if (m === 'idea') {
-        ideaText.value = (currentIdea.value && currentIdea.value.text) || '';
       }
     }, { immediate: true });
 
@@ -1034,9 +979,6 @@
     watch(() => props.entry, (e) => {
       if (props.mode === 'bible' && e) selectEntry(e);
     }, { immediate: true });
-    watch(() => [props.mode, currentIdea.value && currentIdea.value.id], () => {
-      if (props.mode === 'idea') ideaText.value = (currentIdea.value && currentIdea.value.text) || '';
-    });
 
     if (typeof onBeforeUnmount === 'function') {
       onBeforeUnmount(() => {
@@ -1055,7 +997,6 @@
       saveEdit, saveVer, restoreVer, restoreCurrent, loadVersions,
       versions, diffRows, openDiff, closeDiff, verSel,
       markDone, insertTpl, onGen, onReview, onZen, delChapter,
-      ideaText, currentIdea, saveIdea, delIdea,
       bibleRows, bibleForm, loadBible, selectEntry, newBible, saveBible, delBible,
       taskJobs, taskPct, refreshTasks, cancelTask,
       exportText, downloadTxt, downloadPdf, downloadVideo, downloadMd, downloadAll, downloadBlob,

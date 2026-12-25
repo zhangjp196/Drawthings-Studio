@@ -18,6 +18,7 @@ test('index.html: vue-flow 依赖 + studio 资源按序加载', () => {
     '<script defer src="/static/vendor/vue-flow/vue-flow-core.iife.js">',
     'studio-ui.js',
     'studio-canvas.js',
+    'studio-preview.js',
     'views/studio.js',
   ];
   let prev = -1;
@@ -31,7 +32,7 @@ test('index.html: vue-flow 依赖 + studio 资源按序加载', () => {
 
 test('壳注册全部子组件（漏一个就整页空白）', () => {
   const src = read('static/spa/js/views/studio.js');
-  for (const name of ['studio-rail', 'studio-strip', 'studio-canvas', 'studio-sheet', 'studio-zen', 'studio-palette', 'studio-dialog']) {
+  for (const name of ['studio-rail', 'studio-strip', 'studio-canvas', 'studio-preview', 'studio-sheet', 'studio-zen', 'studio-palette', 'studio-dialog']) {
     assert.ok(src.includes(`'${name}'`), `studio.js 未注册 ${name}`);
   }
   assert.ok(src.includes('Views.studioCanvas'), '壳未引用画布组件');
@@ -44,7 +45,9 @@ test('画布：VueFlowCore 局部注册 + Handle + default 边', () => {
   assert.ok(src.includes('type="target"') && src.includes('type="source"'), '自定义节点缺 Handle');
   assert.ok(/type: 'default'/.test(src), '边类型应为 default');
   assert.ok(!/type: 'bezier'/.test(src), 'bezier 类型不存在');
-  assert.ok(src.includes('class="st-pv"'), '缺右侧媒体预览浮卡');
+  assert.ok(read('static/spa/js/views/studio-preview.js').includes('class="st-preview"'), '缺成稿预览组件');
+  assert.ok(read('static/spa/js/views/studio.js').includes('studio-preview'), '壳未接入成稿预览');
+  assert.ok(!src.includes('IdeaNode'), '灵感节点应已移除');
 });
 
 test('StUI 单例：双语 t / 打卡 / 持久化', () => {

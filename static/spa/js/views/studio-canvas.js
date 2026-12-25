@@ -1,5 +1,5 @@
-// studio v10 画布：Vue Flow 引擎 + v10 外观（季框/连线/生成环/小地图/zoomer/空态/项目浮卡）。
-// 世界坐标存 chapters.x/y、ideas.x/y；视口只在前端内存（按项目 id 记忆）。
+// studio v10 画布：Vue Flow 引擎 + 季框/连线/生成环/小地图/zoomer/空态（新布局：无浮卡，工具收进顶条）。
+// 世界坐标存 chapters.x/y；视口只在前端内存（按项目 id 记忆）。
 (function () {
   window.Views = window.Views || {};
   const VFC = window.VueFlowCore || {};
@@ -7,7 +7,6 @@
 
   const NODE_W = 176;
   const NODE_H = 98;
-  const IDEA_W = 152;
 
   // 评分读取：后端字段为 score（0=未评），兼容旧 review/review_score
   const scoreOf = (c) => {
@@ -41,26 +40,13 @@
         </span>
         <img v-if="data.line === 'comic' && data.media" class="st-thumb" :src="data.media" :alt="data.title" loading="lazy" onerror="this.remove()" />
         <video v-else-if="data.line === 'drama' && data.media" class="st-thumb" :src="data.media" preload="metadata" muted playsinline onerror="this.remove()"></video>
-        <div class="st-t">{{ data.title || '…' }}</div>
-        <div class="st-m" v-if="data.meta || data.score != null">{{ data.meta }}<span v-if="data.score != null"> · {{ T('评', 'score') }} {{ data.score }}</span></div>
+        <div class="st-node-body">
+          <div class="st-t">{{ data.title || '…' }}</div>
+          <div class="st-m" v-if="data.meta || data.score != null">{{ data.meta }}<span v-if="data.score != null"> · {{ T('评', 'score') }} {{ data.score }}</span></div>
+        </div>
         <span v-if="data.gen != null" class="st-pill st-run">{{ data.gen }}%</span>
         <span v-else-if="data.done" class="st-pill st-done">{{ T('已成', 'done') }}</span>
         <span v-else class="st-pill">{{ T('待写', 'todo') }}</span>
-        <Handle type="target" :position="Position.Top" />
-        <Handle type="source" :position="Position.Bottom" />
-      </div>`,
-    methods: { T: (zh, en) => window.StUI.t(zh, en) },
-  };
-
-  // ---- 灵感卡 ----
-  const IdeaNode = {
-    name: 'IdeaNode',
-    props: ['id', 'data'],
-    components: { Handle: VFC.Handle },
-    setup() { return { Position: VFC.Position }; },
-    template: `
-      <div class="st-idea">
-        <span class="st-ix">{{ T('灵感', 'idea') }}</span>{{ data.text || '…' }}
         <Handle type="target" :position="Position.Top" />
         <Handle type="source" :position="Position.Bottom" />
       </div>`,
@@ -84,7 +70,6 @@
     components: {
       VueFlow: VFC.VueFlow,
       ChapterNode: ChapterNode,
-      IdeaNode: IdeaNode,
       SeasonNode: SeasonNode,
       DotsNode: DotsNode,
     },
@@ -92,12 +77,10 @@
       line: { type: String, default: 'novel' },
       project: { type: Object, default: null },
       chapters: { type: Array, default: () => [] },
-      ideas: { type: Array, default: () => [] },
       seasons: { type: Array, default: () => [] },
       selected: { type: Number, default: -1 },
     },
-    emits: ['open', 'idea-edit', 'season-rename', 'move', 'idea-move', 'idea-add', 'tidy',
-      'bible', 'export', 'delete-project', 'add-chapter', 'outline', 'loaded'],
+    emits: ['open', 'season-rename', 'move', 'tidy', 'add-chapter', 'outline'],
     setup(props, { emit }) {
       const StUI = window.StUI;
       const T = StUI.t;
@@ -106,7 +89,6 @@
       const viewport = ref({ x: 60, y: 60, zoom: 1 });
       const stageEl = ref(null);
       const miniEl = ref(null);
-      const pv = ref(null);              // 右侧媒体预览浮卡（漫画图 / 短剧视频）
 
       const key = computed(() => (props.project ? props.project.id : ''));
 
@@ -165,7 +147,7 @@
           });
         });
         // 章节
-        props.chapters.forEach((c, i) => {
+        props.chapters.forEach((c) => {
           out.push({
             id: 'ch:' + c.index,
             type: 'chapter',
@@ -182,17 +164,6 @@
               gen: StUI.state.gen['ch:' + c.index] != null ? StUI.state.gen['ch:' + c.index] : null,
               chapter: c,
             },
-          });
-        });
-        // 灵感
-        (props.ideas || []).forEach((d) => {
-          out.push({
-            id: 'idea:' + d.id,
-            type: 'idea',
-            position: { x: d.x == null ? 760 : d.x, y: d.y == null ? 120 : d.y },
-            draggable: true,
-            selectable: false,
-            data: { text: d.text, idea: d },
           });
         });
         return out;
@@ -230,8 +201,7 @@
         if (key.value) viewports.set(key.value, { ...viewport.value });
       }
       function fit() {
-        const all = props.chapters.map((c, i) => ({ ...positionOf(c, i), w: NODE_W, h: NODE_H }))
-          .concat((props.ideas || []).map((d) => ({ x: d.x || 760, y: d.y || 120, w: IDEA_W, h: 40 })));
+        const all = props.chapters.map((c) => ({ ...positionOf(c), w: NODE_W, h: NODE_H }));
         if (!all.length) return;
         const x0 = Math.min(...all.map((c) => c.x)) - 70;
         const y0 = Math.min(...all.map((c) => c.y)) - 70;
@@ -254,8 +224,7 @@
 
       // 小地图几何
       const mini = computed(() => {
-        const all = props.chapters.map((c, i) => ({ ...positionOf(c, i), done: c.status === 'done', gen: StUI.state.gen['ch:' + c.index] != null }))
-          .concat((props.ideas || []).map((d) => ({ x: d.x || 760, y: d.y || 120, idea: true })));
+        const all = props.chapters.map((c) => ({ ...positionOf(c), done: c.status === 'done', gen: StUI.state.gen['ch:' + c.index] != null }));
         if (!all.length) return null;
         const x0 = Math.min(...all.map((c) => c.x)) - 50;
         const y0 = Math.min(...all.map((c) => c.y)) - 50;
@@ -268,7 +237,7 @@
           dots: all.map((c) => ({
             x: (c.x - x0) * sc,
             y: (c.y - y0) * sc,
-            cls: c.idea ? 'idea' : (c.done ? 'done' : (c.gen ? 'run' : '')),
+            cls: c.done ? 'done' : (c.gen ? 'run' : ''),
           })),
           vp: {
             x: (-v.x / v.zoom - x0) * sc,
@@ -291,31 +260,17 @@
       }
 
       // ---- 事件 ----
-      function openPv(c) {
-        if (!c || !c.media_url || props.line === 'novel') return false;
-        pv.value = { title: c.title, media: c.media_url, line: props.line, meta: metaOf(c, props.line), score: scoreOf(c) };
-        return true;
-      }
       function onNodeClick({ node }) {
         if (!node || node.type !== 'chapter') return;
-        const c = node.data.chapter;
-        // 漫画/短剧有媒体 → 右侧悬浮预览；其余（小说/无媒体）→ 打开编辑 sheet
-        if (openPv(c)) return;
-        emit('open', c);
+        emit('open', node.data.chapter);
       }
       function onNodeDblClick({ node }) {
         if (!node) return;
-        if (node.type === 'chapter') emit('open', node.data.chapter);
-        else if (node.type === 'idea') emit('idea-edit', node.data.idea);
-        else if (node.type === 'season') emit('season-rename', node.data.season);
+        if (node.type === 'season') emit('season-rename', node.data.season);
       }
       function onNodeDragStop({ node }) {
-        if (!node) return;
-        if (node.type === 'chapter') {
-          emit('move', { index: node.data.chapter.index, x: Math.round(node.position.x), y: Math.round(node.position.y) });
-        } else if (node.type === 'idea') {
-          emit('idea-move', { id: node.data.idea.id, x: Math.round(node.position.x), y: Math.round(node.position.y) });
-        }
+        if (!node || node.type !== 'chapter') return;
+        emit('move', { index: node.data.chapter.index, x: Math.round(node.position.x), y: Math.round(node.position.y) });
       }
       function onWheel(e) {
         if (!(e.ctrlKey || e.metaKey)) return;      // 其余滚轮交给 Vue Flow 平移
@@ -345,28 +300,17 @@
         if (v) applyViewport(v);
         else nextTick(() => fit());
       });
-      watch(() => props.id, () => { pv.value = null; });
 
       onMounted(() => {
         const v = viewports.get(key.value);
         if (v) applyViewport(v);
         else nextTick(() => fit());
       });
-      // #pv=<index> 深链：直接打开该章节的右侧预览（分享 / 截图用）
-      const tryHashPv = () => {
-        const m = /#pv=(\d+)/.exec(location.hash || '');
-        if (!m) return false;
-        const c = props.chapters.find((x) => x.index === Number(m[1]));
-        return c ? openPv(c) : false;
-      };
-      if (!tryHashPv()) {
-        const stop = watch(() => props.chapters.length, () => { if (tryHashPv()) stop(); });
-      }
 
       return {
-        T, vf, nodes, edges, viewport, stageEl, miniEl, mini, pv,
+        T, vf, nodes, edges, viewport, stageEl, miniEl, mini,
         fit, zoomAt, miniJump, onNodeClick, onNodeDblClick, onNodeDragStop, onWheel, onViewportChange,
-        nodeTypes: { chapter: ChapterNode, idea: IdeaNode, season: SeasonNode, dots: DotsNode },
+        nodeTypes: { chapter: ChapterNode, season: SeasonNode, dots: DotsNode },
       };
     },
     template: `
@@ -382,33 +326,12 @@
           @node-drag-stop="onNodeDragStop" @viewport-change-end="onViewportChange"
         />
 
-        <!-- 项目浮卡 -->
-        <div v-if="project" class="st-pfloat" @wheel.stop>
-          <div class="st-pfh">{{ project.title }}</div>
-          <button class="st-pfbtn" @click="$emit('bible')">{{ T('设定集', 'Story bible') }}</button>
-          <button class="st-pfbtn" @click="$emit('export')">{{ T('导出', 'Export') }}</button>
-          <button class="st-pfbtn" @click="$emit('delete-project')">{{ T('删除项目', 'Delete project') }}</button>
-        </div>
-
-        <!-- 媒体预览浮卡（漫画图 / 短剧视频），点章节节点打开 -->
-        <div v-if="pv" class="st-pv" @wheel.stop>
-          <div class="st-pvh">
-            <span class="st-pvt">{{ pv.title }}</span>
-            <button class="st-pvx" :title="T('关闭', 'Close')" @click="pv = null">
-              <svg class="ic" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-            </button>
-          </div>
-          <img v-if="pv.line === 'comic'" class="st-pvimg" :src="pv.media" :alt="pv.title" />
-          <video v-else class="st-pvimg" :src="pv.media" controls muted playsinline preload="metadata"></video>
-          <div class="st-pvmeta">{{ pv.meta }}<span v-if="pv.score != null"> · {{ T('评', 'score') }} {{ pv.score }}</span></div>
-        </div>
-
         <!-- 空项目 -->
         <div v-if="project && !chapters.length" class="st-blank" style="display:block">
           <div class="st-big">{{ T('白纸也是开始', 'A blank page is a start') }}</div>
-          <div>{{ T('点顶栏 ＋ 落一章，或按', 'Hit ＋ up top to add a chapter, or press') }} <span class="st-kbd">⌘K</span></div>
+          <div>{{ T('点上方落一章，或按', 'Add a chapter above, or press') }} <span class="st-kbd">⌘K</span></div>
           <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;pointer-events:auto">
-            <button class="st-btn" @click="$emit('add-chapter')">{{ T('落一章', 'Add chapter') }}</button>
+            <button class="st-btn st-pri" @click="$emit('add-chapter')">{{ T('落一章', 'Add chapter') }}</button>
             <button class="st-btn" @click="$emit('outline')">{{ T('一键大纲', 'Outline') }}</button>
           </div>
         </div>
