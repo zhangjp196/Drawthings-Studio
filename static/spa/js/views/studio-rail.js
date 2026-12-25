@@ -13,7 +13,7 @@ Views.studioRail = {
     // 顶部 tab 同步的当前线（novel/comic/drama），变化时联动类型过滤
     kind: { type: String, default: '' },
   },
-  emits: ['open', 'new', 'tasks', 'theme'],
+  emits: ['open'],
   template: `
     <aside class="st-rail">
       <div class="st-hd">
@@ -23,18 +23,6 @@ Views.studioRail = {
       </div>
 
       <div class="st-sec">{{ t.projects }}</div>
-      <div class="st-pfilter">
-        <input type="text" :placeholder="t.search" :aria-label="t.search" v-model="f.q" />
-        <div class="st-pchips">
-          <button type="button" class="st-pch" :class="{ 'st-on': f.kind === 'all' }" @click="pickKind('all')">{{ t.all }}</button>
-          <button v-for="k in kinds" :key="k" type="button" class="st-pch" :class="{ 'st-on': f.kind === k }" @click="pickKind(k)">{{ kindLabel(k) }}</button>
-        </div>
-        <select v-model="f.sort" :aria-label="t.sort">
-          <option value="recent">{{ t.recent }}</option>
-          <option value="name">{{ t.name }}</option>
-          <option value="words">{{ t.words }}</option>
-        </select>
-      </div>
 
       <div class="st-plist">
         <div v-for="p in rows" :key="p.kind + ':' + p.id" class="st-prow" :class="{ 'st-on': selected === p.id }" @click="openRow(p)">
@@ -49,19 +37,6 @@ Views.studioRail = {
         <button type="button" :disabled="page <= 1" @click="step(-1)">‹</button>
         <span>{{ page }} / {{ pages }}</span>
         <button type="button" :disabled="page >= pages" @click="step(1)">›</button>
-      </div>
-
-      <div class="st-sec">{{ t.global }}</div>
-      <div class="st-ft">
-        <button type="button" class="st-frow" @click="$emit('new')">
-          <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>{{ t.newProject }}
-        </button>
-        <button type="button" class="st-frow" @click="$emit('tasks')">
-          <svg class="ic" viewBox="0 0 16 16"><path d="M5 4h9M5 8h9M5 12h9M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>{{ t.tasks }}<span v-if="running" class="st-b">{{ running }}</span>
-        </button>
-        <button type="button" class="st-frow" @click="$emit('theme')">
-          <svg class="ic" viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z"/></svg>{{ t.theme }}
-        </button>
       </div>
 
       <div class="st-daily">{{ dailyText }}<span class="st-bar"><i :style="{ width: dailyPct + '%' }"></i></span></div>

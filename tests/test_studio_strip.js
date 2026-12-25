@@ -43,7 +43,7 @@ test('strip compiles, registers and declares the v10 emits', () => {
   assert.doesNotThrow(() => ctx.Vue.compile(comp.template), 'template must compile');
   assert.equal(
     JSON.stringify(comp.emits),
-    JSON.stringify(['add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project']),
+    JSON.stringify(['new', 'tasks', 'theme', 'add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project']),
   );
   // 顶层就是原型 .strip，复用 studio.css，不引入私有类名
   assert.match(comp.template.trim(), /^<div class="st-strip">/);
@@ -52,14 +52,14 @@ test('strip compiles, registers and declares the v10 emits', () => {
   assert.ok(comp.template.includes('class="st-goal"'));
   assert.ok(comp.template.includes('class="st-bar"'));
   assert.ok(comp.template.includes('class="st-btn st-pri st-exportbtn"'));
-  assert.equal((comp.template.match(/class="st-ib"/g) || []).length, 4, '3 icon buttons + more summary');
+  assert.equal((comp.template.match(/class="st-ib"/g) || []).length, 6, '工单/夜昼 + 落章/检索/沉浸 + more summary');
   assert.ok(comp.template.includes('st-vtab'), 'view tabs missing');
 });
 
 test('strip emits from its five controls', () => {
   const ctx = makeCtx();
   const tpl = ctx.Views.studioStrip.template;
-  for (const ev of ['add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project']) {
+  for (const ev of ['new', 'tasks', 'theme', 'add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project']) {
     assert.ok(tpl.includes(`$emit('${ev}'`), `missing emit ${ev}`);
   }
   // 图标按钮的 SVG（落章 / 检索 / 沉浸）
@@ -71,7 +71,8 @@ test('strip emits from its five controls', () => {
     assert.ok(tpl.includes(svg), `missing icon ${svg}`);
   }
   assert.ok(!tpl.includes('灵感'), '灵感入口应已移除');
-  assert.equal((tpl.match(/class="ic" viewBox="0 0 16 16"/g) || []).length, 8);
+  assert.ok(tpl.includes('st-b') && tpl.includes('running'), '工单角标应上移到顶条');
+  assert.equal((tpl.match(/class="ic" viewBox="0 0 16 16"/g) || []).length, 11);
 });
 
 test('strip shows title, kind mark, goal progress and word count', () => {

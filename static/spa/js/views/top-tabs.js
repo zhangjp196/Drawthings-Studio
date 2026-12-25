@@ -6,9 +6,11 @@ Views.topTabs = {
   template: `
     <nav class="st-topnav" aria-label="主导航">
       <span class="st-tn-brand"><img src="/static/spa/brand-icon.svg" alt="" aria-hidden="true" /></span>
-      <button v-for="tb in tabs" :key="tb.id" type="button" class="st-tn" :class="{ 'st-on': active === tb.id }" @click="go(tb)">
-        {{ tb.label }}
-      </button>
+      <div class="st-tn-group">
+        <button v-for="tb in tabs" :key="tb.id" type="button" class="st-tn" :class="{ 'st-on': active === tb.id }" @click="go(tb)">
+          {{ tb.label }}
+        </button>
+      </div>
     </nav>
   `,
   setup() {

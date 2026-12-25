@@ -77,17 +77,16 @@ test('rail compiles, registers and declares the v10 contract', () => {
   const comp = ctx.Views.studioRail;
   assert.ok(comp, 'Views.studioRail missing');
   assert.doesNotThrow(() => ctx.Vue.compile(comp.template), 'template compiles');
-  assert.equal(JSON.stringify(comp.emits), JSON.stringify(['open', 'new', 'tasks', 'theme']));
+  assert.equal(JSON.stringify(comp.emits), JSON.stringify(['open']));
   assert.equal(JSON.stringify(Object.keys(comp.props)), JSON.stringify(['selected', 'kind']));
   assert.equal(comp.props.selected.type.name, 'String');
-  // 全局 frow（微创作 / 设置已上移到顶部 tab，左栏不再重复）
-  for (const ev of ['new', 'tasks', 'theme']) {
-    assert.ok(comp.template.includes(`$emit('${ev}')`), `frow → ${ev}`);
-  }
+  // 全局动作（新建项目/工单/夜昼）已上移到顶条右上，左栏不再重复
+  assert.ok(!comp.template.includes("$emit('new')") && !comp.template.includes("$emit('tasks')") && !comp.template.includes("$emit('theme')"), '左栏不应再有全局 frow');
   // 打卡条与工单角标的数据源
   assert.ok(!comp.template.includes("$emit('micro')") && !comp.template.includes("$emit('set')"), '左栏不应再重复微创作/设置入口');
   assert.ok(comp.template.includes('st-daily') && comp.template.includes('dailyPct'));
-  assert.ok(comp.template.includes('running') && comp.template.includes('st-b'));
+  assert.ok(!comp.template.includes('st-pfilter') && !comp.template.includes('st-pchips'), '左栏过滤块应已移除');
+  assert.ok(!comp.template.includes('class="st-b"'), '任务角标已上移顶条');
   assert.equal(api.daily.value, ctx.StUI.state.daily, 'daily 单一来源 StUI.state.daily');
 });
 
@@ -258,9 +257,9 @@ test('rail uses only the existing studio.css st- classes (no new style block)', 
   const src = read('static/spa/js/views/studio-rail.js');
   const tpl = src.slice(src.indexOf('template: `'), src.indexOf('setup(props'));
   for (const cls of [
-    'st-rail', 'st-hd', 'st-logo', 'st-bt', 'st-sec', 'st-pfilter', 'st-pchips', 'st-pch',
-    'st-plist', 'st-prow', 'st-kt', 'st-t', 'st-w', 'st-on', 'st-ppager', 'st-ft', 'st-frow',
-    'st-b', 'st-daily', 'st-bar',
+    'st-rail', 'st-hd', 'st-logo', 'st-bt', 'st-sec',
+    'st-plist', 'st-prow', 'st-kt', 'st-t', 'st-w', 'st-on', 'st-ppager',
+    'st-daily', 'st-bar',
   ]) {
     assert.ok(tpl.includes(cls), `${cls} 未使用`);
   }

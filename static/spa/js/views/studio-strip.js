@@ -9,16 +9,16 @@ Views.studioStrip = {
     line: { type: String, default: '' },
     view: { type: String, default: 'canvas' },
   },
-  emits: ['add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project'],
+  emits: ['new', 'tasks', 'theme', 'add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project'],
   template: `
     <div class="st-strip">
-      <button type="button" class="st-backbtn" :title="tip.back" @click="$emit('back')">
+      <button v-if="project" type="button" class="st-backbtn" :title="tip.back" @click="$emit('back')">
         <svg class="ic" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
       </button>
       <div class="st-proj">
-        <span class="st-ti" :title="title">{{ title }}</span>
+        <span class="st-ti" :title="title || 'Drawthings Studio'">{{ title || 'Drawthings Studio' }}</span>
         <span v-if="kindMark" class="st-kind">{{ kindMark }}</span>
-        <span class="st-goal" :title="goalText">
+        <span v-if="project" class="st-goal" :title="goalText">
           <span class="st-bar"><i :style="{ width: pct + '%' }"></i></span>
           <span class="st-goaltxt">{{ goalText }}</span>
         </span>
@@ -32,6 +32,16 @@ Views.studioStrip = {
         </button>
       </div>
       <span style="flex:1"></span>
+      <button type="button" class="st-btn" :title="tip.new" @click="$emit('new')">
+        <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>{{ tip.new }}
+      </button>
+      <button type="button" class="st-ib" :title="tip.tasks" @click="$emit('tasks')">
+        <svg class="ic" viewBox="0 0 16 16"><path d="M5 4h9M5 8h9M5 12h9M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg><span v-if="running" class="st-b">{{ running }}</span>
+      </button>
+      <button type="button" class="st-ib" :title="tip.theme" @click="$emit('theme')">
+        <svg class="ic" viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z"/></svg>
+      </button>
+      <template v-if="project">
       <button type="button" class="st-ib" :title="tip.addChapter" @click="$emit('add-chapter')">
         <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>
       </button>
@@ -53,6 +63,7 @@ Views.studioStrip = {
           <button type="button" class="st-pmenuitem st-danger" @click.prevent="$emit('delete-project'); closeMenu($event)">{{ tip.del }}</button>
         </div>
       </details>
+      </template>
     </div>
   `,
   setup(props) {
@@ -95,13 +106,17 @@ Views.studioStrip = {
       bible: StUI.t('设定集', 'Story bible'),
       del: StUI.t('删除项目', 'Delete project'),
       more: StUI.t('更多', 'More'),
+      new: StUI.t('新建项目', 'New project'),
+      tasks: StUI.t('工单', 'Tasks'),
+      theme: StUI.t('夜 / 昼', 'Night / Day'),
     }));
+    const running = computed(() => (window.Tasks ? Tasks.activeCount() : 0));
     function closeMenu(e) {
       try {
         const d = e && e.target && e.target.closest && e.target.closest('details.st-pmenu');
         if (d) d.open = false;
       } catch (err) { /* ignore */ }
     }
-    return { title, kindMark, words, goal, pct, goalText, tip, closeMenu };
+    return { title, kindMark, words, goal, pct, goalText, tip, running, closeMenu };
   },
 };

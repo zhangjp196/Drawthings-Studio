@@ -457,6 +457,8 @@
   flex: none; display: flex; align-items: center; gap: 4px; height: 46px;
   padding: 0 14px; background: #101114; border-bottom: 1px solid #23252b; z-index: 30;
 }
+.st-topnav { position: relative; }
+.st-topnav .st-tn-group { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; }
 .st-topnav .st-tn-brand { display: flex; width: 22px; height: 22px; border-radius: 6px; overflow: hidden; margin-right: 10px; }
 .st-topnav .st-tn-brand img { width: 100%; height: 100%; display: block; }
 .st-topnav .st-tn {
