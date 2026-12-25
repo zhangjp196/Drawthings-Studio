@@ -15,7 +15,7 @@ Views.studio = {
   template: `
     <div class="st-app">
       <studio-rail ref="railRef" :selected="sel.id" @open="openProject" @new="newProject" @tasks="openSheet('tasks')"
-        @micro="goMicro" @set="openSheet('set')" @theme="toggleNight" />
+        @micro="goMicro" @set="goSettings" @theme="toggleNight" />
       <div class="st-col">
         <studio-strip v-if="project" :project="project" :detail="detail" :line="sel.line" :view="view"
           @add-chapter="addChapter" @palette="palOpen = true" @zen="openZen(null)" @back="goProjects"
@@ -112,9 +112,6 @@ Views.studio = {
         if (em) {
           const c = (detail.value.chapters || []).find((x) => x.index === Number(em[1]));
           if (c) openChapter(c);
-        } else if ((typeof location !== 'undefined' && location.hash) === '#set') {
-          openSheet('set');
-        }
         // 生成中的章：状态从 running 回来时清掉进度环
         Object.keys(StUI.state.gen).forEach((k) => {
           const idx = +String(k).replace('ch:', '');
@@ -156,6 +153,11 @@ Views.studio = {
     function goMicro() {
       closeSheet();
       window.router.push('/micro');
+    }
+    // 设置保持原样：进入原「配置管理」页（基础配置 / LLM 配置 / DrawThings 配置 / 数据维护）
+    function goSettings() {
+      closeSheet();
+      window.router.push('/configs');
     }
 
     // ---- 视图切换 / sheet / zen / palette / dialog ----
@@ -425,7 +427,7 @@ Views.studio = {
       StUI, sel, detail, project, chapters, seasons, bible, projects,
       sheetMode, sheetChapter, zenChapter, palOpen, dlg, view,
       railRef, canvasRef, zenRef,
-      load, openProject, newProject, goProjects, goMicro, setView, openPreview, openSheet, closeSheet, openChapter,
+      load, openProject, newProject, goProjects, goMicro, goSettings, setView, openPreview, openSheet, closeSheet, openChapter,
       openZen, saveZen, dlgDone, addChapter, savePos, renameSeason, tidy,
       outline, gen, review, delProject, paletteJump, paletteAction, toggleNight, saveVersion,
     };

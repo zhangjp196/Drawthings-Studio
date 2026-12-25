@@ -20,7 +20,6 @@
     components: {
       get MicroChat() { return window.Views.microChat; },
       get WorkLoras() { return window.Views.workLoras; },
-      get StudioSheet() { return window.Views.studioSheet; },
     },
     props: ['id', 'sid'],
     template: `
@@ -64,7 +63,7 @@
           </div>
           <div class="st-mrail-foot">
             <span>{{ T('共', 'Total') }} {{ works.length }} {{ T('个作品', 'works') }}</span>
-            <button type="button" class="st-mfoot-btn" @click="settingsOpen = true">
+            <button type="button" class="st-mfoot-btn" @click="openGlobalSettings">
               <svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4"/></svg>{{ T('全局设置', 'Global settings') }}
             </button>
           </div>
@@ -84,7 +83,7 @@
                 <button type="button" class="st-vtab" :class="{ 'st-on': tab === 'set' }" @click="setTab('set')">{{ T('作品设置', 'Work settings') }}</button>
               </div>
               <span style="flex:1"></span>
-              <button type="button" class="st-btn" @click="settingsOpen = true">
+              <button type="button" class="st-btn" @click="openGlobalSettings">
                 <svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4"/></svg>{{ T('全局设置', 'Global settings') }}
               </button>
               <button type="button" class="st-btn" @click="openNewSession">
@@ -247,9 +246,6 @@
           </div>
         </main>
 
-        <!-- 全局设置面板（原 studio 五组设置，复用到微创作） -->
-        <studio-sheet v-if="settingsOpen" mode="set" @close="settingsOpen = false" />
-
         <!-- 通用弹层 -->
         <div v-if="modal" class="st-mdmask" @click="modal = null"></div>
         <div v-if="modal" class="st-mdlg">
@@ -305,7 +301,6 @@
       const sessions = ref([]);
       const msgs = ref([]);
       const tab = ref('chat');
-      const settingsOpen = ref(false);
 
       const hasWork = computed(() => !!work.value);
       const isNovel = computed(() => !!work.value && work.value.work_kind === 'novel');
@@ -325,6 +320,7 @@
         return T('纯对话', 'Chat');
       }
       function goHome() { window.router.push('/'); }
+      function openGlobalSettings() { window.router.push('/configs'); }
 
       async function loadWorks() {
         try {
@@ -614,13 +610,13 @@
         if (h === '#works') setTab('works');
         else if (h === '#set') setTab('set');
         else if (h === '#new') await openNewWork();
-        else if (h === '#global') settingsOpen.value = true;
+        else if (h === '#global') openGlobalSettings();
       }
       onMounted(boot);
       onBeforeUnmount(() => { /* noop */ });
 
       return {
-        T, works, llms, dts, q, activeId, activeSid, work, sessions, msgs, tab, hasWork, isNovel, isVision, hasSession, settingsOpen,
+        T, works, llms, dts, q, activeId, activeSid, work, sessions, msgs, tab, hasWork, isNovel, isVision, hasSession, openGlobalSettings,
         filteredWorks, dateOf, kindClass, workKindLabel, goHome, openWork, openWorkSettings, pickSession, onSent, setTab,
         modal, modalBusy, newForm, newIsVisual, openNewWork, openNewSession, askRenameSession, askDeleteSession,
         askDeleteWork, askDeleteWorks, confirmModal,
