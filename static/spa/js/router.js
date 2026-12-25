@@ -18,9 +18,9 @@ window.router = VueRouter.createRouter({
     // 旧链接兼容：取类型后重定向到对应独立页
     { path: '/project/:id', component: Views.project, props: true },
     { path: '/configs', component: Views.configs },
-    { path: '/micro', component: Views.micro },
-    { path: '/micro/:id', component: Views.microWork, props: true },
-    { path: '/micro/:id/:sid', component: Views.microWork, props: true },
+    { path: '/micro', component: Views.studioMicro },
+    { path: '/micro/:id', component: Views.studioMicro, props: true },
+    { path: '/micro/:id/:sid', component: Views.studioMicro, props: true },
     { path: '/playground', redirect: '/micro' },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

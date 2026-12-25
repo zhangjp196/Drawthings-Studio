@@ -1,4 +1,4 @@
-// studio v10 · 右侧面板 sheet（C）：七模式 edit / tasks / export / set / micro / ver / bible。
+// studio v10 · 右侧面板 sheet（C）：六模式 edit / tasks / export / set / ver / bible。
 // 视觉唯一依据 prototype/studio-v10.html 的 .sheet 段与 renderSheet()；样式全部来自 studio.css（.st- 系列）。
 // 数据由壳持有（props：mode/chapter/project/line/seasons/chapters/bible）；
 // 生成/重写/扩写/续写/评审/沉浸交壳处理（emit），本组件只做展示、本地编辑与写库。
@@ -8,8 +8,6 @@
   const { ref, reactive, computed, watch, onBeforeUnmount } = Vue;
 
   Views.studioSheet = {
-  // micro-chat.js 在本文件之后加载（index.html 顺序固定）：getter 延迟取值，挂载时已就绪。
-  components: { get MicroChat() { return Views.microChat; } },
   props: {
     mode: { type: String, default: '' },
     chapter: { type: Object, default: null },
@@ -32,7 +30,7 @@
           <svg class="ic" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>
         </button>
       </div>
-      <div class="st-bd" :style="mode === 'micro' ? { padding: 0, display: 'flex', flexDirection: 'column' } : null">
+      <div class="st-bd">
 
         <!-- ========== 编辑 ========== -->
         <template v-if="mode === 'edit'">
@@ -242,26 +240,6 @@
           <div class="st-acts" style="margin-top:2px">
             <button type="button" class="st-btn st-pri" @click="saveSettings">{{ t('保存设置', 'Save settings') }}</button>
           </div>
-        </template>
-
-        <!-- ========== 微创作 ========== -->
-        <template v-else-if="mode === 'micro'">
-          <div v-if="micro.loading" style="padding:16px;font-size:12px;color:var(--ink3)">…</div>
-          <div v-else-if="!micro.work" style="padding:16px;font-size:12px;color:var(--ink3)">{{ t('暂无微创作作品', 'No micro works yet') }}</div>
-          <template v-else>
-            <div v-if="micro.sessions.length > 1" style="padding:8px 12px 0">
-              <select :value="micro.sid" @change="switchSession($event)">
-                <option v-for="s in micro.sessions" :key="s.id" :value="s.id">{{ s.title || s.id }}</option>
-              </select>
-            </div>
-            <div v-if="!micro.sid" class="st-acts" style="padding:10px 12px">
-              <button type="button" class="st-btn st-pri" :disabled="busy" @click="createSession">{{ t('新建会话', 'New session') }}</button>
-            </div>
-            <div v-else style="flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 12px 0">
-              <micro-chat :id="micro.work.id" :sid="micro.sid" :novel="microNovel" :vision="!!micro.work.vision"
-                :has-session="true" :msgs="micro.msgs" @sent="loadMicroMsgs" />
-            </div>
-          </template>
         </template>
 
       </div>
@@ -864,69 +842,6 @@
       if (ok && typeof window.location !== 'undefined' && window.location.reload) window.location.reload();
     }
 
-    // ---------- 微创作（最近作品 → 最新会话 → <micro-chat>） ----------
-    const micro = reactive({ loading: false, work: null, sessions: [], sid: '', msgs: [] });
-    const microNovel = computed(() => !!(micro.work && micro.work.work_kind === 'novel'));
-    function normalizeMsg(m) {
-      if (!m || m.role !== 'assistant') return m;
-      let blocks = [];
-      if (Array.isArray(m.parts) && m.parts.length) {
-        blocks = m.parts;
-      } else {
-        if (m.content) blocks.push({ type: 'text', text: m.content });
-        if (m.media_url) blocks.push({ type: 'media', url: m.media_url, prompt: m.prompt || '' });
-      }
-      return Object.assign({}, m, { blocks });
-    }
-    async function loadMicroMsgs() {
-      if (!micro.work || !micro.sid) return;
-      try {
-        const d = await API.get(`/api/micro/${micro.work.id}/${micro.sid}`);
-        micro.msgs = ((d && d.messages) || []).map(normalizeMsg);
-      } catch (e) {
-        StUI.toast(e.message || String(e));
-      }
-    }
-    async function loadMicro() {
-      micro.loading = true;
-      try {
-        const list = await API.get('/api/micro?page=1&size=1');
-        const w = (list && list.works && list.works[0]) || null;
-        micro.work = null;
-        micro.sessions = [];
-        micro.sid = '';
-        micro.msgs = [];
-        if (!w) return;
-        const d = await API.get(`/api/micro/${w.id}`);
-        micro.work = (d && d.work) || w;
-        micro.sessions = (d && d.sessions) || [];
-        if (micro.sessions.length) {
-          micro.sid = micro.sessions[0].id;
-          await loadMicroMsgs();
-        }
-      } catch (e) {
-        StUI.toast(e.message || String(e));
-      } finally {
-        micro.loading = false;
-      }
-    }
-    async function createSession() {
-      if (!micro.work || busy.value) return;
-      busy.value = true;
-      try {
-        await API.post(`/api/micro/${micro.work.id}/sessions`, {});
-        await loadMicro();
-      } catch (e) {
-        StUI.toast(e.message || String(e));
-      } finally {
-        busy.value = false;
-      }
-    }
-    function switchSession(e) {
-      micro.sid = e && e.target ? e.target.value : micro.sid;
-      loadMicroMsgs();
-    }
-
     // ---------- 标题 / 关闭 / 模式切换 ----------
     const headTitle = computed(() => {
       const p = project.value || {};
@@ -937,7 +852,6 @@
       if (props.mode === 'tasks') return t('工单', 'Tasks');
       if (props.mode === 'export') return `${t('导出', 'Export')} · ${p.title || ''}`;
       if (props.mode === 'set') return t('设置', 'Settings');
-      if (props.mode === 'micro') return t('微创作', 'Micro studio');
       if (props.mode === 'ver') return t('版本对比', 'Version diff');
       if (props.mode === 'bible') return t('设定集', 'Bible');
       return '';
@@ -962,8 +876,6 @@
         loadVersions();
       } else if (m === 'tasks') {
         refreshTasks();
-      } else if (m === 'micro') {
-        loadMicro();
       } else if (m === 'bible') {
         loadBible();
         if (props.entry) selectEntry(props.entry);
@@ -1001,7 +913,6 @@
       taskJobs, taskPct, refreshTasks, cancelTask,
       exportText, downloadTxt, downloadPdf, downloadVideo, downloadMd, downloadAll, downloadBlob,
       set, llmItems, modelOptions, tempOptions, loadConfigs, resetSetForm, pickModel, saveSettings, toggleTheme, resetDemo,
-      micro, microNovel, loadMicro, loadMicroMsgs, createSession, switchSession,
       close, emit,
     };
   },

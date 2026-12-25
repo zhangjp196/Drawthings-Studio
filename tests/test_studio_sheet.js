@@ -98,14 +98,13 @@ const NOVEL = {
   ],
 };
 
-test('sheet shape: seven mode branches (no idea), emits, props, micro-chat getter', () => {
+test('sheet shape: six mode branches (no idea/micro), emits, props', () => {
   const { comp, ctx } = harness();
   assert.ok(comp, 'Views.studioSheet missing');
   eq(comp.emits, ['close', 'mutated', 'zen', 'gen', 'review', 'export']);
-  assert.ok('MicroChat' in comp.components, 'micro-chat must be registered lazily');
-  assert.equal(typeof Object.getOwnPropertyDescriptor(comp.components, 'MicroChat').get, 'function');
+  assert.ok(!('components' in comp), 'sheet 不再内嵌 micro-chat');
   assert.doesNotThrow(() => ctx.Vue.compile(comp.template), 'template must compile');
-  for (const m of ['edit', 'tasks', 'export', 'set', 'micro', 'ver', 'bible']) {
+  for (const m of ['edit', 'tasks', 'export', 'set', 'ver', 'bible']) {
     assert.match(comp.template, new RegExp(`v-(if|else-if)="mode === '${m}'"`), `mode ${m} branch`);
   }
   for (const p of ['mode', 'chapter', 'project', 'line', 'seasons', 'chapters', 'bible']) {
@@ -410,47 +409,6 @@ test('set: /api/configs 读模型端点温度，保存写入 StUI.state.cfg 与�
   assert.equal(saved.cfg.chapterTarget, 1500);
 });
 
-test('micro: 最近作品 → 最新会话 → 规范化消息；无会话可新建', async () => {
-  const queue = [
-    { works: [{ id: 'w1' }] },
-    { work: { id: 'w1', work_kind: 'novel' }, sessions: [{ id: 's1', title: 'x' }] },
-    { messages: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'yo', media_url: '/m.png' }] },
-  ];
-  const h = setup({
-    props: { mode: 'micro', line: 'novel', project: { id: 'p1' } },
-    before: (h2) => {
-      h2.ctx.API.get = async (u) => {
-        callsPush(h2.calls, ['GET', u]);
-        return queue.shift();
-      };
-    },
-  });
-  await tick();
-  await tick();
-  await tick();
-  assert.equal(h.st.micro.work.id, 'w1');
-  assert.equal(h.st.micro.sid, 's1');
-  assert.equal(h.st.micro.msgs.length, 2);
-  assert.equal(h.st.micro.msgs[1].blocks.length, 2);
-  assert.equal(h.st.microNovel.value, true);
-
-  const empty = setup({
-    props: { mode: 'micro', line: 'novel', project: { id: 'p1' } },
-    before: (h2) => {
-      h2.ctx.API.get = async (u) => {
-        callsPush(h2.calls, ['GET', u]);
-        if (u === '/api/micro?page=1&size=1') return { works: [{ id: 'w2' }] };
-        return { work: { id: 'w2', work_kind: 'novel' }, sessions: [] };
-      };
-    },
-  });
-  await tick();
-  await tick();
-  assert.equal(empty.st.micro.sid, '');
-  await empty.st.createSession();
-  const post = empty.calls.find((c) => c[0] === 'POST');
-  assert.equal(post[1], '/api/micro/w2/sessions');
-});
 
 test('emits: zen / review / gen 交壳处理（不自己跑任务）', () => {
   const { st, events } = setup({ props: { mode: 'edit', chapter: NOVEL.chapters[0], ...NOVEL } });
@@ -467,7 +425,7 @@ test('emits: zen / review / gen 交壳处理（不自己跑任务）', () => {
 });
 
 test('empty guards: 无项目 / 无章节 / 无任务 / 无作品都不抛错', async () => {
-  for (const mode of ['edit', 'ver', 'bible', 'tasks', 'export', 'set', 'micro']) {
+  for (const mode of ['edit', 'ver', 'bible', 'tasks', 'export', 'set']) {
     const { st } = setup({ props: { mode } });
     assert.doesNotThrow(() => st.headTitle.value);
     assert.doesNotThrow(() => st.exportText.value);

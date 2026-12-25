@@ -1,13 +1,15 @@
 // Run with: node --test tests/test_micro_cfg_tabs.js
+// 新微创作工作台（studio-micro）落地锁：旧 micro 页面已删除；新 UI 具备
+// 新建作品、作品管理（设置/删除）、会话管理、作品画廊、作品设置（通用/图像/视频）。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 function compile(file) {
-  // Vue compile 的 decodeEntities 用 <div foo="..."> 解码属性实体，桩需支持该路径
   const el = {
     textContent: '',
     children: [],
@@ -31,78 +33,68 @@ function compile(file) {
   return { ctx, source };
 }
 
-for (const [file, name] of [['micro.js', 'micro'], ['micro-work.js', 'microWork']]) {
-  test(`${name} groups the configuration dialog into general, image and video tabs`, () => {
-    const { ctx, source } = compile(file);
-    assert.match(source, /class="ds-tabbed-dialog"/);
-    const dialog = source.match(/<el-dialog class="ds-tabbed-dialog"[\s\S]*?<\/el-dialog>/)[0];
-    const tabs = [...dialog.matchAll(/<el-tab-pane[^>]*name="(\w+)"/g)].map(m => m[1]);
-    assert.deepEqual(tabs, ['general', 'image', 'video']);
-    const panes = Object.fromEntries([...dialog.matchAll(/<el-tab-pane[^>]*name="(\w+)"[^>]*>([\s\S]*?)<\/el-tab-pane>/g)].map(m => [m[1], m[2]]));
-    const p = name === 'micro' ? 'f' : 'cfg';
-    assert.match(panes.general, new RegExp(`${p}\\.title`));
-    assert.match(panes.general, new RegExp(`${p}\\.side`));
-    assert.match(panes.image, new RegExp(`${p}\\.loras_i`));
-    assert.match(panes.image, new RegExp(`${p}\\.steps_i`));
-    assert.match(panes.video, new RegExp(`${p}\\.loras_v`));
-    assert.match(panes.video, new RegExp(`${p}\\.steps_v`));
-    assert.match(panes.video, new RegExp(`${p}\\.seconds`));
-    for (const key of ['mc.tabGeneral', 'mc.tabImage', 'mc.tabVideo']) assert.match(dialog, new RegExp(`I18N\\.t\\('${key.replace('.', '\\.')}'\\)`));
-    assert.doesNotThrow(() => ctx.Vue.compile(dialog));
-  });
-}
-
-test('new work returns to the general tab on open and on validation errors', () => {
-  const { source } = compile('micro.js');
-  assert.match(source, /const newTab = ref\('general'\)/);
-  assert.match(source, /:disabled="!f\.dt"/);
-  assert.match(source.slice(source.indexOf('watch(() => f.dt')), /newTab\.value = 'general'/);
-  const open = source.split('\n').find(line => line.includes('async function openNew'));
-  assert.match(source.slice(source.indexOf(open), source.indexOf(open) + 200), /newTab\.value = 'general'/);
-  for (const key of ['mc.titleRequired', 'mc.llmRequired']) {
-    const line = source.split('\n').find(item => item.includes(key) && item.includes('warning'));
-    assert.match(line, /newTab\.value = 'general'/);
+test('旧微创作页面已删除，路由指向新的 studio 工作台', () => {
+  for (const old of ['micro.js', 'micro-work.js', 'micro-session-list.js', 'micro-works-gallery.js']) {
+    assert.equal(fs.existsSync(path.join(root, 'static/spa/js/views', old)), false, `${old} 应已删除`);
   }
+  const router = read('static/spa/js/router.js');
+  assert.ok(router.includes("path: '/micro', component: Views.studioMicro"));
+  assert.ok(router.includes("path: '/micro/:id', component: Views.studioMicro: true".replace(': true', ', props: true')));
+  assert.ok(!router.includes('Views.microWork') && !router.includes('Views.micro,'), '旧微创作路由应已移除');
+  const shell = read('static/spa/js/views/studio.js');
+  assert.ok(shell.includes("router.push('/micro')"), 'studio 微创作入口应进入新工作台');
 });
 
-test('work settings reset the tab without touching form values', () => {
-  const { source } = compile('micro-work.js');
-  assert.match(source, /function openCfg\(\) \{[^}]*cfgTab\.value = 'general'/);
-  assert.match(source, /cfgTab\.value = 'general';\s*cfgDlg\.value = true/);
-  assert.match(source, /:disabled="!cfg\.dt"/);
-  assert.match(source.slice(source.indexOf('watch(() => cfg.dt')), /cfgTab\.value = 'general'/);
-});
-
-test('novel kind selector drives creation dialog and work settings', () => {
-  for (const [file, name] of [['micro.js', 'micro'], ['micro-work.js', 'microWork']]) {
-    const { ctx, source } = compile(file);
-    const p = name === 'micro' ? 'f' : 'cfg';
-    const cn = name === 'micro' ? 'isNovel' : 'cfgNovel';
-    // 创作类型选择（视觉 / 小说）+ 小说提示
-    assert.match(source, new RegExp(`${p}\\.wkind`));
-    for (const key of ['mc.kind', 'mc.kindVisual', 'mc.kindNovel', 'mc.kindNovelHint']) {
-      assert.match(source, new RegExp(`I18N\\.t\\('${key.replace('.', '\\.')}'\\)`));
-    }
-    // 小说隐藏 DrawThings / 评分依据 / 图像与视频 tab
-    assert.match(source, new RegExp(`v-if="!${cn}" :label="I18N\\.t\\('mc\\.dt'\\)"`));
-    assert.match(source, new RegExp(`el-tab-pane v-if="!${cn}"[^>]*name="image"`));
-    assert.match(source, new RegExp(`el-tab-pane v-if="!${cn}"[^>]*name="video"`));
-    // 类型切到小说时回通用 tab
-    assert.match(source.slice(source.indexOf(`watch(${cn},`)), /\.value = 'general'/);
-    // 创建 / 保存携带 work_kind
-    assert.match(source, new RegExp(`work_kind: ${p}\\.wkind`));
-    assert.doesNotThrow(() => ctx.Vue.compile(source.match(/template: `([\s\S]*?)`,\n  (props|emits|components|setup)/)[1]));
+test('新工作台模板可编译，含新建/管理/对话/作品/设置入口', () => {
+  const { ctx, source } = compile('studio-micro.js');
+  assert.ok(ctx.Views.studioMicro, 'Views.studioMicro missing');
+  assert.doesNotThrow(() => ctx.Vue.compile(ctx.Views.studioMicro.template));
+  const tpl = ctx.Views.studioMicro.template;
+  for (const s of ['新建作品', '新建会话', '会话', '作品', '设置', '删除', '导出全部 ZIP', '导出所选', '搜索作品', '管理'.replace('管理', '我的作品')]) {
+    assert.ok(tpl.includes(s) || source.includes(s), `新 UI 缺入口文案：${s}`);
   }
+  for (const ev of ["$emit('sent'", '@preview="openLb"', 'openWork', 'openWorkSettings', 'askDeleteWork', 'askDeleteSession']) {
+    const needle = ev.startsWith('$emit') ? 'sent="onSent"' : ev;
+    assert.ok(source.includes(needle), `缺 ${ev}`);
+  }
+  // 新工作台不再依赖旧 .page/.mc-tabs 页面外壳
+  assert.ok(!tpl.includes('mc-page') && !tpl.includes('el-tabs'), '不应复用旧 micro 页面外壳');
 });
 
-test('micro-work settings hide scoring and pass novel flag to chat', () => {
-  const { source } = compile('micro-work.js');
-  assert.match(source, /v-if="!cfgNovel" :label="I18N\.t\('mc\.scoreMode'\)"/);
-  assert.match(source, /v-if="cfg\.dt && !cfgNovel"/);
-  assert.match(source, /:novel="isNovel"/);
-  assert.match(source, /I18N\.t\('mw\.tagNovel'\)/);
-  assert.match(source, /API\.download\(`\/api\/micro\/\$\{props\.id\}\/text\/export`\)/);
-  const chat = compile('micro-chat.js');
-  assert.match(chat.source, /novel: \{ type: Boolean, default: false \}/);
-  assert.match(chat.source, /props\.novel \? I18N\.t\('mw\.phNovel'\)/);
+test('新的作品设置按 通用 / 图像 / 视频 分组，小说隐藏生成项', () => {
+  const { ctx, source } = compile('studio-micro.js');
+  const tpl = ctx.Views.studioMicro.template;
+  // 设置 tab 按钮与面板
+  for (const s of ['cfgTab === \'general\'', 'cfgTab === \'image\'', 'cfgTab === \'video\'', 'showImagePane', 'showVideoPane']) {
+    assert.ok(tpl.includes(s), `缺设置分区 ${s}`);
+  }
+  // 通用字段
+  for (const f of ['cfg.title', 'cfg.llm', 'cfg.wkind', 'cfg.dt', 'cfg.score_mode', 'cfg.side']) assert.ok(source.includes(f), `缺 ${f}`);
+  // 图像 / 视频字段
+  for (const f of ['cfg.mi', 'cfg.loras_i', 'cfg.steps_i', 'cfg.mv', 'cfg.loras_v', 'cfg.steps_v', 'cfg.seconds']) assert.ok(source.includes(f), `缺 ${f}`);
+  // 小说时禁用生成 tab / 隐藏 DrawThings 与评分
+  assert.ok(source.includes('const cfgNovel = computed'));
+  assert.ok(source.includes('const canImageTab = computed(() => !cfgNovel.value && !!cfg.dt)'));
+  assert.ok(source.includes('if (v) cfgTab.value = \'general\''));
+  assert.ok(source.includes('v-if="showVisualCfg"'));
+  assert.ok(source.includes(':novel="isNovel"'), '会话区应传 novel 给 micro-chat');
+});
+
+test('新建作品与管理操作具备完整请求链路', () => {
+  const { source } = compile('studio-micro.js');
+  // 新建作品表单：名称 / LLM / 类型 / DrawThings
+  for (const f of ['newForm.title', 'newForm.llm', 'newForm.wkind', 'newForm.dt']) assert.ok(source.includes(f), `缺 ${f}`);
+  assert.ok(source.includes('请填写作品名称'), '缺名称必填校验');
+  assert.ok(source.includes('请选择 LLM 配置'), '缺 LLM 必填校验');
+  assert.ok(source.includes("API.post('/api/micro'"), '缺新建作品请求');
+  assert.ok(source.includes('work_kind: newForm.wkind') && source.includes('drawthings_config_id: newForm.wkind === \'novel\' ? \'\' : newForm.dt'));
+  // 删除作品 / 会话增删改 / 删除生成结果
+  assert.ok(source.includes('/delete`'), '缺删除请求');
+  assert.ok(source.includes('/sessions`'), '缺新建会话请求');
+  assert.ok(source.includes('/rename`'), '缺重命名请求');
+  assert.ok(source.includes('/works/delete`'), '缺作品删除请求');
+  // 设置保存携带全部字段
+  for (const k of ['work_kind: cfg.wkind', 'dt_loras_image: cfg.loras_i', 'dt_max_seconds: cfg.seconds', 'score_mode: cfg.score_mode']) {
+    assert.ok(source.includes(k), `缺保存字段 ${k}`);
+  }
 });
