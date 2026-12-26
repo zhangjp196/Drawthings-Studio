@@ -1202,3 +1202,258 @@ html.dark .ds-shell {
 .st-cset-bd { padding: 14px 16px 16px; }
 .st-ccard { border-radius: 14px; border-color: var(--hairline); background: color-mix(in srgb, var(--sf) 80%, transparent); }
 .st-ccard-act .st-btn { padding: 5px 12px; font-size: 12px; }
+
+/* ============================================================================
+   VISION · 全新视觉语言（105 轮大改版）
+   取代前几次「iOS 扁平白」：改为「层叠玻璃 + 深空光晕」体系
+   - 浅色：霜白底 + 雾气蓝紫环境光 + 玻璃面板（更轻盈通透）
+   - 深色：真黑深空 + 星云光晕 + 高对比玻璃
+   - 卡片/弹层：双层边框高光 + 轻量深度，大圆角 20-22px
+   - 选中/主操作：系统靛蓝 #3b6bff → 青 #22d3ee 渐变（灵动、科技）
+   ========================================================================== */
+:root {
+  /* --- 浅色主题令牌（覆盖 855/952 行旧值）--- */
+  --bg: #eef1f8;
+  --bg-2: #e2e7f3;
+  --surface: rgba(255, 255, 255, .72);
+  --surface-2: rgba(226, 232, 246, .72);
+  --surface-hover: rgba(255, 255, 255, .92);
+  --panel: rgba(255, 255, 255, .86);
+  --glass: rgba(255, 255, 255, .56);
+  --hairline: rgba(120, 132, 168, .18);
+  --line: rgba(120, 132, 168, .16);
+  --line-strong: rgba(120, 132, 168, .28);
+  --line-soft: rgba(120, 132, 168, .1);
+  --ink: #171a26;
+  --ink-2: rgba(28, 33, 52, .78);
+  --muted: rgba(28, 33, 52, .58);
+  --faint: rgba(28, 33, 52, .38);
+  --brand: #3b6bff;
+  --brand-2: #22d3ee;
+  --brand-ink: #2a55e8;
+  --brand-soft: rgba(59, 107, 255, .12);
+  --brand-ring: rgba(59, 107, 255, .2);
+  --seg: rgba(120, 132, 168, .16);
+  --seg-on: #ffffff;
+  --seg-ink: rgba(28, 33, 52, .68);
+  --acc: #3b6bff;
+  --acc-soft: rgba(59, 107, 255, .14);
+  --ok: #18a56e; --warn: #e08a12; --err: #e5484d;
+  --shadow-1: 0 1px 2px rgba(28, 40, 80, .05);
+  --shadow-2: 0 12px 32px -14px rgba(28, 40, 80, .22);
+  --shadow-3: 0 28px 72px -26px rgba(28, 40, 80, .34);
+  --r-xs: 8px; --r-sm: 12px; --r-md: 16px; --r-lg: 20px; --r-xl: 24px;
+  --ios-ease: cubic-bezier(.32, .72, 0, 1);
+  --el-color-primary: #3b6bff; --el-color-primary-light-3: #6188ff; --el-color-primary-light-5: #8aa6ff;
+  --el-color-primary-light-7: #b3c4ff; --el-color-primary-light-8: #c9d5ff; --el-color-primary-light-9: #e5ebff; --el-color-primary-dark-2: #2a55e8;
+  --el-bg-color: #ffffff; --el-bg-color-page: #eef1f8; --el-fill-color-blank: #ffffff;
+  --el-fill-color-light: rgba(120, 132, 168, .12);
+  --el-border-color: rgba(120, 132, 168, .26); --el-border-color-light: rgba(120, 132, 168, .16); --el-border-color-lighter: rgba(120, 132, 168, .1);
+  --el-text-color-primary: #171a26; --el-text-color-regular: rgba(28, 33, 52, .78); --el-text-color-secondary: rgba(28, 33, 52, .58); --el-text-color-placeholder: rgba(28, 33, 52, .38);
+}
+html.dark {
+  /* --- 深色深空令牌 --- */
+  --bg: #06070d;
+  --bg-2: #0b0d18;
+  --surface: rgba(22, 25, 38, .74);
+  --surface-2: rgba(34, 38, 56, .72);
+  --surface-hover: rgba(48, 54, 78, .8);
+  --panel: rgba(22, 25, 38, .88);
+  --glass: rgba(10, 12, 20, .58);
+  --hairline: rgba(140, 156, 210, .16);
+  --line: rgba(140, 156, 210, .14);
+  --line-strong: rgba(140, 156, 210, .26);
+  --line-soft: rgba(140, 156, 210, .08);
+  --ink: #eef1fb;
+  --ink-2: rgba(222, 228, 248, .8);
+  --muted: rgba(200, 208, 236, .62);
+  --faint: rgba(190, 200, 232, .42);
+  --brand: #5b7dff;
+  --brand-2: #36d6f0;
+  --brand-ink: #8fa8ff;
+  --brand-soft: rgba(91, 125, 255, .18);
+  --brand-ring: rgba(91, 125, 255, .26);
+  --seg: rgba(120, 136, 190, .22);
+  --seg-on: rgba(255, 255, 255, .16);
+  --seg-ink: rgba(222, 228, 248, .74);
+  --acc: #5b7dff;
+  --acc-soft: rgba(91, 125, 255, .2);
+  --ok: #35d39a; --warn: #ffb03a; --err: #ff5c63;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .5);
+  --shadow-2: 0 16px 40px -18px rgba(0, 0, 0, .75);
+  --shadow-3: 0 32px 80px -24px rgba(0, 0, 0, .85);
+  --el-color-primary: #5b7dff; --el-color-primary-light-3: #7d99ff; --el-color-primary-light-5: #a0b4ff;
+  --el-color-primary-light-7: #c3d0ff; --el-color-primary-light-8: #d5deff; --el-color-primary-light-9: #e9eeff; --el-color-primary-dark-2: #4a6ae6;
+  --el-bg-color: #161a26; --el-bg-color-page: #06070d; --el-fill-color-blank: #161a26;
+  --el-fill-color-light: rgba(120, 136, 190, .18);
+  --el-border-color: rgba(140, 156, 210, .28); --el-border-color-light: rgba(140, 156, 210, .16); --el-border-color-lighter: rgba(140, 156, 210, .08);
+  --el-text-color-primary: #eef1fb; --el-text-color-regular: rgba(222, 228, 248, .8); --el-text-color-secondary: rgba(200, 208, 236, .62); --el-text-color-placeholder: rgba(190, 200, 232, .42);
+}
+
+/* ---------- 全局背景：深空光晕（浅）/ 星云（深） ---------- */
+body {
+  background:
+    radial-gradient(1200px 620px at 10% -10%, rgba(59, 107, 255, .12), transparent 60%),
+    radial-gradient(1000px 560px at 100% 0%, rgba(34, 211, 238, .1), transparent 58%),
+    radial-gradient(900px 600px at 50% 120%, rgba(147, 102, 255, .08), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html.dark body {
+  background:
+    radial-gradient(1200px 620px at 10% -10%, rgba(91, 125, 255, .22), transparent 60%),
+    radial-gradient(1000px 560px at 100% 0%, rgba(54, 214, 240, .14), transparent 58%),
+    radial-gradient(900px 600px at 50% 120%, rgba(168, 85, 247, .16), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+.st-app {
+  background: transparent !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+  letter-spacing: -.006em;
+}
+.st-shell, .ds-shell { background: transparent !important; }
+
+/* ---------- 外壳：深空侧栏 + 浮动顶栏 ---------- */
+.ds-sidebar { background: var(--glass) !important; backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%); border-right: 1px solid var(--hairline) !important; }
+.ds-topbar { background: var(--glass) !important; backdrop-filter: blur(30px) saturate(170%); -webkit-backdrop-filter: blur(30px) saturate(170%); border-bottom: 1px solid var(--hairline) !important; }
+.ds-statusbar { background: color-mix(in srgb, var(--surface) 55%, transparent) !important; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border-top: 1px solid var(--hairline) !important; }
+.ds-nav-item { border-radius: 14px !important; color: var(--muted); font-weight: 550; }
+.ds-nav-item.active {
+  color: #fff !important;
+  background: linear-gradient(135deg, var(--brand), var(--brand-2)) !important;
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--brand) 70%, transparent) !important;
+}
+html.dark .ds-nav-item.active { color: #0b1020 !important; }
+.ds-brand-name { letter-spacing: -.02em; }
+.ds-brand-mark { filter: drop-shadow(0 3px 10px rgba(59, 107, 255, .42)); }
+.ds-cmd, .ds-iconbtn, .ds-backbtn { border: 1px solid var(--hairline) !important; background: var(--surface-2) !important; backdrop-filter: blur(16px); }
+.ds-cmd:hover, .ds-iconbtn:hover, .ds-backbtn:hover { background: var(--surface-hover) !important; border-color: var(--line-strong) !important; }
+.ds-iconbtn.on { background: var(--brand-soft) !important; color: var(--brand-ink) !important; border-color: transparent !important; }
+
+/* ---------- 卡片：双层高光玻璃 ---------- */
+.ds-card, .wb-card, .proj-card, .work-card, .new-card, .rail-card, .cfg-sec, .work-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 42%),
+    var(--surface) !important;
+  border: 1px solid var(--hairline) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .5) inset, 0 14px 36px -18px rgba(28, 40, 80, .3) !important;
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+}
+html.dark .ds-card, html.dark .wb-card, html.dark .proj-card, html.dark .work-card, html.dark .new-card, html.dark .rail-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 40%), var(--surface) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 18px 44px -20px rgba(0, 0, 0, .8) !important;
+}
+.ds-card:hover, .wb-card:hover, .proj-card:hover, .work-card:hover {
+  border-color: color-mix(in srgb, var(--brand) 32%, var(--hairline)) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 24px 56px -22px color-mix(in srgb, var(--brand) 40%, rgba(0, 0, 0, .45)) !important;
+  transform: translateY(-3px) !important;
+}
+.ds-card-media, .wb-thumb, .pc-thumb, .wc-cover { border-bottom: 1px solid var(--hairline) !important; }
+.ds-card-title, .wb-card-title, .pc-title, .wc-title { font-weight: 680 !important; letter-spacing: -.018em; }
+.ds-card-body, .wb-card-body, .pc-body, .wc-body { padding: 15px 17px 17px !important; }
+
+/* ---------- 主按钮 / 强调：靛蓝→青渐变 ---------- */
+.wb-action.primary, .ds-btn-primary, .ds-btn.primary, .el-button--primary,
+.wb-action.primary:hover, .ds-btn-primary:hover, .st-btn.st-pri {
+  background: linear-gradient(135deg, var(--brand), var(--brand-2)) !important;
+  border-color: transparent !important; color: #fff !important;
+  box-shadow: 0 6px 20px -8px color-mix(in srgb, var(--brand) 75%, transparent) !important;
+}
+html.dark .wb-action.primary, html.dark .ds-btn-primary, html.dark .el-button--primary, html.dark .st-btn.st-pri { color: #0a1020 !important; }
+.wb-action.primary:hover, .ds-btn-primary:hover, .el-button--primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.el-button { border-radius: 12px; font-weight: 600; }
+.el-button--default { border-color: var(--hairline); background: var(--surface-2); color: var(--ink-2); }
+.el-button--default:hover { background: var(--surface-hover); border-color: var(--line-strong); color: var(--ink); }
+
+/* ---------- 输入框：内凹玻璃 ---------- */
+.el-input__wrapper, .el-select__wrapper, .el-textarea__inner, .st-app :where(input, textarea, select) {
+  border-radius: 12px !important;
+  background: var(--surface-2) !important;
+  box-shadow: 0 0 0 1px var(--hairline) inset !important;
+}
+.el-input__wrapper:hover, .el-select__wrapper:hover, .el-textarea__inner:hover { box-shadow: 0 0 0 1px var(--line-strong) inset !important; }
+.el-input__wrapper.is-focus, .el-select__wrapper.is-focused, .el-textarea__inner:focus {
+  box-shadow: 0 0 0 1.5px var(--brand) inset, 0 0 0 4px color-mix(in srgb, var(--brand) 20%, transparent) !important;
+}
+/* ---------- 标签 / 胶囊 / 分段：统一圆角池 ---------- */
+.el-tag { border-radius: 999px !important; font-weight: 600; }
+.ds-segment { background: var(--seg) !important; border-radius: 999px !important; padding: 3px !important; }
+.ds-segment button { border-radius: 999px !important; }
+.ds-segment button.on { background: var(--seg-on) !important; color: var(--ink) !important; box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
+.st-topnav { background: var(--glass) !important; border-bottom: 1px solid var(--hairline) !important; backdrop-filter: blur(30px) saturate(170%) !important; }
+.st-strip-r1, .st-strip-r2 { background: transparent !important; }
+.st-strip { background: var(--glass) !important; backdrop-filter: blur(26px) saturate(160%); -webkit-backdrop-filter: blur(26px) saturate(160%); }
+.st-mtop { background: var(--glass) !important; backdrop-filter: blur(26px) saturate(160%); -webkit-backdrop-filter: blur(26px) saturate(160%); }
+.st-rail, .st-mrail { background: var(--glass) !important; backdrop-filter: blur(28px) saturate(160%); border-right: 1px solid var(--hairline) !important; }
+.st-prow.st-on, .st-mitem.st-on { background: var(--brand-soft) !important; }
+.st-sheet { background: var(--glass) !important; backdrop-filter: blur(30px) saturate(170%); border-left: 1px solid var(--hairline) !important; }
+.st-pal { background: var(--glass) !important; backdrop-filter: blur(34px) saturate(180%); border: 1px solid var(--hairline) !important; }
+.st-toast { background: var(--glass) !important; backdrop-filter: blur(24px); border: 1px solid var(--hairline) !important; border-left-color: var(--brand) !important; }
+.st-cset, .st-msess, .st-mgitem, .st-msetcard, .st-cset { background: var(--surface) !important; border: 1px solid var(--hairline) !important; border-radius: 20px !important; }
+.st-cset { box-shadow: 0 1px 0 rgba(255, 255, 255, .5) inset, 0 14px 36px -18px rgba(28, 40, 80, .22) !important; }
+html.dark .st-cset { box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 18px 44px -20px rgba(0, 0, 0, .75) !important; }
+.st-ovl { background: rgba(10, 16, 36, .5) !important; backdrop-filter: blur(16px) !important; }
+.st-ovl-panel { background: var(--bg) !important; border: 1px solid var(--hairline) !important; box-shadow: 0 40px 100px -30px rgba(0, 0, 0, .6) !important; }
+.el-dialog, .el-message-box { background: var(--bg) !important; border: 1px solid var(--hairline) !important; }
+html.dark .el-dialog { background: #121521 !important; }
+html.dark .el-dialog__title { color: var(--ink) !important; }
+.el-overlay { background: rgba(8, 12, 28, .55) !important; backdrop-filter: blur(14px) !important; }
+.el-popper.is-light, .el-select-dropdown { background: var(--panel) !important; backdrop-filter: blur(28px) saturate(170%) !important; border: 1px solid var(--hairline) !important; }
+/* 分段控件（语言/主题等）跟随新主题 */
+.el-radio-group:has(.el-radio-button) { background: var(--seg) !important; border-radius: 999px !important; padding: 3px !important; }
+.el-radio-button.is-active .el-radio-button__inner { background: linear-gradient(135deg, var(--brand), var(--brand-2)) !important; color: #fff !important; box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--brand) 80%, transparent) !important; }
+html.dark .el-radio-button.is-active .el-radio-button__inner { color: #0a1020 !important; }
+.el-tabs__item.is-active { background: var(--seg-on) !important; color: var(--ink) !important; }
+/* ---------- 详情页 / 设置页新皮肤 ---------- */
+.season-item.active { background: linear-gradient(135deg, var(--brand), var(--brand-2)) !important; border-color: transparent !important; color: #fff !important; }
+html.dark .season-item.active { color: #0a1020 !important; }
+.season-item { border-radius: 999px !important; background: var(--surface-2); border: 1px solid transparent; }
+.page, .st-cfg-wrap { max-width: 1480px; }
+.ds-page-head h1, .wb-head h1 { font-weight: 800; letter-spacing: -.03em; }
+.wb-head h1::after, .ds-page-head h1::after { content: ''; display: block; width: 32px; height: 3px; margin-top: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--brand), var(--brand-2)); }
+.ds-section-link, .wb-more { color: var(--brand-ink) !important; font-weight: 600; }
+.el-link { font-weight: 600; }
+/* ---------- 体验层：焦点可见 / 滚动条 / 减动效爱好 ---------- */
+::selection { background: color-mix(in srgb, var(--brand) 35%, transparent) !important; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 22%, transparent); border: 3px solid transparent; background-clip: content-box; border-radius: 99px; }
+*::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--ink) 40%, transparent); background-clip: content-box; }
+*::-webkit-scrollbar-track { background: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ===== Vision 105b：画布/工作区背景 + 细节统一 ===== */
+.st-work { background: transparent !important; }
+/* 底部打卡条 / 左栏在 Vision 下更轻 */
+.st-daily { border-top: 1px solid var(--hairline); }
+/* 顶条按钮悬停对齐 */
+.st-strip .st-btn:hover { background: var(--surface-hover); }
+.st-strip .st-btn.st-pri:hover { background: var(--surface-hover); }
+/* 状态栏文本 */
+.ds-statusbar { color: var(--muted); }
+/* 通用 focus ring 用品牌蓝 */
+:focus-visible { outline-color: color-mix(in srgb, var(--brand) 72%, transparent) !important; }
+/* 微创作卡片 / 会话选中浅描边 */
+.st-msess { border: 1px solid var(--hairline); }
+.st-msrow.st-on, .st-mitem.st-on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 30%, transparent); }
+
+/* 画布透明，让 body 的深空光晕透出来；点阵由 VueFlow 的 DotsNode 提供（随缩放平移） */
+.vue-flow, .st-canvas, .vue-flow__pane, .vue-flow__viewport { background: transparent !important; }
+
+/* Vision：点阵色与主题一致（DotsNode 既有 6000px 网格随平移缩放） */
+.st-app .st-dots { background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 20%, transparent) 1.1px, transparent 1.2px) !important; }
+html.dark .st-app .st-dots { background-image: radial-gradient(circle, color-mix(in srgb, #9fb4ff 26%, transparent) 1.1px, transparent 1.3px) !important; }
+/* 画布内临时进度胶囊/状态统一新色 */
+.st-app .st-pill.st-run { background: var(--brand); color: #fff; }
+html.dark .st-app .st-pill.st-run { color: #0a1020; }
+
+/* Vision：设置覆盖层/面板焦点不要粗蓝描边（面板本身是对话框容器） */
+.st-ovl-panel:focus, .st-ovl-panel:focus-visible { outline: none !important; }
+.st-ovl-panel { outline: none !important; }
+.st-ovl-x:focus-visible { outline: 2px solid color-mix(in srgb, var(--brand) 55%, transparent) !important; outline-offset: 2px; }
+/* 覆盖层内 el-select 等控件圆角/聚焦沿用 Vision */
+.st-ovl-panel .el-select__wrapper { border-radius: 12px !important; }

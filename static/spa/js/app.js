@@ -97,7 +97,7 @@
 
       <!-- 设置覆盖层：从微创作 / 工作流 / 顶栏 tab 打开都不换页面（复用配置管理组件，隐藏其顶栏） -->
       <div class="st-ovl" v-if="settingsOpen" @click.self="closeSettings">
-        <div class="st-ovl-panel" role="dialog" aria-modal="true">
+        <div class="st-ovl-panel" role="dialog" aria-modal="true" ref="settingsOvl" tabindex="-1" @keydown="onOvlKey">
           <button type="button" class="st-ovl-x" :title="I18N.t('common.close', '关闭')" @click="closeSettings" aria-label="close">
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
           </button>
@@ -253,8 +253,29 @@
       // 设置覆盖层：微创作 / 顶栏 tab 等任何位置打开设置都不跳页面
       const settingsOpen = ref(false);
       let settingsSection = '';
-      function openSettings(section) { settingsSection = section || ''; settingsOpen.value = true; }
-      function closeSettings() { settingsOpen.value = false; }
+      // 打开时记住触发元素，关闭后焦点还回去（键盘无障碍）
+      let settingsTrigger = null;
+      const settingsOvl = ref(null);
+      function openSettings(section) {
+        settingsSection = section || '';
+        try { settingsTrigger = document.activeElement; } catch (e) { settingsTrigger = null; }
+        settingsOpen.value = true;
+      }
+      function closeSettings() {
+        settingsOpen.value = false;
+        try { if (settingsTrigger && settingsTrigger.focus) settingsTrigger.focus(); } catch (e) { /* ignore */ }
+        settingsTrigger = null;
+      }
+      // ESC 关闭设置覆盖层 + 打开时把焦点放进面板（便于键盘操作）
+      function onOvlKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); closeSettings(); }
+      }
+      Vue.watch(settingsOpen, v => {
+        if (!v) return;
+        Vue.nextTick(() => {
+          try { const el = settingsOvl.value; if (el) el.focus(); } catch (e) { /* ignore */ }
+        });
+      });
       if (window.StUI) {
         window.StUI.openSettings = openSettings;
         window.StUI.closeSettings = closeSettings;
@@ -263,6 +284,7 @@
       // detail.section: 'llm' | 'dt' → 打开后滚动定位到对应配置分区
       function openSettingsFromEvent(e) {
         settingsSection = (e && e.detail && e.detail.section) || '';
+        try { settingsTrigger = document.activeElement; } catch (err) { settingsTrigger = null; }
         settingsOpen.value = true;
       }
       window.addEventListener('st-open-settings', openSettingsFromEvent);
@@ -277,7 +299,7 @@
       Vue.watch(settingsOpen, v => { if (v) Vue.nextTick(() => setTimeout(jumpSettingsSection, 80)); });
       return {
         I18N, Theme, theme, navs, navCollapsed, toggleNav, pageTitle, wsOk, studioMode,
-        settingsOpen, openSettings, closeSettings,
+        settingsOpen, openSettings, closeSettings, settingsOvl, onOvlKey,
         canBack, goBack,
         cmdOpen, cmdQuery, cmdSel, cmdInput, filtered, cmdGo, onCmdKey,
         elLocale: computed(() => (lang.value === 'en' ? window.ElementPlusLocaleEn : window.ElementPlusLocaleZhCn)),
