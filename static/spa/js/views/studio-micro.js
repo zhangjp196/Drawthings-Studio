@@ -316,7 +316,7 @@
         return T('纯对话', 'Chat');
       }
       function goHome() { window.router.push('/'); }
-      function openGlobalSettings() { window.router.push('/configs'); }
+      function openGlobalSettings() { window.dispatchEvent(new CustomEvent('st-open-settings')); }
 
       async function loadWorks() {
         try {

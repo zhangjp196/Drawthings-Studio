@@ -266,7 +266,7 @@ Views.projectComic = {
       </el-tabs>
 
       <cfg-dialog v-model="cfgDlg" :cfg="cfg" :llm-configs="data.llm_configs" :dt-configs="data.drawthing_configs" :model-choices="modelChoices" :busy="cfgBusy" @save="saveCfg"
-                  @new-config="router.push('/configs?ctype=drawthings')" />
+                  @new-config="window.dispatchEvent(new CustomEvent('st-open-settings', { detail: { section: 'dt' } }))" />
 
       <gen-dialog v-model="genDlg" v-model:extra="genDlgExtra" :title="genDlgTitle" :busy="actBusy" @confirm="confirmGen" />
 

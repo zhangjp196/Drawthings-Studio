@@ -169,7 +169,7 @@ Views.studio = {
     // 设置保持原样：进入原「配置管理」页（基础配置 / LLM 配置 / DrawThings 配置 / 数据维护）
     function goSettings() {
       closeSheet();
-      window.router.push('/configs');
+      window.dispatchEvent(new CustomEvent('st-open-settings'));
     }
 
     // ---- 视图切换 / sheet / zen / palette / dialog ----

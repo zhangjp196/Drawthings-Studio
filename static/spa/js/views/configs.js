@@ -715,4 +715,5 @@ Views.configs = {
       mtBusy, orphanReport, scanOrphans, purgeOrphans, backupDb, cleanExports,
     };
   },
-};
+}
+

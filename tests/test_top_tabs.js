@@ -13,7 +13,7 @@ test('top-tabs 组件存在且五分区接线正确', () => {
     assert.ok(src.includes(label), `缺 tab：${label}`);
   }
   assert.ok(src.includes("router.push('/micro')"), '微创作 tab 应进入 /micro');
-  assert.ok(src.includes("router.push('/configs')"), '设置 tab 应进入原配置管理页');
+  assert.ok(src.includes("st-open-settings"), '设置 tab 应以覆盖层打开配置管理（不换页面）');
   assert.ok(src.includes('StUI.state.navLine'), '创作类 tab 应通过 navLine 通知 studio 切线');
 });
 

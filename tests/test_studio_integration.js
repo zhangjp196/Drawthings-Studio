@@ -50,7 +50,7 @@ test('画布：VueFlowCore 局部注册 + Handle + default 边', () => {
   const shell = read('static/spa/js/views/studio.js');
   assert.ok(shell.includes('goMicro') && shell.includes("router.push('/micro')"), '微创作入口应跳完整管理页');
   assert.ok(!shell.includes("openSheet('micro')"), '微创作不应再塞进小型 sheet');
-  assert.ok(shell.includes('goSettings') && shell.includes("router.push('/configs')"), '设置应保留原配置管理页');
+  assert.ok(shell.includes('goSettings') && shell.includes("st-open-settings"), '设置应以覆盖层打开原配置管理内容（不换页）');
   assert.ok(!src.includes('IdeaNode'), '灵感节点应已移除');
 });
 

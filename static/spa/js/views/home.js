@@ -15,7 +15,7 @@ Views.home = {
           <el-radio-button value="novel">{{ I18N.t('proj.novel') }}</el-radio-button>
         </el-radio-group>
         <router-link to="/micro" class="wb-action">{{ I18N.t('wb.newMicro') }}</router-link>
-        <router-link to="/configs" class="wb-action">{{ I18N.t('wb.settings') }}</router-link>
+        <button type="button" class="wb-action" @click="window.dispatchEvent(new CustomEvent('st-open-settings'))">{{ I18N.t('wb.settings') }}</button>
       </div>
         <section class="ds-section">
           <div class="ds-section-head">

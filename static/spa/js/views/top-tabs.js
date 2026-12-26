@@ -36,7 +36,7 @@ Views.topTabs = {
     function go(tb) {
       if (!tb) return;
       if (tb.id === 'micro') { router.push('/micro'); return; }
-      if (tb.id === 'set') { router.push('/configs'); return; }
+      if (tb.id === 'set') { window.dispatchEvent(new CustomEvent('st-open-settings')); return; }
       if (((route && route.path) || '/') !== '/') router.push('/');
       // 通知 studio 壳切线（漫画 / 视频 / 小说）
       StUI.state.navLine = { line: tb.id, n: Date.now() };

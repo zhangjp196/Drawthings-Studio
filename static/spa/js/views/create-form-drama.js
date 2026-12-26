@@ -61,6 +61,6 @@ Views.createFormDrama = {
 
     onMounted(load);
     return { f, llms, saving, submit,
-             toConfigs: () => router.push('/configs?ctype=llm') };
+             toConfigs: () => window.dispatchEvent(new CustomEvent('st-open-settings', { detail: { section: 'llm' } })) };
   },
 };

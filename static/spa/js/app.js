@@ -103,6 +103,16 @@
 
       <task-center />
 
+      <!-- 设置覆盖层：从微创作 / 工作流 / 顶栏 tab 打开都不换页面（复用配置管理组件，隐藏其顶栏） -->
+      <div class="st-ovl" v-if="settingsOpen" @click.self="closeSettings">
+        <div class="st-ovl-panel" role="dialog" aria-modal="true">
+          <button type="button" class="st-ovl-x" :title="I18N.t('common.close', '关闭')" @click="closeSettings" aria-label="close">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+          <configs-page />
+        </div>
+      </div>
+
       <div class="ds-cmdk" v-if="cmdOpen" @keydown="onCmdKey">
         <div class="ds-cmdk-mask" @click="cmdOpen = false"></div>
         <div class="ds-cmdk-panel" role="dialog" aria-modal="true">
@@ -252,8 +262,35 @@
 
       const lang = ref(I18N.current());
       I18N.onChange(v => { lang.value = v; });
+
+      // 设置覆盖层：微创作 / 顶栏 tab 等任何位置打开设置都不跳页面
+      const settingsOpen = ref(false);
+      let settingsSection = '';
+      function openSettings(section) { settingsSection = section || ''; settingsOpen.value = true; }
+      function closeSettings() { settingsOpen.value = false; }
+      if (window.StUI) {
+        window.StUI.openSettings = openSettings;
+        window.StUI.closeSettings = closeSettings;
+      }
+      // 全局事件入口（微创作 / studio 等发出 st-open-settings，不再 router.push('/configs')）
+      // detail.section: 'llm' | 'dt' → 打开后滚动定位到对应配置分区
+      function openSettingsFromEvent(e) {
+        settingsSection = (e && e.detail && e.detail.section) || '';
+        settingsOpen.value = true;
+      }
+      window.addEventListener('st-open-settings', openSettingsFromEvent);
+      // 覆盖层挂载后：按 section 定位（面板内滚动由 st-cfg-wrap 承担，不依赖路由 query）
+      function jumpSettingsSection() {
+        if (!settingsSection) return;
+        const id = settingsSection === 'llm' ? 'sec-llm' : settingsSection === 'dt' ? 'sec-dt' : '';
+        if (!id) return;
+        const el = document.getElementById(id);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      Vue.watch(settingsOpen, v => { if (v) Vue.nextTick(() => setTimeout(jumpSettingsSection, 80)); });
       return {
         I18N, Theme, theme, navs, navCollapsed, toggleNav, running, openTasks, pageTitle, wsOk, studioMode,
+        settingsOpen, openSettings, closeSettings,
         canBack, goBack,
         cmdOpen, cmdQuery, cmdSel, cmdInput, filtered, cmdGo, onCmdKey,
         elLocale: computed(() => (lang.value === 'en' ? window.ElementPlusLocaleEn : window.ElementPlusLocaleZhCn)),
@@ -292,6 +329,7 @@
     app.config.globalProperties.router = router;
     app.component('task-center', Views.taskCenter);
     app.component('top-tabs', Views.topTabs);
+    app.component('configs-page', Views.configs);
     app.component('ds-icon', dsIcon);
     Tasks.ensure();
     app.use(ElementPlus, { locale: I18N.isEn() ? window.ElementPlusLocaleEn : window.ElementPlusLocaleZhCn });

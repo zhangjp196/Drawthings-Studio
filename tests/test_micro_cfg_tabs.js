@@ -59,9 +59,10 @@ test('新工作台模板可编译，含新建/管理/对话/作品/设置入口'
   }
   // 新工作台不再依赖旧 .page/.mc-tabs 页面外壳
   assert.ok(!tpl.includes('mc-page') && !tpl.includes('el-tabs'), '不应复用旧 micro 页面外壳');
-  // 全局设置：与原来一样，进入原「配置管理」页（LLM 配置 / DrawThings 配置 / 数据维护）
+  // 全局设置：复用原「配置管理」内容，但以覆盖层打开不换页面（不 router.push）
   assert.ok(!tpl.includes('<studio-sheet'), '全局设置不再用简化面板替换原设置页');
-  assert.ok(source.includes("router.push('/configs')"), '全局设置应进入原配置管理页');
+  assert.ok(source.includes("st-open-settings"), '全局设置应通过覆盖层事件打开配置管理（不跳页面）');
+  assert.ok(!source.includes("router.push('/configs')"), '全局设置不应再跳 /configs 页面');
   assert.ok(tpl.includes("T('全局设置', 'Global settings')"), '缺全局设置入口');
 });
 
