@@ -766,3 +766,158 @@ html.dark {
 .st-mtop > .st-mtop-main { padding: 0 0 0 8px; }
 .st-mtop > .st-btn { margin-left: 8px; }
 .st-mtop > .st-btn:last-child { margin-right: 12px; }
+
+/* ===== 01 轮：Element Plus 弹层（dialog / form / tab / button）全面 iOS 化 ===== */
+/* 关键：EP 的 .el-dialog__header.show-close 等规则优先级 (0,2,0)，必须同或更高，且后置加载。 */
+html:root { --el-dialog-padding-primary: 22px; }
+.el-dialog {
+  border-radius: 20px !important; border: 1px solid var(--hairline) !important;
+  box-shadow: 0 32px 80px -24px rgba(0, 0, 0, .5) !important;
+  background: var(--bg) !important;
+  padding: 0 !important;
+}
+html.dark .el-dialog { background: #1c1c1e !important; }
+.el-dialog__header {
+  padding: 18px 22px 10px !important; margin: 0 0 4px !important;
+  border-bottom: 1px solid var(--hairline);
+}
+.el-dialog__header.show-close { padding-right: 52px !important; }
+.el-dialog__title {
+  font-size: 16px !important; font-weight: 700 !important; letter-spacing: -.01em;
+  color: var(--ink); line-height: 1.25 !important;
+}
+.el-dialog__headerbtn {
+  top: 12px !important; right: 14px !important; width: 32px !important; height: 32px !important;
+  border-radius: 999px !important; display: grid; place-items: center;
+  background: var(--seg); transition: background .18s var(--ease);
+}
+.el-dialog__headerbtn:hover { background: var(--line2); }
+.el-dialog__headerbtn .el-dialog__close { color: var(--ink2) !important; font-size: 15px !important; }
+.el-dialog__body {
+  padding: 14px 22px 6px !important; color: var(--ink); font-size: 13.5px;
+}
+.el-dialog__footer {
+  padding: 10px 22px 18px !important; border-top: 1px solid var(--hairline); text-align: right;
+}
+/* 弹层里 EP 表单：标签 iOS 灰、间距舒服、控件系统灰底 */
+.el-dialog .el-form-item { margin-bottom: 16px !important; }
+.el-dialog .el-form-item__label { font-size: 12px !important; font-weight: 600 !important; color: var(--ink2) !important; margin-bottom: 5px !important; line-height: 1.3 !important; padding: 0 !important; }
+.el-dialog .el-form-item__error { padding-top: 4px; font-size: 12px; }
+.el-dialog .el-input__wrapper, .el-dialog .el-textarea__inner, .el-dialog .el-select__wrapper {
+  border-radius: 12px !important; background: var(--sf2) !important; box-shadow: 0 0 0 1px var(--hairline) inset !important;
+  min-height: 40px !important; padding: 0 12px !important; font-size: 13.5px;
+}
+.el-dialog .el-input__wrapper:hover { box-shadow: 0 0 0 1px var(--line2) inset !important; }
+.el-dialog .el-input__wrapper.is-focus, .el-dialog .el-textarea__inner:focus, .el-dialog .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1.5px var(--acc) inset, 0 0 0 4px color-mix(in srgb, var(--acc) 18%, transparent) !important;
+}
+.el-dialog .el-textarea__inner { padding: 10px 12px !important; }
+.el-dialog .el-input__inner { color: var(--ink) !important; font-size: 13.5px; }
+.el-dialog .hint { font-size: 11.5px; color: var(--ink3); margin-top: 4px; line-height: 1.4; }
+/* 弹层内 tabs：iOS 分段胶囊 */
+.el-dialog .el-tabs__header { margin: 0 0 16px !important; }
+.el-dialog .el-tabs__nav-wrap::after { display: none !important; }
+.el-dialog .el-tabs__active-bar { display: none !important; }
+.el-dialog .el-tabs__nav { background: var(--seg); border-radius: 999px !important; padding: 3px !important; gap: 2px; border: none !important; }
+.el-dialog .el-tabs__item {
+  height: 30px !important; line-height: 30px !important; padding: 0 16px !important;
+  border-radius: 999px !important; font-size: 12.5px; font-weight: 500; color: var(--seg-ink) !important;
+  border: none !important; transition: background .18s var(--ease), color .18s var(--ease) !important;
+}
+.el-dialog .el-tabs__item.is-active {
+  background: var(--seg-on) !important; color: var(--ink) !important; font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .12) !important;
+}
+.el-dialog .el-tabs__item:hover { color: var(--ink) !important; }
+/* 弹层内按钮：胶囊 + 系统蓝主色 */
+.el-dialog .el-button {
+  border-radius: 999px !important; height: 36px; padding: 0 18px; font-weight: 600; font-size: 13px;
+  border-color: var(--hairline); background: var(--seg); color: var(--ink);
+}
+.el-dialog .el-button:hover { background: var(--line2); color: var(--ink); border-color: transparent; transform: none; }
+.el-dialog .el-button--primary {
+  background: var(--acc) !important; border-color: var(--acc) !important; color: #fff !important;
+  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--acc) 60%, transparent) !important;
+}
+.el-dialog .el-button--primary:hover { filter: brightness(1.08); }
+.el-dialog .el-button + .el-button { margin-left: 8px; }
+/* 弹层遮罩：磨砂 */
+.el-overlay { background: rgba(0, 0, 0, .42) !important; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+/* 其它 EP 弹出来的按钮（MessageBox 等）也走系统色 */
+.el-message-box { border-radius: 20px !important; background: var(--bg) !important; border: 1px solid var(--hairline) !important; padding: 18px 20px; }
+.el-message-box__title { font-weight: 700; font-size: 15px; }
+.el-message-box__btns .el-button--primary { background: var(--acc) !important; border-color: var(--acc) !important; border-radius: 999px !important; }
+/* 标签页 / 折叠面板在弹层里 */
+.el-dialog .el-alert, .el-dialog .el-collapse-item__header { font-size: 13px; }
+.el-dialog .el-collapse-item__content { font-size: 13px; padding-bottom: 0; }
+
+/* ===== 01 轮：旧外壳 / 非 studio 页面也统一 iOS 视觉（:root 层覆盖） ===== */
+:root {
+  --bg: #f2f2f7; --bg-2: #e9e9ef; --surface: rgba(255, 255, 255, .86);
+  --surface-2: rgba(120, 120, 128, .12); --surface-hover: rgba(120, 120, 128, .16); --panel: #ffffff;
+  --line: rgba(60, 60, 67, .14); --line-strong: rgba(60, 60, 67, .24); --line-soft: rgba(60, 60, 67, .08);
+  --ink: #1c1c1e; --ink-2: rgba(60, 60, 67, .82); --muted: rgba(60, 60, 67, .6); --faint: rgba(60, 60, 67, .4);
+  --brand: #007aff; --brand-2: #3395ff; --brand-ink: #0062cc; --brand-soft: rgba(0, 122, 255, .12); --brand-ring: rgba(0, 122, 255, .2);
+  --teal: #30b0a0; --violet: #5e5ce6; --ok: #34c759; --warn: #ff9500; --err: #ff3b30;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .05); --shadow-2: 0 10px 28px -12px rgba(0, 0, 0, .18); --shadow-3: 0 24px 60px -24px rgba(0, 0, 0, .35);
+  --r-xs: 8px; --r-sm: 12px; --r-md: 16px; --r-lg: 20px; --r-xl: 24px;
+  --el-color-primary: #007aff; --el-color-primary-light-3: #3395ff; --el-color-primary-light-5: #66aeff;
+  --el-color-primary-light-7: #99c7ff; --el-color-primary-light-8: #b3d5ff; --el-color-primary-light-9: #e5efff; --el-color-primary-dark-2: #0062cc;
+  --el-bg-color: #ffffff; --el-bg-color-page: #f2f2f7; --el-fill-color-blank: #ffffff;
+  --el-fill-color-light: rgba(120, 120, 128, .12); --el-border-color: rgba(60, 60, 67, .2); --el-border-color-light: rgba(60, 60, 67, .14); --el-border-color-lighter: rgba(60, 60, 67, .08);
+  --el-text-color-primary: #1c1c1e; --el-text-color-regular: rgba(60, 60, 67, .82); --el-text-color-secondary: rgba(60, 60, 67, .6); --el-text-color-placeholder: rgba(60, 60, 67, .4);
+  --el-border-radius-base: 12px;
+}
+html.dark {
+  --bg: #000000; --bg-2: #0b0b0d; --surface: rgba(28, 28, 30, .82); --surface-2: rgba(120, 120, 128, .22); --surface-hover: rgba(120, 120, 128, .3); --panel: #1c1c1e;
+  --line: rgba(255, 255, 255, .1); --line-strong: rgba(255, 255, 255, .2); --line-soft: rgba(255, 255, 255, .06);
+  --ink: #f5f5f7; --ink-2: rgba(235, 235, 245, .82); --muted: rgba(235, 235, 245, .6); --faint: rgba(235, 235, 245, .38);
+  --brand: #0a84ff; --brand-2: #3395ff; --brand-ink: #66b0ff; --brand-soft: rgba(10, 132, 255, .18); --brand-ring: rgba(10, 132, 255, .24);
+  --ok: #30d158; --warn: #ff9f0a; --err: #ff453a;
+  --butt: #1c1c1e; --tertiary: rgba(28, 28, 30, .75);
+  --el-color-primary: #0a84ff; --el-color-primary-light-3: #3395ff; --el-color-primary-light-5: #66aeff;
+  --el-color-primary-light-7: #99c7ff; --el-color-primary-light-8: #b3d5ff; --el-color-primary-light-9: #e5efff; --el-color-primary-dark-2: #0062cc;
+  --el-bg-color: #1c1c1e; --el-bg-color-page: #000000; --el-fill-color-blank: #1c1c1e;
+  --el-fill-color-light: rgba(120, 120, 128, .2); --el-border-color: rgba(255, 255, 255, .18); --el-border-color-light: rgba(255, 255, 255, .1); --el-border-color-lighter: rgba(255, 255, 255, .06);
+  --el-text-color-primary: #f5f5f7; --el-text-color-regular: rgba(235, 235, 245, .82); --el-text-color-secondary: rgba(235, 235, 245, .6); --el-text-color-placeholder: rgba(235, 235, 245, .38);
+}
+/* 旧外壳框架：侧栏 / 顶栏 / 状态栏改为玻璃拟态 */
+.ds-shell { background: var(--bg); color: var(--ink); }
+.ds-sidebar { background: rgba(255, 255, 255, .7); backdrop-filter: blur(24px) saturate(150%); -webkit-backdrop-filter: blur(24px) saturate(150%); border-right: 1px solid var(--line); }
+html.dark .ds-sidebar { background: rgba(20, 20, 22, .72); }
+.ds-topbar { background: rgba(255, 255, 255, .72); backdrop-filter: blur(24px) saturate(150%); -webkit-backdrop-filter: blur(24px) saturate(150%); border-bottom: 1px solid var(--line); }
+html.dark .ds-topbar { background: rgba(20, 20, 22, .72); }
+.ds-statusbar { background: rgba(255, 255, 255, .6); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--line); color: var(--muted); }
+html.dark .ds-statusbar { background: rgba(20, 20, 22, .6); }
+.ds-nav-item { border-radius: 999px; font-weight: 500; }
+.ds-nav-item:hover { background: var(--surface-hover); }
+.ds-nav-item.active { background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
+.ds-brand-mark { border-radius: 9px; }
+.ds-backbtn { border-radius: 999px; }
+.ds-cmd { border-radius: 999px; }
+/* EP 基础控件在旧页也走 iOS */
+.el-button { border-radius: 999px; font-weight: 600; }
+.el-button--primary { background: var(--el-color-primary); border-color: var(--el-color-primary); box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--el-color-primary) 60%, transparent); }
+.el-button--primary:hover, .el-button--primary.is-hover { background: var(--el-color-primary); border-color: var(--el-color-primary); filter: brightness(1.08); transform: none; }
+.el-button:not(.is-disabled):not(.is-text):not(.is-link):not(.el-button--primary):hover { transform: none; border-color: var(--line-strong); background: var(--surface-hover); }
+.el-input__wrapper, .el-select__wrapper, .el-textarea__inner { border-radius: 12px; background: var(--surface-2); box-shadow: 0 0 0 1px var(--line) inset; }
+.el-input__wrapper.is-focus, .el-select__wrapper.is-focused, .el-textarea__inner:focus { box-shadow: 0 0 0 1.5px var(--brand) inset, 0 0 0 4px var(--brand-ring); }
+.el-tag { border-radius: 999px; }
+.el-card { border-radius: 18px; border: 1px solid var(--line); }
+.el-tabs__active-bar { background: var(--brand); }
+.el-switch.is-checked .el-switch__core { background: var(--brand); border-color: var(--brand); }
+.el-checkbox__input.is-checked .el-checkbox__inner { background: var(--brand); border-color: var(--brand); }
+.el-slider__bar, .el-progress-bar__inner { background: var(--brand); }
+.el-pager li.is-active { background: var(--brand); }
+.el-tabs__item.is-active { color: var(--brand-ink); }
+.el-tabs__item:hover { color: var(--brand-ink); }
+/* 旧页面卡片（首页 / 项目列表）：更 iOS */
+.ds-content { background: transparent; }
+.wb-card, .proj-card, .new-card, .cfg-card, .card, .rail-sec, .empty-state {
+  border-radius: 18px !important; border: 1px solid var(--line) !important; background: var(--surface) !important;
+}
+.wb-card:hover, .proj-card:hover { box-shadow: var(--shadow-2); transform: translateY(-1px); }
+.wb-title, .proj-title { letter-spacing: -.01em; }
+.wb-action, .proj-action { border-radius: 999px !important; }
+/* 旧页面按钮 / chips */
+.wb-action, .ch-btn, .cfg-btn { border-radius: 999px; }
