@@ -1457,3 +1457,219 @@ html.dark .st-app .st-pill.st-run { color: #0a1020; }
 .st-ovl-x:focus-visible { outline: 2px solid color-mix(in srgb, var(--brand) 55%, transparent) !important; outline-offset: 2px; }
 /* 覆盖层内 el-select 等控件圆角/聚焦沿用 Vision */
 .st-ovl-panel .el-select__wrapper { border-radius: 12px !important; }
+
+/* ============================================================================
+   TECH PANEL · 右侧结构面板（studio-sheet）科技风重设计
+   - 深色 HUD：黑玻璃 + 细网格 + 边角刻度；浅色保留清透玻璃
+   - 顶部 header 加「状态点 + 模式标签 + mono 元信息」
+   - 字段 label 用 mono 大写字距；输入区外发光；按钮描边发光
+   - 统计/版本/设定条目用带刻度的科技卡
+   ========================================================================== */
+.st-sheet {
+  width: 392px !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .5) 0, rgba(255, 255, 255, 0) 120px),
+    var(--glass) !important;
+  backdrop-filter: blur(32px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(180%) !important;
+  border-left: 1px solid var(--hairline) !important;
+  box-shadow: -18px 0 48px -28px color-mix(in srgb, var(--brand) 24%, rgba(0, 0, 0, .55)) !important;
+  isolation: isolate;
+}
+.st-sheet::before {
+  /* HUD 网格底纹（极淡，贴合面板） */
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--brand) 16%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--brand) 16%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  opacity: .12;
+  mask-image: linear-gradient(to bottom, #000 0, transparent 60%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, transparent 60%);
+}
+.st-sheet > * { position: relative; z-index: 1; }
+
+/* header：状态灯 + 标题 + HUD 细线 */
+.st-sheet .st-hd {
+  position: relative; display: flex; align-items: center; gap: 9px;
+  padding: 14px 16px 12px !important;
+  border-bottom: 1px solid var(--hairline) !important;
+  font-size: 13.5px !important; font-weight: 700 !important;
+  letter-spacing: .01em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 8%, transparent), transparent);
+}
+.st-sheet .st-hd::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; flex: none;
+  background: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent), 0 0 12px var(--brand);
+  animation: st-hd-pulse 2.4s ease-in-out infinite;
+}
+.st-sheet .st-hd::after {
+  /* 底部发光扫描线 */
+  content: ''; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brand) 75%, transparent), transparent);
+  opacity: .7; pointer-events: none;
+}
+@keyframes st-hd-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.st-sheet .st-hd .st-ib { width: 28px; height: 28px; border-radius: 9px; border: 1px solid var(--hairline); background: var(--surface-2); }
+.st-sheet .st-hd .st-ib:hover { color: var(--brand-ink); border-color: color-mix(in srgb, var(--brand) 45%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 12%, transparent); }
+
+/* body 清爽滚动 + 细滚动条 */
+.st-sheet .st-bd { padding: 14px 16px 20px !important; scrollbar-width: thin; }
+.st-sheet .st-bd::-webkit-scrollbar { width: 6px; }
+.st-sheet .st-bd::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--brand) 30%, transparent); border-radius: 99px; border: 0; }
+
+/* 字段 label：科技 mono 大写小标 */
+.st-sheet label {
+  display: block !important; font-size: 10.5px !important; font-weight: 700 !important;
+  letter-spacing: .12em !important; text-transform: uppercase;
+  color: color-mix(in srgb, var(--brand-ink) 78%, var(--ink3)) !important;
+  margin: 12px 0 5px !important;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.st-sheet label::before { content: '▸ '; opacity: .55; }
+/* 输入：内凹玻璃 + 聚焦外发光 */
+.st-sheet input, .st-sheet textarea, .st-sheet select {
+  width: 100%; padding: 9px 11px !important; font-size: 13px;
+  border-radius: 11px !important; border: 1px solid var(--hairline) !important;
+  background: color-mix(in srgb, var(--surface-2) 82%, transparent) !important;
+  transition: border-color .18s var(--ios-ease), box-shadow .18s var(--ios-ease), background .18s var(--ios-ease);
+}
+.st-sheet input:focus, .st-sheet textarea:focus, .st-sheet select:focus {
+  outline: none !important;
+  border-color: color-mix(in srgb, var(--brand) 66%, transparent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent), 0 0 18px -2px color-mix(in srgb, var(--brand) 35%, transparent) !important;
+  background: color-mix(in srgb, var(--surface) 90%, transparent) !important;
+}
+.st-sheet textarea { line-height: 1.9 !important; min-height: 170px; }
+.st-sheet textarea.st-ind { text-indent: 2em; }
+
+/* 字数统计条：四个 mono 数据格 */
+.st-wstats {
+  display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 4px !important; align-items: stretch;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent) !important;
+  border: 1px solid var(--hairline) !important; border-radius: 12px !important;
+  padding: 7px 8px !important; margin-bottom: 12px !important;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px !important;
+  color: var(--ink3) !important; text-align: center;
+}
+.st-wstats > span { display: flex; flex-direction: column; gap: 1px; line-height: 1.25; border-right: 1px dashed var(--hairline); }
+.st-wstats > span:last-child { border-right: 0; }
+.st-wstats b { font-size: 13px; color: var(--ink); font-weight: 700; letter-spacing: -.01em; }
+
+/* 排版工具条：胶囊 + 激活发光 */
+.st-wbar { gap: 5px !important; margin: 10px 0 6px !important; }
+.st-wsel {
+  padding: 4px 10px !important; border-radius: 999px !important;
+  border: 1px solid var(--hairline) !important; background: transparent !important;
+  font-size: 11px !important; font-weight: 600; color: var(--ink2);
+  transition: color .16s var(--ios-ease), border-color .16s var(--ios-ease), background .16s var(--ios-ease), box-shadow .16s var(--ios-ease);
+}
+.st-wsel:hover { color: var(--ink); border-color: color-mix(in srgb, var(--brand) 40%, var(--hairline)) !important; }
+.st-wsel.st-on {
+  color: var(--brand-ink) !important; border-color: color-mix(in srgb, var(--brand) 60%, transparent) !important;
+  background: color-mix(in srgb, var(--brand) 14%, transparent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 10%, transparent), 0 0 14px -4px color-mix(in srgb, var(--brand) 55%, transparent);
+}
+.st-wbar select { border-radius: 999px !important; padding: 4px 10px !important; font-size: 11px !important; }
+.st-wbar .st-tgt { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px; letter-spacing: .04em; }
+.st-wbar .st-tgt input { width: 62px; border-radius: 999px !important; padding: 4px 9px !important; font-size: 11px !important; text-align: center; }
+
+/* 目标进度条 → 科技感能量条（渐变 + 发光末端） */
+.st-tbar { height: 5px !important; border-radius: 99px; background: color-mix(in srgb, var(--surface-2) 90%, transparent) !important; margin: 4px 0 10px; }
+.st-tbar i { background: linear-gradient(90deg, var(--brand), var(--brand-2)) !important; box-shadow: 0 0 10px color-mix(in srgb, var(--brand) 65%, transparent); }
+
+/* 动作区按钮：科技描边胶囊，primary 为渐变发光 */
+.st-acts { gap: 6px !important; margin-top: 12px !important; }
+.st-acts button, .st-sheet .st-acts button {
+  border-radius: 999px !important; border: 1px solid var(--hairline) !important;
+  background: color-mix(in srgb, var(--surface-2) 62%, transparent) !important;
+  color: var(--ink2) !important; font-size: 12px !important; font-weight: 600;
+  padding: 7px 13px !important;
+  transition: color .16s var(--ios-ease), border-color .16s var(--ios-ease), box-shadow .16s var(--ios-ease), background .16s var(--ios-ease);
+}
+.st-acts button:hover, .st-sheet .st-acts button:hover {
+  color: var(--brand-ink) !important; border-color: color-mix(in srgb, var(--brand) 55%, transparent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 10%, transparent), 0 0 16px -4px color-mix(in srgb, var(--brand) 45%, transparent);
+  background: color-mix(in srgb, var(--brand) 8%, transparent) !important;
+}
+.st-acts button.st-pri, .st-sheet .st-acts button.st-pri, .st-sheet .st-acts .st-btn.st-pri {
+  background: linear-gradient(135deg, var(--brand), var(--brand-2)) !important;
+  border-color: transparent !important; color: #fff !important;
+  box-shadow: 0 4px 16px -6px color-mix(in srgb, var(--brand) 75%, transparent) !important;
+}
+html.dark .st-sheet .st-acts button.st-pri, html.dark .st-sheet .st-acts .st-btn.st-pri { color: #08101f !important; }
+.st-acts .st-danger, .st-acts button.danger { color: var(--err) !important; border-color: color-mix(in srgb, var(--err) 40%, var(--hairline)) !important; background: color-mix(in srgb, var(--err) 8%, transparent) !important; }
+
+/* 版本条 / 评审 / 提示 / 差异：玻璃卡 + mono 元信息 */
+.st-rev, .st-tmr, .st-diffbox {
+  background: color-mix(in srgb, var(--surface-2) 66%, transparent) !important;
+  border: 1px solid var(--hairline) !important; border-radius: 13px !important;
+  font-size: 12px !important;
+}
+.st-rev .st-bar, .st-lrow .st-bar, .st-rev .st-bar i, .st-lrow .st-bar i { background-image: linear-gradient(90deg, var(--brand), var(--brand-2)) !important; }
+.st-rev b, .st-rev .st-t, .st-vrow .st-t, .st-lrow .st-t { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; letter-spacing: .02em; }
+.st-vrow { border-bottom: 1px dashed var(--hairline) !important; }
+.st-notes { border-top: 1px dashed var(--hairline) !important; }
+.st-note { border-left: 2px solid color-mix(in srgb, var(--brand) 40%, transparent) !important; padding: 3px 9px !important; background: color-mix(in srgb, var(--surface-2) 40%, transparent); border-radius: 0 8px 8px 0; }
+.st-note.st-me { border-left-color: var(--brand) !important; }
+.st-diffbox mark { background: color-mix(in srgb, var(--brand) 20%, transparent) !important; color: var(--brand-ink) !important; border-radius: 4px; padding: 0 3px; }
+.st-tmr { border-left: 3px solid var(--warn) !important; }
+
+/* 设置 / 设定集分组卡 */
+.st-setsec {
+  border-radius: 14px !important; border: 1px solid var(--hairline) !important;
+  background: color-mix(in srgb, var(--surface-2) 52%, transparent) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset !important;
+  padding: 11px 12px 12px !important; margin-bottom: 10px !important;
+}
+.st-setsec > span {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px !important;
+  letter-spacing: .14em !important; text-transform: uppercase;
+  color: var(--brand-ink) !important; display: flex; align-items: center; gap: 6px;
+}
+.st-setsec > span::before { content: '◇'; font-size: 9px; opacity: .75; }
+
+/* 导出预览：代码窗 */
+pre.st-prev {
+  background: color-mix(in srgb, #060a14 6%, var(--surface-2)) !important;
+  border: 1px solid var(--hairline) !important; border-radius: 12px !important;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace !important;
+  font-size: 11.5px !important; line-height: 1.7 !important; padding: 12px 13px !important;
+}
+
+/* 面板底部输入条 */
+.st-sheet .st-in { padding: 10px 14px !important; border-top: 1px solid var(--hairline) !important; background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.st-sheet .st-in button { border-radius: 999px !important; background: linear-gradient(135deg, var(--brand), var(--brand-2)) !important; color: #fff !important; box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--brand) 70%, transparent) !important; }
+html.dark .st-sheet .st-in button { color: #08101f !important; }
+
+/* 深色专属：更黑更 HUD */
+html.dark .st-sheet {
+  background:
+    linear-gradient(180deg, rgba(91, 125, 255, .08), transparent 140px),
+    rgba(8, 10, 18, .78) !important;
+  border-left-color: color-mix(in srgb, #8fa8ff 20%, transparent) !important;
+}
+html.dark .st-sheet::before { opacity: .2; background-image:
+  linear-gradient(to right, rgba(120, 150, 255, .34) 1px, transparent 1px),
+  linear-gradient(to bottom, rgba(120, 150, 255, .34) 1px, transparent 1px); }
+html.dark .st-wstats, html.dark .st-setsec, html.dark .st-rev, html.dark .st-diffbox, html.dark pre.st-prev {
+  background: rgba(14, 18, 32, .72) !important; border-color: rgba(140, 160, 230, .16) !important;
+}
+html.dark .st-sheet input, html.dark .st-sheet textarea, html.dark .st-sheet select {
+  background: rgba(16, 20, 36, .85) !important; color: var(--ink) !important; border-color: rgba(140, 160, 230, .16) !important;
+}
+html.dark .st-sheet label { color: color-mix(in srgb, #9fb6ff 75%, #8e9bbd) !important; }
+
+/* Tech Panel：标题栏模式徽标（由 data-mode 属性生成中文/英文标签） + 刻度角标 */
+.st-sheet .st-hd { min-height: 46px; }
+.st-sheet .st-hd::after { content: ''; }
+.st-sheet { position: relative; }
+.st-sheet::after {
+  /* 右上角 HUD 角标（L 形刻度） */
+  content: ''; position: absolute; top: 8px; right: 10px; width: 14px; height: 14px;
+  border-top: 2px solid color-mix(in srgb, var(--brand) 60%, transparent);
+  border-right: 2px solid color-mix(in srgb, var(--brand) 60%, transparent);
+  border-radius: 0 4px 0 0; pointer-events: none; opacity: .8; z-index: 2;
+}
+.st-sheet .st-hd { padding-right: 40px !important; }
+.st-sheet .st-hd .st-ib { position: relative; z-index: 3; }
