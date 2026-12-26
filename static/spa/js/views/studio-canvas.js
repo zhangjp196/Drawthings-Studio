@@ -285,15 +285,16 @@
         }
       }
 
-      // 生成进度就地刷新节点数据
+      // 生成进度就地刷新节点数据（浅监听）：StUI.state.gen 每个键都可能更新，
+      // gen 对象只有一层键值，watch 回调在值变化时触发，避免 deep 遍历所有节点数据。
       watch(() => StUI.state.gen, () => {
         if (!vf || !vf.getNodes) return;
         vf.getNodes.value.forEach((n) => {
           if (n.type !== 'chapter') return;
           const pct = StUI.state.gen[n.id] != null ? StUI.state.gen[n.id] : null;
-          if (n.data) n.data.gen = pct;
+          if (n.data && n.data.gen !== pct) n.data.gen = pct;
         });
-      }, { deep: true });
+      });
 
       watch(key, () => {
         const v = viewports.get(key.value);

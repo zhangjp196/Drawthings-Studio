@@ -48,3 +48,40 @@ def test_events_since_replays_history_after_reconnect():
     assert len(replay) >= before  # 缓存含刚发布的事件（seq 递增）
     ids = [int(m["id"]) for m in replay]
     assert ids == sorted(ids)  # 按序号升序补发
+
+
+def test_events_since_is_a_bounded_ring_and_stays_ordered():
+    """历史窗口有界（2000）：超出后旧事件被裁剪，补发仍按序号升序且不重复。"""
+    tm.clear_history()
+    try:
+        for i in range(tm._EVENT_HISTORY_MAX + 50):
+            tm.publish("job-ring", E.PROGRESS, {"current": i})
+        replay = tm.events_since(0)
+        assert len(replay) == tm._EVENT_HISTORY_MAX
+        ids = [int(m["id"]) for m in replay]
+        assert ids == sorted(ids) and len(set(ids)) == len(ids)
+        # 从中间序号补发：只回传更大的
+        mid = ids[len(ids) // 2]
+        tail = tm.events_since(mid)
+        assert tail and all(int(m["id"]) > mid for m in tail)
+        assert tm.events_since(ids[-1]) == []
+    finally:
+        tm.clear_history()
+
+
+def test_slow_subscriber_drops_oldest_and_keeps_latest_job_snapshot():
+    """慢连接：队列满时丢最旧的一条，不丢最新 job 快照（前端靠它收尾）。"""
+    q = tm.subscribe()
+    try:
+        for i in range(tm._QUEUE_MAX + 5):
+            tm.publish("job-slow", E.TOKEN, {"text": str(i)})
+        tm.publish_job({"id": "job-slow", "status": "done"})
+        assert q.qsize() == tm._QUEUE_MAX
+        assert getattr(q, "_tm_dropped", 0) >= 5
+        # 队列末尾必须是最新 job 快照
+        last = None
+        while not q.empty():
+            last = q.get_nowait()
+        assert last["type"] == "job" and last["job"]["status"] == "done"
+    finally:
+        tm.unsubscribe(q)

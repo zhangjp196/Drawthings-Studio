@@ -53,3 +53,26 @@ test('reconnect callback refreshes snapshots and notifies pages', async () => {
   c.openHandler(); // 重连
   assert.equal(events, 1);
 });
+
+test('upsert no-ops identical snapshots (avoid Vue re-render churn during SSE repeats)', async () => {
+  const c = runtime();
+  c.Tasks.ensure();
+  await new Promise((r) => setTimeout(r, 0)); // settle 首次 refresh
+  let gets = 0;
+  c.API.get = async () => { gets++; return { jobs: [{ id: 'j2', status: 'done', kind: 'chapters', title: '同' }] }; };
+  await c.Tasks.refresh();
+  const first = c.Tasks.store.jobs.j2;
+  await c.Tasks.refresh();
+  assert.equal(gets, 2, 'refresh 仍应真实请求');
+  assert.equal(c.Tasks.store.jobs.j2, first, '相同快照不应替换 store 对象（Vue 不重渲染）');
+});
+
+test('concurrent refresh calls share one request (in-flight dedupe)', async () => {
+  const c = runtime();
+  c.Tasks.ensure();
+  await new Promise((r) => setTimeout(r, 0));
+  let gets = 0;
+  c.API.get = async () => { gets++; await new Promise((r) => setTimeout(r, 10)); return { jobs: [] }; };
+  await Promise.all([c.Tasks.refresh(), c.Tasks.refresh(), c.Tasks.refresh()]);
+  assert.equal(gets, 1, '并发 refresh 只应发一次 /api/tasks');
+});

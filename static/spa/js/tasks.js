@@ -21,8 +21,15 @@ window.Tasks = (function () {
 
   function upsert(job) {
     if (!job || !job.id) return;
-    const isNew = !store.jobs[job.id];
-    const merged = Object.assign({}, store.jobs[job.id] || {}, job);
+    const prev = store.jobs[job.id];
+    const isNew = !prev;
+    const merged = Object.assign({}, prev || {}, job);
+    // 值没变就不写：SSE 快照 / 兜底轮询反复给相同内容时避免 Vue 无谓重渲染
+    if (prev) {
+      let same = true;
+      for (const k in merged) if (merged[k] !== prev[k]) { same = false; break; }
+      if (same && Object.keys(prev).length === Object.keys(merged).length) return;
+    }
     store.jobs[job.id] = merged;
     if (merged.status === 'running') runningIds.add(job.id);
     else if (merged.status) runningIds.delete(job.id);
@@ -132,18 +139,24 @@ window.Tasks = (function () {
     try { await API.post(`/api/tasks/${id}/cancel`, {}); } catch (e) { /* 已结束 */ }
   }
 
+  let refreshing = null;
   async function refresh() {
     ensure();
-    try {
-      const d = await API.get('/api/tasks?limit=50');
-      (d.jobs || []).forEach(upsert);
-      // 断线/丢事件时也靠快照收尾：任务已结束但没收到最终 job 消息，
-      // 不能让页面里的 await Tasks.run(...) 永远挂着。
-      for (const [id, p] of pending) {
-        const snap = store.jobs[id];
-        if (snap && snap.status && snap.status !== 'running') settle(p, snap);
-      }
-    } catch (e) { /* 首屏失败：等 SSE 推送 */ }
+    if (refreshing) return refreshing;
+    refreshing = (async () => {
+      try {
+        const d = await API.get('/api/tasks?limit=50');
+        (d.jobs || []).forEach(upsert);
+        // 断线/丢事件时也靠快照收尾：任务已结束但没收到最终 job 消息，
+        // 不能让页面里的 await Tasks.run(...) 永远挂着。
+        for (const [id, p] of pending) {
+          const snap = store.jobs[id];
+          if (snap && snap.status && snap.status !== 'running') settle(p, snap);
+        }
+      } catch (e) { /* 首屏失败：等 SSE 推送 */ }
+      finally { refreshing = null; }
+    })();
+    return refreshing;
   }
 
   function activeCount() {
@@ -154,19 +167,31 @@ window.Tasks = (function () {
     if (inited) return;
     inited = true;
     let reconnected = false;
+    let firstOpen = true;
     SSE.onMessage(onMessage);
     // 重连后先拉快照，再通知页面刷新（补偿断线期间丢失的事件）
     SSE.onOpen(() => {
       refresh();
-      if (reconnected) {
+      if (!firstOpen) {
         window.dispatchEvent(new CustomEvent('dsh:reconnected'));
       }
+      firstOpen = false;
       reconnected = true;
     });
     SSE.start();
     refresh();
-    // 兜底：断线或仍有未收尾任务时轮询，防止事件丢失导致一直“运行中”
-    setInterval(() => { if (!SSE.connected || pending.size) refresh(); }, 15000);
+    // 兜底：断线或仍有未收尾任务时轮询，防止事件丢失导致一直“运行中”。
+    // 后台标签页不轮询（省电/降噪）；回到前台时立即补一次快照。
+    const doc = (typeof document !== 'undefined') ? document : null;
+    setInterval(() => {
+      if (doc && doc.hidden) return;
+      if (!SSE.connected || pending.size) refresh();
+    }, 15000);
+    if (doc && doc.addEventListener) {
+      doc.addEventListener('visibilitychange', () => {
+        if (!doc.hidden && (!SSE.connected || pending.size)) refresh();
+      });
+    }
   }
 
   return {

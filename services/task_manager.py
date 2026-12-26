@@ -14,6 +14,7 @@ Phase 2 起，长任务（逐章生成/规划/批量评分/单章生成、微创
 """
 
 import asyncio
+import json as _json
 import logging
 from collections import deque
 
@@ -23,10 +24,35 @@ log = logging.getLogger("drawthings.tasks")
 
 _subscribers: set[asyncio.Queue] = set()
 _tasks: dict[str, asyncio.Task] = {}
+# 预编码的 SSE 帧缓存：同一条广播只 json.dumps 一次，多个订阅者共享
+# id → 帧字符串；deque 满时旧帧自然淘汰，内存上限 == 事件历史窗口。
+_frame_cache: dict[int, str] = {}
+
+
+def _frame(msg: dict) -> str:
+    mid = int(msg.get("id", 0))
+    if mid:
+        hit = _frame_cache.get(mid)
+        if hit is not None:
+            return hit
+    payload = _json.dumps(msg, ensure_ascii=False)
+    frame = f"id: {mid}\ndata: {payload}\n\n" if mid else f"data: {payload}\n\n"
+    if mid:
+        _frame_cache[mid] = frame
+        if len(_frame_cache) > _EVENT_HISTORY_MAX * 2:
+            # 只保留最近一段，避免淘汰历史后缓存无界增长
+            for old in sorted(_frame_cache)[: len(_frame_cache) - _EVENT_HISTORY_MAX]:
+                _frame_cache.pop(old, None)
+    return frame
+
+
 # SSE 断线重连补偿：保留最近事件，EventSource 带 Last-Event-ID 回来时可补发。
+# 历史是窄窗口（2000 条），用「序号推进的环形写法」：seq 单调递增，at(i) 取第 i 号。
 _EVENT_HISTORY_MAX = 2000
 _event_seq = 0
 _event_history: deque[dict] = deque(maxlen=_EVENT_HISTORY_MAX)
+# 每个订阅者队列上限（每个 SSE 连接一个，慢连接丢弃最旧）
+_QUEUE_MAX = 2000
 
 
 def spawn(job_id: str, coro) -> asyncio.Task:
@@ -59,7 +85,8 @@ def active_ids() -> list[str]:
 
 def subscribe() -> asyncio.Queue:
     """注册一个事件队列（每个 SSE 连接一个）。"""
-    q: asyncio.Queue = asyncio.Queue(maxsize=5000)
+    q: asyncio.Queue = asyncio.Queue(maxsize=_QUEUE_MAX)
+    q._tm_dropped = 0  # 本条连接被丢弃的最旧事件数（诊断/重连补偿）
     _subscribers.add(q)
     return q
 
@@ -73,6 +100,7 @@ def _broadcast(msg: dict) -> None:
     _event_seq += 1
     msg = {**msg, "id": str(_event_seq)}
     _event_history.append(msg)
+    _frame(dict(msg))  # 预热缓存：首个订阅者省一次 json.dumps
     for q in tuple(_subscribers):
         try:
             q.put_nowait(msg)
@@ -81,6 +109,7 @@ def _broadcast(msg: dict) -> None:
             # 否则任务结束快照也可能丢，前端会一直显示「运行中」。
             try:
                 q.get_nowait()
+                q._tm_dropped = getattr(q, "_tm_dropped", 0) + 1
             except asyncio.QueueEmpty:
                 pass
             try:
@@ -101,8 +130,34 @@ def publish_job(snapshot: dict | None) -> None:
 
 
 def events_since(last_id: int) -> list[dict]:
-    """返回 seq > last_id 的缓存事件（用于 SSE 重连补发）。"""
-    return [msg for msg in _event_history if int(msg.get("id", 0)) > last_id]
+    """返回 seq > last_id 的缓存事件（用于 SSE 重连补发）。
+
+    历史是有界 deque，最多 2000 条；这里倒序收集后反转，避免整段拷贝。
+    如果客户端 last_id 早于窗口起点（被裁剪），返回全部窗口内容。
+    """
+    out: list[dict] = []
+    for msg in reversed(_event_history):
+        if int(msg.get("id", 0)) <= last_id:
+            break
+        out.append(msg)
+    out.reverse()
+    return out
+
+
+def last_event_id() -> int:
+    return _event_seq
+
+
+def event_history_len() -> int:
+    return len(_event_history)
+
+
+def clear_history() -> None:
+    """测试用：清空历史与序号，避免跨用例污染。"""
+    global _event_seq
+    _event_history.clear()
+    _frame_cache.clear()
+    _event_seq = 0
 
 
 async def shutdown() -> None:
@@ -114,6 +169,8 @@ async def shutdown() -> None:
         await asyncio.gather(*tasks, return_exceptions=True)
     _tasks.clear()
     _subscribers.clear()
+    _event_history.clear()
+    _frame_cache.clear()
 
 
 class EventSink:
@@ -147,7 +204,10 @@ class EventSink:
 __all__ = [
     "EventSink",
     "active_ids",
+    "clear_history",
+    "event_history_len",
     "events_since",
+    "last_event_id",
     "publish",
     "publish_job",
     "running",

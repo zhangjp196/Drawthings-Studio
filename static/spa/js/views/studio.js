@@ -69,14 +69,15 @@ Views.studio = {
     const dlg = ref(null);
 
     // 顶部 tab 切线：漫画 / 视频 / 小说
+    // navLine / sel 都是一层对象（id, line），浅监听足够；去掉 deep 避免每次切线深遍历
     watch(() => StUI.state.navLine, (v) => {
       if (v && v.line && v.line !== sel.value.line) {
         sel.value = { line: v.line, id: '' };
         writeSel();
         detail.value = null;
       }
-    }, { deep: true });
-    watch(sel, (v) => { StUI.state.curLine = v.line; }, { immediate: true, deep: true });
+    });
+    watch(() => sel.value && sel.value.line, (line) => { if (line) StUI.state.curLine = line; }, { immediate: true });
 
     function readSel() {
       try {

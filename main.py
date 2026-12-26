@@ -585,20 +585,41 @@ async def sse_events(request: Request):
         try:
             yield "retry: 2000\n\n"
             # 先补发断线期间缓存的事件；订阅已建立，补发期间的新事件仍在 queue 里。
-            for msg in task_manager.events_since(last_id):
+            # 历史是 2000 条环形窗口：客户端落后超过窗口时只补窗口内的事件（最新优先），
+            # 前端靠大序号 lastSeen 就能知道序号不连续；随后仍会刷新 /api/tasks 拉快照。
+            replay = task_manager.events_since(last_id)
+            for msg in replay:
                 sent = max(sent, int(msg["id"]))
                 yield f"id: {msg['id']}\ndata: {json.dumps(msg, ensure_ascii=False)}\n\n"
+            # 补发期间有新事件进 queue；先看完再进入等待。
+            while True:
+                try:
+                    msg = queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    break
+                event_id = int(msg.get("id", 0))
+                if event_id and event_id <= sent:
+                    continue
+                if event_id:
+                    sent = event_id
+                yield (
+                    f"id: {event_id}\ndata: {json.dumps(msg, ensure_ascii=False)}\n\n"
+                    if event_id
+                    else f"data: {json.dumps(msg, ensure_ascii=False)}\n\n"
+                )
             while True:
                 if await request.is_disconnected():
                     break
                 try:
                     msg = await asyncio.wait_for(queue.get(), timeout=15)
                 except TimeoutError:
+                    if await request.is_disconnected():
+                        break
                     yield 'data: {"type":"ping"}\n\n'
                     continue
                 event_id = int(msg.get("id", 0))
                 if event_id and event_id <= sent:
-                    continue  # 补发阶段已经从历史里发过
+                    continue  # 已在历史补发阶段发过
                 if event_id:
                     sent = event_id
                     yield f"id: {event_id}\ndata: {json.dumps(msg, ensure_ascii=False)}\n\n"
@@ -611,7 +632,7 @@ async def sse_events(request: Request):
         stream(),
         media_type="text/event-stream",
         headers={
-            "Cache-Control": "no-cache",
+            "Cache-Control": "no-cache, no-transform",
             "X-Accel-Buffering": "no",
             "Connection": "keep-alive",
         },
