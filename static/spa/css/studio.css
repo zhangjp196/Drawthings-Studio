@@ -735,3 +735,34 @@ html.dark {
 .st-msetfoot .st-btn { padding: 8px 18px; }
 /* 视频/图像设置分区内 work-loras 组件子元素：保持卡内一致 */
 .st-msetcard .wl-label, .st-msetcard .wl-title { font-size: 12px; font-weight: 600; color: var(--ink2); }
+
+/* ===== 顶条双栏（100 轮）：r1 = 全局导航 + 项目信息 + 新建/夜昼；r2 = 视图 + 章节动作 ===== */
+.st-strip {
+  flex-direction: column; align-items: stretch; height: auto; gap: 0;
+  padding: 0; overflow: visible;
+}
+.st-strip-r1, .st-strip-r2 {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px;
+}
+.st-strip-r1 { height: 46px; border-bottom: 1px solid var(--hairline); }
+.st-strip-r2 { height: 40px; }
+.st-strip-r1 .st-proj { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.st-strip-r1 .st-proj .st-ti { max-width: 320px; min-width: 0; }
+.st-strip-r1 .st-proj .st-goal { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.st-strip-r1 .st-proj .st-goal .st-goaltxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-strip-gap { flex: 1 1 auto; }
+.st-strip .st-newbtn { white-space: nowrap; flex: none; }
+.st-strip-r2 .st-vtabs { flex: none; }
+.st-strip-r2 .st-ib { flex: none; }
+.st-strip-r2 .st-pmenu { margin-left: 0; }
+/* 窄屏：r1 隐藏进度文字；r2 保持以动作优先 */
+@media (max-width: 1180px) {
+  .st-strip-r1 .st-proj .st-goaltxt { display: none; }
+  .st-strip-r1 .st-proj .st-bar { width: 72px; }
+}
+/* 微创作顶条同样改为双行布局：mtop 里 top-tabs 独占一行 */
+.st-mtop { flex-wrap: wrap; height: auto; min-height: 46px; padding: 0; row-gap: 0; }
+.st-mtop > .st-topnav { width: 100%; border-bottom: 1px solid var(--hairline); }
+.st-mtop > .st-mtop-main { padding: 0 0 0 8px; }
+.st-mtop > .st-btn { margin-left: 8px; }
+.st-mtop > .st-btn:last-child { margin-right: 12px; }

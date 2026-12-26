@@ -12,56 +12,59 @@ Views.studioStrip = {
   emits: ['new', 'theme', 'add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project'],
   template: `
     <div class="st-strip">
-      <top-tabs />
-      <button v-if="project" type="button" class="st-backbtn" :title="tip.back" @click="$emit('back')">
-        <svg class="ic" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
-      </button>
-      <div class="st-proj">
-        <span class="st-ti" :title="title || 'Drawthings Studio'">{{ title || 'Drawthings Studio' }}</span>
-        <span v-if="kindMark" class="st-kind">{{ kindMark }}</span>
-        <span v-if="project" class="st-goal" :title="goalText">
-          <span class="st-bar"><i :style="{ width: pct + '%' }"></i></span>
-          <span class="st-goaltxt">{{ goalText }}</span>
-        </span>
-      </div>
-      <div class="st-vtabs" role="tablist">
-        <button type="button" class="st-vtab" :class="{ 'st-on': view !== 'preview' }" @click="$emit('view', 'canvas')">
-          <svg class="ic" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 6.5h11M6.5 6.5v6"/></svg>{{ tip.canvas }}
+      <div class="st-strip-r1">
+        <top-tabs />
+        <button v-if="project" type="button" class="st-backbtn" :title="tip.back" @click="$emit('back')">
+          <svg class="ic" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
         </button>
-        <button type="button" class="st-vtab" :class="{ 'st-on': view === 'preview' }" @click="$emit('view', 'preview')">
-          <svg class="ic" viewBox="0 0 16 16"><path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4-6.5-4-6.5-4z"/><circle cx="8" cy="8" r="1.7"/></svg>{{ tip.preview }}
-        </button>
-      </div>
-      <span style="flex:1"></span>
-      <button type="button" class="st-btn" :title="tip.new" @click="$emit('new')">
-        <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>{{ tip.new }}
-      </button>
-      <button type="button" class="st-ib" :title="tip.theme" @click="$emit('theme')">
-        <svg class="ic" viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z"/></svg>
-      </button>
-      <template v-if="project">
-      <button type="button" class="st-ib" :title="tip.addChapter" @click="$emit('add-chapter')">
-        <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>
-      </button>
-      <button type="button" class="st-ib" :title="tip.palette" @click="$emit('palette')">
-        <svg class="ic" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4L14 14"/></svg>
-      </button>
-      <button type="button" class="st-ib" :title="tip.zen" @click="$emit('zen')">
-        <svg class="ic" viewBox="0 0 16 16"><path d="M2.5 12.5l1-3.5 8-8 2.5 2.5-8 8z M2.5 12.5L5 12"/></svg>
-      </button>
-      <button type="button" class="st-btn st-pri st-exportbtn" @click="$emit('export')">
-        <svg class="ic" viewBox="0 0 16 16"><path d="M8 2.5v7M5 6.5l3 3 3-3M2.5 11.5v2h11v-2"/></svg>{{ tip.export }}
-      </button>
-      <details class="st-pmenu">
-        <summary class="st-ib" :title="tip.more" :aria-label="tip.more">
-          <svg class="ic" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12.5" cy="8" r="1"/></svg>
-        </summary>
-        <div class="st-pmenu-pop">
-          <button type="button" class="st-pmenuitem" @click.prevent="$emit('bible'); closeMenu($event)">{{ tip.bible }}</button>
-          <button type="button" class="st-pmenuitem st-danger" @click.prevent="$emit('delete-project'); closeMenu($event)">{{ tip.del }}</button>
+        <div class="st-proj">
+          <span class="st-ti" :title="title || 'Drawthings Studio'">{{ title || 'Drawthings Studio' }}</span>
+          <span v-if="kindMark" class="st-kind">{{ kindMark }}</span>
+          <span v-if="project" class="st-goal" :title="goalText">
+            <span class="st-bar"><i :style="{ width: pct + '%' }"></i></span>
+            <span class="st-goaltxt">{{ goalText }}</span>
+          </span>
         </div>
-      </details>
-      </template>
+        <span class="st-strip-gap"></span>
+        <button type="button" class="st-btn st-newbtn" :title="tip.new" @click="$emit('new')">
+          <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>{{ tip.new }}
+        </button>
+        <button type="button" class="st-ib" :title="tip.theme" @click="$emit('theme')">
+          <svg class="ic" viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z"/></svg>
+        </button>
+      </div>
+      <div class="st-strip-r2" v-if="project">
+        <div class="st-vtabs" role="tablist">
+          <button type="button" class="st-vtab" :class="{ 'st-on': view !== 'preview' }" @click="$emit('view', 'canvas')">
+            <svg class="ic" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 6.5h11M6.5 6.5v6"/></svg>{{ tip.canvas }}
+          </button>
+          <button type="button" class="st-vtab" :class="{ 'st-on': view === 'preview' }" @click="$emit('view', 'preview')">
+            <svg class="ic" viewBox="0 0 16 16"><path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4-6.5-4-6.5-4z"/><circle cx="8" cy="8" r="1.7"/></svg>{{ tip.preview }}
+          </button>
+        </div>
+        <span class="st-strip-gap"></span>
+        <button type="button" class="st-ib" :title="tip.addChapter" @click="$emit('add-chapter')">
+          <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>
+        </button>
+        <button type="button" class="st-ib" :title="tip.palette" @click="$emit('palette')">
+          <svg class="ic" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4L14 14"/></svg>
+        </button>
+        <button type="button" class="st-ib" :title="tip.zen" @click="$emit('zen')">
+          <svg class="ic" viewBox="0 0 16 16"><path d="M2.5 12.5l1-3.5 8-8 2.5 2.5-8 8z M2.5 12.5L5 12"/></svg>
+        </button>
+        <button type="button" class="st-btn st-pri st-exportbtn" @click="$emit('export')">
+          <svg class="ic" viewBox="0 0 16 16"><path d="M8 2.5v7M5 6.5l3 3 3-3M2.5 11.5v2h11v-2"/></svg>{{ tip.export }}
+        </button>
+        <details class="st-pmenu">
+          <summary class="st-ib" :title="tip.more" :aria-label="tip.more">
+            <svg class="ic" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12.5" cy="8" r="1"/></svg>
+          </summary>
+          <div class="st-pmenu-pop">
+            <button type="button" class="st-pmenuitem" @click.prevent="$emit('bible'); closeMenu($event)">{{ tip.bible }}</button>
+            <button type="button" class="st-pmenuitem st-danger" @click.prevent="$emit('delete-project'); closeMenu($event)">{{ tip.del }}</button>
+          </div>
+        </details>
+      </div>
     </div>
   `,
   setup(props) {
