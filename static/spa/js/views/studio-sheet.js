@@ -1,4 +1,4 @@
-// studio v10 · 右侧面板 sheet（C）：六模式 edit / tasks / export / set / ver / bible。
+// studio v10 · 右侧面板 sheet（C）：五模式 edit / export / set / ver / bible。
 // 视觉唯一依据 prototype/studio-v10.html 的 .sheet 段与 renderSheet()；样式全部来自 studio.css（.st- 系列）。
 // 数据由壳持有（props：mode/chapter/project/line/seasons/chapters/bible）；
 // 生成/重写/扩写/续写/评审/沉浸交壳处理（emit），本组件只做展示、本地编辑与写库。
@@ -166,19 +166,6 @@
             <button v-if="bibleForm.id != null" type="button" :disabled="busy" @click="delBible">{{ t('删除', 'Delete') }}</button>
             <button v-if="bibleForm.id != null" type="button" @click="newBible">{{ t('新建', 'New') }}</button>
           </div>
-        </template>
-
-        <!-- ========== 工单 ========== -->
-        <template v-else-if="mode === 'tasks'">
-          <div v-for="j in taskJobs" :key="j.id" class="st-lrow">
-            <span style="flex:1">{{ j.title || j.name || j.target_id || j.id }}</span>
-            <span class="st-bar"><i :style="{ width: taskPct(j) + '%' }"></i></span>
-            <span style="width:34px;color:var(--ink3);font-size:11px">{{ taskPct(j) }}%</span>
-            <button v-if="j.status === 'running'" type="button" class="st-ib" style="color:var(--bad)" @click="cancelTask(j)">
-              <svg class="ic" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-            </button>
-          </div>
-          <div v-if="!taskJobs.length" style="color:var(--ink3);text-align:center;padding:30px 0">{{ t('暂无工单', 'No tasks') }}</div>
         </template>
 
         <!-- ========== 导出 ========== -->
@@ -607,46 +594,6 @@
       }
     }
 
-    // ---------- 工单（window.Tasks；实际 API：store/order + cancel/refresh） ----------
-    const taskJobs = computed(() => {
-      const T = window.Tasks;
-      if (!T) return [];
-      const store = T.store || T.state;
-      if (store && store.order && store.jobs) {
-        return store.order.map((id) => store.jobs[id]).filter(Boolean).slice(0, 50);
-      }
-      if (store && Array.isArray(store.jobs)) return store.jobs.slice(0, 50);
-      if (typeof T.list === 'function') {
-        const l = T.list();
-        if (Array.isArray(l)) return l.slice(0, 50);
-      }
-      return [];
-    });
-    function taskPct(j) {
-      if (!j) return 0;
-      const n = Number(j.pct);
-      if (Number.isFinite(n) && n > 0) return Math.min(100, Math.round(n));
-      const m = /^\s*(\d+)\s*\/\s*(\d+)/.exec(String(j.note || ''));
-      if (m) {
-        const total = Number(m[2]) || 0;
-        return total ? Math.min(100, Math.round((Number(m[1]) / total) * 100)) : 0;
-      }
-      return j.status === 'done' ? 100 : 0;
-    }
-    function refreshTasks() {
-      try {
-        if (window.Tasks && typeof window.Tasks.refresh === 'function') window.Tasks.refresh();
-      } catch (e) { /* 无 SSE 环境（自测）忽略 */ }
-    }
-    async function cancelTask(j) {
-      if (!j || !j.id) return;
-      try {
-        if (window.Tasks && typeof window.Tasks.cancel === 'function') await window.Tasks.cancel(j.id);
-        refreshTasks();
-      } catch (e) {
-        StUI.toast(e.message || String(e));
-      }
-    }
 
     // ---------- 导出 ----------
     function chapterText(c) {
@@ -849,7 +796,6 @@
         if (diffRows.value) return t('版本对比', 'Version diff');
         return form.title || (chapter.value && chapter.value.title) || '';
       }
-      if (props.mode === 'tasks') return t('工单', 'Tasks');
       if (props.mode === 'export') return `${t('导出', 'Export')} · ${p.title || ''}`;
       if (props.mode === 'set') return t('设置', 'Settings');
       if (props.mode === 'ver') return t('版本对比', 'Version diff');
@@ -874,8 +820,6 @@
       } else if (m === 'ver') {
         syncForm(true);
         loadVersions();
-      } else if (m === 'tasks') {
-        refreshTasks();
       } else if (m === 'bible') {
         loadBible();
         if (props.entry) selectEntry(props.entry);
@@ -910,7 +854,6 @@
       versions, diffRows, openDiff, closeDiff, verSel,
       markDone, insertTpl, onGen, onReview, onZen, delChapter,
       bibleRows, bibleForm, loadBible, selectEntry, newBible, saveBible, delBible,
-      taskJobs, taskPct, refreshTasks, cancelTask,
       exportText, downloadTxt, downloadPdf, downloadVideo, downloadMd, downloadAll, downloadBlob,
       set, llmItems, modelOptions, tempOptions, loadConfigs, resetSetForm, pickModel, saveSettings, toggleTheme, resetDemo,
       close, emit,

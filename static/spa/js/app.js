@@ -62,10 +62,6 @@
             <button type="button" class="ds-cmd" :title="I18N.t('cmd.search')" @click="cmdOpen = true">
               <ds-icon name="search" /><span>{{ I18N.t('cmd.search') }}</span><span class="ds-cmd-kbd">⌘K</span>
             </button>
-            <button type="button" class="ds-task-btn" :title="I18N.t('nav.tasks')" @click="openTasks">
-              <ds-icon name="tasks" /><span>{{ I18N.t('nav.tasksShort') }}</span>
-              <span class="ds-count" :class="{ idle: !running }">{{ running }}</span>
-            </button>
             <span class="ds-sep"></span>
             <button v-for="l in langs" :key="l.v" type="button" class="ds-iconbtn"
                     :title="l.label" :aria-label="l.label" :aria-pressed="lang === l.v" :class="{ on: lang === l.v }" @click="I18N.set(l.v)">{{ l.short }}</button>
@@ -88,8 +84,6 @@
         <footer class="ds-statusbar">
           <div class="ds-status-group">
             <span class="ds-status-item"><i class="ds-conn" :class="{ off: !wsOk }"></i>{{ wsOk ? I18N.t('status.online') : I18N.t('status.offline') }}</span>
-            <span class="ds-status-dot">·</span>
-            <span class="ds-status-item">{{ I18N.t('status.tasks', running) }}</span>
             <span class="ds-status-dot optional">·</span>
             <span class="ds-status-item optional">{{ pageTitle }}</span>
           </div>
@@ -100,8 +94,6 @@
           </div>
         </footer>
       </div>
-
-      <task-center />
 
       <!-- 设置覆盖层：从微创作 / 工作流 / 顶栏 tab 打开都不换页面（复用配置管理组件，隐藏其顶栏） -->
       <div class="st-ovl" v-if="settingsOpen" @click.self="closeSettings">
@@ -165,9 +157,6 @@
         { to: '/configs',              ico: 'settings', key: 'nav.settings',    match: () => path().startsWith('/configs') },
       ];
 
-      const running = computed(() => (window.Tasks ? Tasks.activeCount() : 0));
-      function openTasks() { Tasks.ui.centerOpen = true; }
-
       // studio 模式：'/' 路由由 studio 壳接管全屏，隐藏外壳侧栏/顶栏
       // studio 模式（含微创作工作台）：外壳 chrome 隐藏，由 studio / studio-micro 接管全屏
       const studioMode = computed(() => path() === '/' || path() === '/micro' || path().startsWith('/micro/') || path().startsWith('/configs'));
@@ -229,7 +218,6 @@
           { group: g1, ico: 'settings', label: I18N.t('nav.settings'),    to: '/configs' },
           { group: g2, ico: 'plus', label: I18N.t('proj.newDlgComic'), to: '/new/comic' },
           { group: g2, ico: 'plus', label: I18N.t('proj.newDlgDrama'), to: '/new/drama' },
-          { group: g3, ico: 'tasks', label: I18N.t('cmd.tasks'),        action: 'tasks' },
         ];
       });
       const filtered = computed(() => {
@@ -240,8 +228,7 @@
       function cmdGo(it) {
         if (!it) return;
         cmdOpen.value = false;
-        if (it.action === 'tasks') openTasks();
-        else router.push(it.to);
+        router.push(it.to);
       }
       function onCmdKey(e) {
         if (e.key === 'Escape') { e.preventDefault(); cmdOpen.value = false; return; }
@@ -289,7 +276,7 @@
       }
       Vue.watch(settingsOpen, v => { if (v) Vue.nextTick(() => setTimeout(jumpSettingsSection, 80)); });
       return {
-        I18N, Theme, theme, navs, navCollapsed, toggleNav, running, openTasks, pageTitle, wsOk, studioMode,
+        I18N, Theme, theme, navs, navCollapsed, toggleNav, pageTitle, wsOk, studioMode,
         settingsOpen, openSettings, closeSettings,
         canBack, goBack,
         cmdOpen, cmdQuery, cmdSel, cmdInput, filtered, cmdGo, onCmdKey,
@@ -327,7 +314,6 @@
     const app = Vue.createApp(root);
     app.config.globalProperties.I18N = I18N;
     app.config.globalProperties.router = router;
-    app.component('task-center', Views.taskCenter);
     app.component('top-tabs', Views.topTabs);
     app.component('configs-page', Views.configs);
     app.component('ds-icon', dsIcon);

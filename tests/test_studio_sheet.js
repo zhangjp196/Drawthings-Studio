@@ -1,6 +1,6 @@
 // Run with: node --test tests/test_studio_sheet.js
 // studio v10 右抽屉 sheet（C）落地锁：
-// 八模式分支可编译 / emits 契约 / edit 三线保存路由 / 版本与 diff / 灵感 / 设定集 / 工单 / 导出 / 设置 / 微创作。
+// 五模式分支可编译 / emits 契约 / edit 三线保存路由 / 版本与 diff / 设定集 / 导出 / 设置 / 微创作。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -98,22 +98,23 @@ const NOVEL = {
   ],
 };
 
-test('sheet shape: six mode branches (no idea/micro), emits, props', () => {
+test('sheet shape: five mode branches (no idea/micro/tasks), emits, props', () => {
   const { comp, ctx } = harness();
   assert.ok(comp, 'Views.studioSheet missing');
   eq(comp.emits, ['close', 'mutated', 'zen', 'gen', 'review', 'export']);
   assert.ok(!('components' in comp), 'sheet 不再内嵌 micro-chat');
   assert.doesNotThrow(() => ctx.Vue.compile(comp.template), 'template must compile');
-  for (const m of ['edit', 'tasks', 'export', 'set', 'ver', 'bible']) {
+  for (const m of ['edit', 'export', 'set', 'ver', 'bible']) {
     assert.match(comp.template, new RegExp(`v-(if|else-if)="mode === '${m}'"`), `mode ${m} branch`);
   }
+  assert.ok(!comp.template.includes("mode === 'tasks'"), '工单模式应已移除');
   for (const p of ['mode', 'chapter', 'project', 'line', 'seasons', 'chapters', 'bible']) {
     assert.ok(p in comp.props, `missing prop ${p}`);
   }
   // 顶层就是原型 .sheet，复用 studio.css；不引入私有样式 / 全局键盘监听
   assert.match(comp.template.trim(), /^<aside class="st-sheet"/);
   for (const cls of ['st-hd', 'st-bd', 'st-wstats', 'st-wbar', 'st-wsel', 'st-tbar', 'st-acts',
-    'st-vrow', 'st-diffbox', 'st-rev', 'st-tmr', 'st-setsec', 'st-lrow', 'st-prev', 'st-notes', 'st-note',
+    'st-vrow', 'st-diffbox', 'st-rev', 'st-tmr', 'st-setsec', 'st-prev', 'st-notes', 'st-note',
     'st-tgt']) {
     assert.ok(comp.template.includes(cls), `template misses .${cls}`);
   }
@@ -324,22 +325,6 @@ test('bible: GET 列表 / 新增 / 修改 / 删除（人物·世界·物件三�
   assert.ok(events.some((e) => e[0] === 'mutated'));
 });
 
-test('tasks: 读 window.Tasks 列表 / 进度条与百分比 / 取消', async () => {
-  const { ctx, st } = setup({ props: { mode: 'tasks', line: 'novel', project: { id: 'p1' } } });
-  ctx.Tasks.store.jobs = {
-    j1: { id: 'j1', status: 'running', kind: 'gen', title: '生成第 3 章', note: '3/10 第三章' },
-    j2: { id: 'j2', status: 'done', kind: 'plan', title: '规划', note: '完成' },
-  };
-  ctx.Tasks.store.order = ['j1', 'j2'];
-  assert.equal(st.taskJobs.value.length, 2);
-  assert.equal(st.taskPct(st.taskJobs.value[0]), 30);
-  assert.equal(st.taskPct(st.taskJobs.value[1]), 100);
-  const cancelled = [];
-  ctx.Tasks.cancel = async (id) => cancelled.push(id);
-  await st.cancelTask(st.taskJobs.value[0]);
-  eq(cancelled, ['j1']);
-});
-
 test('export: 原型预览拼法 / novel text export · comic zip+pdf · drama zip+video', async () => {
   const novel = setup({ props: { mode: 'export', ...NOVEL } });
   const preview = novel.st.exportText.value;
@@ -424,12 +409,11 @@ test('emits: zen / review / gen 交壳处理（不自己跑任务）', () => {
   assert.ok(!src.includes('Tasks.run('), 'sheet must not run generation tasks itself');
 });
 
-test('empty guards: 无项目 / 无章节 / 无任务 / 无作品都不抛错', async () => {
-  for (const mode of ['edit', 'ver', 'bible', 'tasks', 'export', 'set']) {
+test('empty guards: 无项目 / 无章节 / 无作品都不抛错', async () => {
+  for (const mode of ['edit', 'ver', 'bible', 'export', 'set']) {
     const { st } = setup({ props: { mode } });
     assert.doesNotThrow(() => st.headTitle.value);
     assert.doesNotThrow(() => st.exportText.value);
-    assert.doesNotThrow(() => st.taskJobs.value);
     await tick();
   }
 });

@@ -3,7 +3,7 @@
 // 样式全部来自 studio.css 的 .st-rail 系列（.st-hd/.st-logo/.st-bt/.st-sec/.st-pfilter/.st-pchips/
 // .st-pch/.st-ppager/.st-prow/.st-kt/.st-ft/.st-frow/.st-daily），本组件不新增任何样式。
 // 数据：三线各自拉取（AGENTS：漫画 / 短剧刻意分开，仅外壳聚合），合并补 kind 后在前端过滤 / 排序 / 分页。
-// 打卡：单一来源 StUI.state.daily（壳与各组件都走 StUI.addDaily）；工单角标：window.Tasks.activeCount()。
+// 打卡：单一来源 StUI.state.daily（壳与各组件都走 StUI.addDaily）。
 window.Views = window.Views || {};
 
 Views.studioRail = {
@@ -67,7 +67,6 @@ Views.studioRail = {
       empty: StUI.t('无匹配项目', 'No matching projects'),
       global: StUI.t('全局', 'Global'),
       newProject: StUI.t('新建项目', 'New project'),
-      tasks: StUI.t('工单', 'Tasks'),
       theme: StUI.t('夜 / 昼', 'Night / Day'),
       unnamed: StUI.t('未命名', 'Untitled'),
     }));
@@ -142,9 +141,6 @@ Views.studioRail = {
     );
     const greet = computed(() => StUI.greet());
 
-    // 工单角标：Tasks.runningIds 是 Vue.reactive(Set)，computed 内读取 size 即响应式
-    const running = computed(() => (window.Tasks && Tasks.activeCount ? Tasks.activeCount() : 0));
-
     // 兼容壳（studio.js 当前仍调用 railRef.addChars(delta)）：统一记账交给 StUI.addDaily
     function addChars(n) {
       if (StUI && StUI.addDaily) StUI.addDaily(n);
@@ -156,7 +152,7 @@ Views.studioRail = {
       f, projects, loading, kinds, t,
       list, pages, page, rows, showEmpty,
       step, pickKind, toggleKind, openRow, kindLabel, wordCount, rowMetric, sortKey, rowTitle,
-      daily, dailyGoal, dailyPct, dailyText, greet, running,
+      daily, dailyGoal, dailyPct, dailyText, greet,
       load, reload: load, addChars,
     };
   },

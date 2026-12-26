@@ -207,10 +207,9 @@ test('row click emits open; kind chip toggles filter back to all', async () => {
   assert.equal(api.rows.value.length, 0, '筛选后无匹配');
 });
 
-test('daily bar, greeting, task badge and en copy', async () => {
+test('daily bar, greeting and en copy', async () => {
   const { api, ctx } = setup({
     API: apiStub({ '/api/novels': [P('n1', '雾山')] }),
-    Tasks: { activeCount: () => 4 },
   });
   await api.load();
   const d = ctx.StUI.state.daily;
@@ -222,13 +221,10 @@ test('daily bar, greeting, task badge and en copy', async () => {
   assert.equal(api.dailyPct.value, 12);
   assert.equal(api.dailyText.value, '今日 +120 字 · 连写 3 天');
   assert.ok(typeof api.greet.value === 'string' && api.greet.value.length > 0);
-  assert.equal(api.running.value, 4, '工单角标取 Tasks.activeCount()');
   // 打卡写入统一走 StUI.addDaily（壳仍调用 railRef.addChars）
   api.addChars(50);
   assert.equal(ctx.StUI.state.daily.chars, 170);
   assert.ok(ctx.localStorage.getItem('ds-studio-v10'), 'StUI 持久化');
-  ctx.Tasks.activeCount = () => 0;
-  assert.equal(api.running.value, 0, '无运行中任务不显示角标');
   // 打满 100%
   d.chars = 5000;
   assert.equal(api.dailyPct.value, 100);

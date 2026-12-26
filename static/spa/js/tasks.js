@@ -7,7 +7,6 @@
 //  3) order 只在「新任务首次出现」时排序，进度快照不再触发任务中心/首页重排。
 window.Tasks = (function () {
   const store = Vue.reactive({ jobs: {}, order: [] }); // job_id → snapshot；order 按 created_at 倒序
-  const ui = Vue.reactive({ centerOpen: false });       // 任务中心抽屉开关
   const pending = new Map();                            // job_id → 等待中的 run
   const runningIds = Vue.reactive(new Set());           // 运行中的 job_id（activeCount 的 O(1) 数据源）
   const tokenBuf = new Map();                           // job_id → { texts, raf }
@@ -172,8 +171,7 @@ window.Tasks = (function () {
 
   return {
     store,
-    ui,
-    run,
+      run,
     runForm,
     cancel,
     refresh,

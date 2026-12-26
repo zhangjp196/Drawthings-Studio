@@ -42,7 +42,6 @@ Views.studioPalette = {
       ['gen', T('生成当前', 'Generate current')],
       ['zen', T('沉浸', 'Zen')],
       ['export', T('导出', 'Export')],
-      ['tasks', T('工单', 'Tasks')],
       ['micro', T('微创作', 'Micro')],
       ['outline', T('大纲', 'Outline')],
       ['tidy', T('排布', 'Tidy')],

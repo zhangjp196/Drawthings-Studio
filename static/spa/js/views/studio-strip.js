@@ -9,7 +9,7 @@ Views.studioStrip = {
     line: { type: String, default: '' },
     view: { type: String, default: 'canvas' },
   },
-  emits: ['new', 'tasks', 'theme', 'add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project'],
+  emits: ['new', 'theme', 'add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project'],
   template: `
     <div class="st-strip">
       <top-tabs />
@@ -35,9 +35,6 @@ Views.studioStrip = {
       <span style="flex:1"></span>
       <button type="button" class="st-btn" :title="tip.new" @click="$emit('new')">
         <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>{{ tip.new }}
-      </button>
-      <button type="button" class="st-ib" :title="tip.tasks" @click="$emit('tasks')">
-        <svg class="ic" viewBox="0 0 16 16"><path d="M5 4h9M5 8h9M5 12h9M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg><span v-if="running" class="st-b">{{ running }}</span>
       </button>
       <button type="button" class="st-ib" :title="tip.theme" @click="$emit('theme')">
         <svg class="ic" viewBox="0 0 16 16"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z"/></svg>
@@ -108,16 +105,14 @@ Views.studioStrip = {
       del: StUI.t('删除项目', 'Delete project'),
       more: StUI.t('更多', 'More'),
       new: StUI.t('新建项目', 'New project'),
-      tasks: StUI.t('工单', 'Tasks'),
       theme: StUI.t('夜 / 昼', 'Night / Day'),
     }));
-    const running = computed(() => (window.Tasks ? Tasks.activeCount() : 0));
     function closeMenu(e) {
       try {
         const d = e && e.target && e.target.closest && e.target.closest('details.st-pmenu');
         if (d) d.open = false;
       } catch (err) { /* ignore */ }
     }
-    return { title, kindMark, words, goal, pct, goalText, tip, running, closeMenu };
+    return { title, kindMark, words, goal, pct, goalText, tip, closeMenu };
   },
 };

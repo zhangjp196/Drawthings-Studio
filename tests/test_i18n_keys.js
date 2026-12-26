@@ -22,7 +22,6 @@ test('dialog and work LoRA translations exist in both languages', () => {
     'cfg.loraInherit', 'cfg.loraWorkHint',
     'cfg.temperature', 'cfg.temperatureHint', 'cfg.temperatureInvalid',
     'cfg.contextLength', 'cfg.contextLengthHint', 'cfg.contextLengthInvalid',
-    'tc.filterAll', 'tc.filterRunning', 'tc.filterFailed',
     'p.globalChars', 'p.charToGlobal', 'p.charToSeason', 'p.charMoveTarget',
     'p.tabBasic', 'p.tabCover', 'p.globalCharsGen', 'p.chDetailTab',
     'clip.copy', 'clip.cut', 'clip.paste', 'clip.copyImage', 'clip.saveImage'];

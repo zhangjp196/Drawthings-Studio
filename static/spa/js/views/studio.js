@@ -14,11 +14,11 @@ Views.studio = {
   },
   template: `
     <div class="st-app">
-      <studio-rail ref="railRef" :selected="sel.id" :kind="sel.line" @open="openProject" @new="newProject" @tasks="openSheet('tasks')"
+      <studio-rail ref="railRef" :selected="sel.id" :kind="sel.line" @open="openProject" @new="newProject"
         @theme="toggleNight" />
       <div class="st-col">
         <studio-strip :project="project" :detail="detail" :line="sel.line" :view="view"
-          @new="newProject" @tasks="openSheet('tasks')" @theme="toggleNight"
+          @new="newProject" @theme="toggleNight"
           @add-chapter="addChapter" @palette="palOpen = true" @zen="openZen(null)" @back="goProjects"
           @view="setView" @bible="openSheet('bible')" @export="openPreview" @delete-project="delProject" />
         <div class="st-work">
@@ -388,7 +388,7 @@ Views.studio = {
       palOpen.value = false;
       const map = {
         'add-chapter': addChapter, outline, tidy, zen: () => openZen(null),
-        export: openPreview, tasks: () => openSheet('tasks'), micro: goMicro,
+        export: openPreview, micro: goMicro,
         bible: () => openSheet('bible'), new: newProject, gen: () => openSheet('edit', sheetChapter.value || chapters.value[0]),
         'add-season': addSeason,
         fit: () => { const c = canvasRef.value; if (c && c.fit) c.fit(); },
