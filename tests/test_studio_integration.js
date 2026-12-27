@@ -85,3 +85,15 @@ test('夹具可编译：preview 引用的视图文件全部存在', () => {
     assert.ok(fs.existsSync(path.join(root, 'prototype', rel)), `夹具缺文件 ${rel}`);
   }
 });
+
+test('studio 工作台 URL 深链：/?line=&project= 优先于 localStorage，且 LINES 先于 readSel 求值', () => {
+  const src = read('static/spa/js/views/studio.js');
+  assert.ok(src.includes('readQuerySel'), '缺少 URL query 读取');
+  assert.ok(src.includes("q.get('line')") && src.includes("q.get('project')"), '深链参数应为 line/project');
+  assert.ok(src.includes('R.replace({ path: \'/\', query: next'), '选择变化应同步到 URL query');
+  const li = src.indexOf("const LINES = ['novel', 'comic', 'drama'];");
+  const si = src.indexOf('const sel = ref(readSel());');
+  assert.ok(li > 0 && si > li, 'LINES 必须在 sel=ref(readSel()) 之前声明（否则 TDZ 导致深链被 catch 吞掉）');
+  const ri = src.indexOf('function readQuerySel()');
+  assert.ok(ri > li, 'readQuerySel 应可访问 LINES');
+});

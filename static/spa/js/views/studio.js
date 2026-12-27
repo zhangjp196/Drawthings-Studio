@@ -53,6 +53,7 @@ Views.studio = {
     const T = StUI.t;
     const base = (line) => ({ novel: '/api/novels', comic: '/api/comics', drama: '/api/dramas' }[line] || '/api/novels');
 
+    const LINES = ['novel', 'comic', 'drama'];
     const sel = ref(readSel());
     const detail = ref(null);
     const projects = ref([]);
@@ -79,16 +80,62 @@ Views.studio = {
     });
     watch(() => sel.value && sel.value.line, (line) => { if (line) StUI.state.curLine = line; }, { immediate: true });
 
+    function readQuerySel() {
+      try {
+        if (typeof location === 'undefined') return null;
+        const q = new URLSearchParams(location.search || '');
+        const line = q.get('line') || '';
+        const id = q.get('project') || '';
+        if (LINES.includes(line) && id) return { line, id };
+        if (LINES.includes(line)) return { line, id: '' };
+      } catch (e) { /* 忽略 */ }
+      return null;
+    }
     function readSel() {
+      // 1) URL 深链优先：/?line=comic&project=xxx（可分享/刷新还原）
+      const q = readQuerySel();
+      if (q) return q;
+      // 2) 本机上次选择兜底
       try {
         const s = JSON.parse(localStorage.getItem('studio.sel') || 'null');
-        if (s && s.line && s.id) return s;
+        if (s && LINES.includes(s.line) && s.id) return s;
       } catch (e) { /* 忽略 */ }
       return { line: 'novel', id: '' };
     }
     function writeSel() {
       try { localStorage.setItem('studio.sel', JSON.stringify(sel.value)); } catch (e) { /* 忽略 */ }
+      // 同步到 URL：仅 studio 路由（/），保留 hash（#edit= / #preview）
+      try {
+        const R = window.router;
+        if (!R || !R.currentRoute || !R.currentRoute.value) return;
+        if (R.currentRoute.value.path !== '/') return;
+        const cur = R.currentRoute.value.query || {};
+        const next = Object.assign({}, cur);
+        next.line = sel.value.line;
+        if (sel.value.id) next.project = sel.value.id;
+        else delete next.project;
+        if (cur.line === next.line && cur.project === next.project) return;
+        R.replace({ path: '/', query: next, hash: R.currentRoute.value.hash || (typeof location !== 'undefined' ? location.hash : '') });
+      } catch (e) { /* 路由未就绪时忽略 */ }
     }
+    // 浏览器前进/后退、外部链接改动 query 时反向同步（仅当前 studio 路由）
+    try {
+      const R = window.router;
+      if (R && R.currentRoute) {
+        watch(() => {
+          const r = R.currentRoute.value;
+          return r && r.path === '/' ? (r.query.line || '') + ':' + (r.query.project || '') : '';
+        }, (keyval) => {
+          if (!keyval) return;
+          const [line, id] = keyval.split(':');
+          if (!LINES.includes(line)) return;
+          if (sel.value.line === line && sel.value.id === id) return;
+          sel.value = { line, id: id || '' };
+          detail.value = null;
+          if (id) load();
+        });
+      }
+    } catch (e) { /* 路由未就绪时忽略 */ }
 
     const project = computed(() => (detail.value ? detail.value.project || null : null));
     const chapters = computed(() => (detail.value ? detail.value.chapters || [] : []));

@@ -23,7 +23,7 @@ Views.studioRail = {
       <div class="st-sec">{{ t.projects }}</div>
 
       <div class="st-plist">
-        <div v-for="p in rows" :key="p.kind + ':' + p.id" class="st-prow" :class="{ 'st-on': selected === p.id }" @click="openRow(p)">
+        <div v-for="p in rows" :key="p.kind + ':' + p.id" class="st-prow" :class="{ 'st-on': selected === p.id }" role="button" tabindex="0" @click="openRow(p)" @keydown.enter.prevent="openRow(p)" @keydown.space.prevent="openRow(p)">
           <span class="st-kt" :class="p.kind" :title="kindLabel(p.kind)" @click.stop="toggleKind(p.kind)">{{ kindLabel(p.kind) }}</span>
           <span class="st-t" :title="p.title">{{ rowTitle(p) }}</span>
           <span class="st-w">{{ rowMetric(p) }}</span>

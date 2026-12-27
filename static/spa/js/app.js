@@ -341,7 +341,6 @@
     app.component('ds-icon', dsIcon);
     Tasks.ensure();
     app.use(ElementPlus, { locale: I18N.isEn() ? window.ElementPlusLocaleEn : window.ElementPlusLocaleZhCn });
-    for (const [name, comp] of Object.entries(ElementPlusIconsVue)) app.component(name, comp);
     app.use(router);
     app.config.errorHandler = (err) => { reportError(err, 'vue'); };
     app.mount('#app');

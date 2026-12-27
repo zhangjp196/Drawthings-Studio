@@ -41,7 +41,7 @@
             <span>{{ T('我的作品', 'Works') }}</span><span class="st-mcount">{{ works.length }}</span>
           </div>
           <div class="st-mlist">
-            <div v-for="w in filteredWorks" :key="w.id" class="st-mitem" :class="{ 'st-on': w.id === activeId }" @click="openWork(w.id)">
+            <div v-for="w in filteredWorks" :key="w.id" class="st-mitem" :class="{ 'st-on': w.id === activeId }" role="button" tabindex="0" @click="openWork(w.id)" @keydown.enter.self.prevent="openWork(w.id)" @keydown.space.self.prevent="openWork(w.id)">
               <div class="st-mitem-top">
                 <span class="st-mkindtag" :class="kindClass(w)">{{ workKindLabel(w) }}</span>
                 <span class="st-mitem-title" :title="w.title">{{ w.title || T('未命名作品', 'Untitled') }}</span>
@@ -93,7 +93,7 @@
                 <aside class="st-msess">
                   <div class="st-msess-head"><b>{{ T('会话', 'Sessions') }}</b><span>{{ sessions.length }}</span></div>
                   <div class="st-msess-list">
-                    <div v-for="s in sessions" :key="s.id" class="st-msrow" :class="{ 'st-on': s.id === activeSid }" @click="pickSession(s.id)">
+                    <div v-for="s in sessions" :key="s.id" class="st-msrow" :class="{ 'st-on': s.id === activeSid }" role="button" tabindex="0" @click="pickSession(s.id)" @keydown.enter.self.prevent="pickSession(s.id)" @keydown.space.self.prevent="pickSession(s.id)">
                       <div class="st-msrow-t">{{ s.title || T('未命名会话', 'Untitled session') }}</div>
                       <div class="st-msrow-m">{{ dateOf(s.created_at) }} · {{ s.msg_count || 0 }} {{ T('条消息', 'msgs') }}</div>
                       <div class="st-msrow-a" @click.stop>
