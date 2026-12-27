@@ -1673,3 +1673,368 @@ html.dark .st-sheet label { color: color-mix(in srgb, #9fb6ff 75%, #8e9bbd) !imp
 }
 .st-sheet .st-hd { padding-right: 40px !important; }
 .st-sheet .st-hd .st-ib { position: relative; z-index: 3; }
+
+/* ============================================================================
+   TECH STRUCTURE · 结构类面板科技风统一（108 轮）
+   左项目栏 / 微创作左栏 / 会话列表 / 画布节点 / 框体 / 缩放器 / 小地图 / 设置卡
+   —— 与右侧科技面板同一套语言：HUD 网格、mono 小标、发光描边、渐变能量条
+   ========================================================================== */
+
+/* ---------- 通用 HUD 网格底：左侧结构栏（项目 / 微创作） ---------- */
+.st-rail, .st-mrail {
+  background:
+    linear-gradient(to right, color-mix(in srgb, var(--brand) 9%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(to bottom, color-mix(in srgb, var(--brand) 9%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(180deg, color-mix(in srgb, var(--brand) 9%, transparent), transparent 140px),
+    var(--glass) !important;
+  backdrop-filter: blur(30px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(180%) !important;
+  border-right: 1px solid var(--hairline) !important;
+  position: relative;
+}
+html.dark .st-rail, html.dark .st-mrail {
+  background:
+    linear-gradient(to right, rgba(120, 150, 255, .14) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(to bottom, rgba(120, 150, 255, .14) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(180deg, rgba(91, 125, 255, .12), transparent 140px),
+    rgba(8, 10, 18, .66) !important;
+}
+.st-rail > *, .st-mrail > * { position: relative; z-index: 1; }
+.st-rail::after, .st-mrail::after {
+  /* 右侧发光接缝 */
+  content: ''; position: absolute; top: 0; right: -1px; bottom: 0; width: 1px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--brand) 55%, transparent) 30%, color-mix(in srgb, var(--brand-2) 40%, transparent) 70%, transparent);
+  opacity: .55; pointer-events: none;
+}
+
+/* ---------- 左项目栏（studio-rail） ---------- */
+.st-rail { width: 228px !important; }
+.st-rail .st-hd {
+  padding: 12px 14px 9px !important; min-height: 0 !important;
+  border-bottom: 1px solid var(--hairline);
+  justify-content: flex-start;
+}
+.st-rail .st-hd::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%; flex: none;
+  background: linear-gradient(135deg, var(--brand), var(--brand-2));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent), 0 0 10px var(--brand);
+}
+.st-rail .st-hd > span {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: 10px !important; letter-spacing: .08em !important;
+  color: var(--ink3) !important; margin-left: 0 !important;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.st-rail .st-sec {
+  padding: 12px 14px 6px !important;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: 10px !important; letter-spacing: .14em !important; text-transform: uppercase;
+  color: color-mix(in srgb, var(--brand-ink) 70%, var(--ink3)) !important;
+  display: flex; align-items: center; gap: 6px;
+}
+.st-rail .st-sec::before { content: '//'; color: var(--brand); opacity: .9; font-weight: 800; }
+.st-rail .st-sec::after {
+  content: ''; flex: 1; height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 40%, transparent), transparent);
+}
+.st-rail .st-plist { padding: 2px 8px !important; }
+.st-rail .st-prow {
+  position: relative; margin: 3px 0; padding: 8px 9px 8px 11px !important;
+  border-radius: 11px !important; border: 1px solid transparent;
+  background: color-mix(in srgb, var(--surface) 42%, transparent);
+  gap: 7px !important;
+  transition: background .18s var(--ios-ease), border-color .18s var(--ios-ease), box-shadow .18s var(--ios-ease), color .18s var(--ios-ease);
+}
+.st-rail .st-prow:hover {
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface)) !important;
+  border-color: color-mix(in srgb, var(--brand) 24%, var(--hairline));
+}
+.st-rail .st-prow.st-on {
+  background: color-mix(in srgb, var(--brand) 14%, var(--surface)) !important;
+  border-color: color-mix(in srgb, var(--brand) 40%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 16%, transparent), 0 0 22px -10px var(--brand) !important;
+  color: var(--ink);
+}
+.st-rail .st-prow.st-on::before {
+  content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px;
+  background: linear-gradient(180deg, var(--brand), var(--brand-2));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--brand) 80%, transparent);
+}
+.st-rail .st-prow .st-t { font-size: 12.5px !important; font-weight: 620 !important; color: var(--ink); letter-spacing: -.008em; }
+.st-rail .st-prow .st-w {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums;
+  font-size: 9.5px !important; color: var(--ink3) !important; white-space: nowrap;
+  padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.st-rail .st-kt {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: 9px !important; font-weight: 700 !important; letter-spacing: .05em;
+  padding: 2px 6px !important; border-radius: 6px !important; border: 1px solid transparent;
+}
+.st-rail .st-kt.novel { background: var(--brand-soft) !important; color: var(--brand-ink) !important; border-color: color-mix(in srgb, var(--brand) 26%, transparent); }
+.st-rail .st-kt.comic { background: color-mix(in srgb, var(--ok) 13%, transparent) !important; color: var(--ok) !important; border-color: color-mix(in srgb, var(--ok) 28%, transparent); }
+.st-rail .st-kt.drama { background: color-mix(in srgb, var(--warn) 13%, transparent) !important; color: var(--warn) !important; border-color: color-mix(in srgb, var(--warn) 28%, transparent); }
+.st-rail .st-ppager {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: 10px !important; letter-spacing: .04em; gap: 6px !important; padding: 5px 10px 7px !important;
+  color: var(--ink3);
+}
+.st-rail .st-ppager button {
+  width: 24px; height: 22px; padding: 0 !important; display: grid; place-items: center;
+  border-radius: 7px !important; border: 1px solid var(--hairline) !important;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent) !important;
+  color: var(--ink2) !important; font-size: 12px; line-height: 1;
+  transition: color .15s var(--ios-ease), border-color .15s var(--ios-ease), box-shadow .15s var(--ios-ease);
+}
+.st-rail .st-ppager button:hover:not(:disabled) {
+  color: var(--brand-ink) !important; border-color: color-mix(in srgb, var(--brand) 50%, transparent) !important;
+  box-shadow: 0 0 12px -4px color-mix(in srgb, var(--brand) 55%, transparent);
+}
+.st-rail .st-daily {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: 10px !important; letter-spacing: .02em; color: var(--ink2) !important;
+  padding: 9px 14px 11px !important; border-top: 1px solid var(--hairline) !important;
+  background: color-mix(in srgb, var(--surface) 30%, transparent);
+}
+.st-rail .st-daily .st-bar { height: 4px !important; border-radius: 99px; background: color-mix(in srgb, var(--ink) 9%, transparent) !important; margin-top: 6px !important; }
+.st-rail .st-daily .st-bar i {
+  background: linear-gradient(90deg, var(--brand), var(--brand-2)) !important;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--brand) 70%, transparent);
+}
+
+/* ---------- 微创作左栏（studio-micro） ---------- */
+.st-mrail { width: 292px !important; padding: 12px 11px !important; gap: 8px !important; }
+.st-mrail .st-mbrand { padding: 2px 2px 2px !important; border-bottom: 1px solid var(--hairline); padding-bottom: 9px !important; }
+.st-mrail .st-backbtn {
+  width: 28px; height: 28px; border-radius: 9px !important;
+  border: 1px solid var(--hairline) !important; background: color-mix(in srgb, var(--surface-2) 70%, transparent) !important;
+  color: var(--ink2);
+}
+.st-mrail .st-backbtn:hover { color: var(--brand-ink); border-color: color-mix(in srgb, var(--brand) 45%, transparent) !important; box-shadow: 0 0 14px -4px color-mix(in srgb, var(--brand) 50%, transparent); }
+.st-mrail .st-mnew {
+  border-radius: 11px !important; padding: 9px 12px !important;
+  box-shadow: 0 6px 20px -8px color-mix(in srgb, var(--brand) 80%, transparent) !important;
+  font-weight: 700 !important; letter-spacing: .01em;
+}
+.st-mrail .st-msearch {
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent) !important;
+  border: 1px solid var(--hairline) !important; border-radius: 10px !important;
+  padding: 7px 10px !important;
+  transition: border-color .16s var(--ios-ease), box-shadow .16s var(--ios-ease);
+}
+.st-mrail .st-msearch:focus-within {
+  border-color: color-mix(in srgb, var(--brand) 55%, transparent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 13%, transparent), 0 0 16px -6px color-mix(in srgb, var(--brand) 55%, transparent);
+}
+.st-mrail .st-msearch input { font-size: 12px !important; }
+.st-mrail .st-msearch .ic { color: var(--ink3); }
+.st-mrail .st-mrail-head {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: 9.5px !important; letter-spacing: .14em !important; text-transform: uppercase;
+  color: color-mix(in srgb, var(--brand-ink) 70%, var(--ink3)) !important;
+  padding: 8px 3px 2px !important;
+}
+.st-mrail .st-mrail-head::before { content: '//'; color: var(--brand); margin-right: 6px; font-weight: 800; }
+.st-mrail .st-mcount {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9px;
+  padding: 1px 6px; border-radius: 99px; background: var(--brand-soft); color: var(--brand-ink);
+  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
+}
+.st-mrail .st-mlist { gap: 5px !important; }
+.st-mrail .st-mitem {
+  position: relative; padding: 9px 10px 8px 12px !important; border-radius: 11px !important;
+  border: 1px solid var(--hairline) !important;
+  background: color-mix(in srgb, var(--surface) 42%, transparent);
+  transition: background .18s var(--ios-ease), border-color .18s var(--ios-ease), box-shadow .18s var(--ios-ease);
+}
+.st-mrail .st-mitem:hover { background: color-mix(in srgb, var(--brand) 8%, var(--surface)) !important; border-color: color-mix(in srgb, var(--brand) 26%, var(--hairline)) !important; }
+.st-mrail .st-mitem.st-on {
+  background: color-mix(in srgb, var(--brand) 14%, var(--surface)) !important;
+  border-color: color-mix(in srgb, var(--brand) 42%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 14%, transparent), 0 0 22px -10px var(--brand) !important;
+}
+.st-mrail .st-mitem.st-on::before {
+  content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px;
+  background: linear-gradient(180deg, var(--brand), var(--brand-2));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--brand) 80%, transparent);
+}
+.st-mrail .st-mkindtag {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: 8.5px !important; letter-spacing: .05em; padding: 2px 6px !important; border-radius: 6px !important;
+  border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+}
+.st-mrail .st-mitem-title { font-size: 12px !important; font-weight: 640 !important; }
+.st-mrail .st-mitem-meta { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9.5px !important; color: var(--ink3); letter-spacing: .01em; }
+.st-mrail .st-mitem-actions button { border-radius: 6px; padding: 1px 6px; font-size: 10px; }
+.st-mrail .st-mitem-actions button:hover { color: var(--brand-ink) !important; background: var(--brand-soft) !important; }
+.st-mrail .st-mrail-foot {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace !important; font-size: 9.5px !important;
+  border-top: 1px solid var(--hairline) !important; padding: 9px 2px 0 !important; color: var(--ink3) !important;
+}
+.st-mrail .st-mfoot-btn {
+  border-radius: 8px !important; border: 1px solid var(--hairline) !important;
+  background: color-mix(in srgb, var(--surface-2) 65%, transparent) !important;
+  color: var(--ink2) !important; font-weight: 600;
+  padding: 5px 9px !important;
+}
+.st-mrail .st-mfoot-btn:hover { color: var(--brand-ink) !important; border-color: color-mix(in srgb, var(--brand) 45%, transparent) !important; box-shadow: 0 0 14px -6px color-mix(in srgb, var(--brand) 55%, transparent); }
+
+/* 会话列表 / 对话框容器 / 作品设置卡 */
+.st-msess, .st-mchatmain .mc-main, .st-msetcard {
+  background: color-mix(in srgb, var(--surface) 60%, transparent) !important;
+  border: 1px solid var(--hairline) !important; border-radius: 16px !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 14px 34px -20px rgba(0, 0, 0, .32) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important; -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+}
+html.dark .st-msess, html.dark .st-mchatmain .mc-main, html.dark .st-msetcard {
+  background: rgba(12, 15, 26, .62) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 18px 40px -22px rgba(0, 0, 0, .8) !important;
+}
+.st-msess-head { border-bottom: 1px solid var(--hairline) !important; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10.5px !important; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
+.st-msess-head span { font-family: ui-monospace, monospace; font-size: 9px !important; padding: 1px 6px; border-radius: 99px; background: var(--surface-2); }
+.st-msrow { position: relative; border-radius: 10px !important; border: 1px solid transparent !important; transition: background .16s var(--ios-ease), border-color .16s var(--ios-ease), box-shadow .16s var(--ios-ease); }
+.st-msrow:hover { background: color-mix(in srgb, var(--brand) 7%, transparent) !important; }
+.st-msrow.st-on {
+  background: color-mix(in srgb, var(--brand) 13%, transparent) !important;
+  border-color: color-mix(in srgb, var(--brand) 40%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 12%, transparent), 0 0 18px -10px var(--brand);
+}
+.st-msrow-t { font-size: 12px !important; font-weight: 620 !important; }
+.st-msrow-m, .st-msrow-m { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9px; color: var(--ink3); }
+.st-msrow-a button:hover { color: var(--brand-ink) !important; }
+.st-msrow-a button.danger:hover { color: var(--err) !important; }
+.st-msetcard { padding: 15px 18px !important; border-radius: 16px !important; }
+.st-msetcard > label { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px !important; letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--brand-ink) 70%, var(--ink3)) !important; }
+.st-msetcard select, .st-msetcard input[type="text"], .st-msetcard input[type="number"], .st-msetcard input:not([type]) {
+  background: color-mix(in srgb, var(--surface-2) 78%, transparent) !important;
+  border: 1px solid var(--hairline) !important; border-radius: 10px !important;
+  transition: border-color .16s var(--ios-ease), box-shadow .16s var(--ios-ease);
+}
+.st-msetcard select:focus, .st-msetcard input:focus {
+  border-color: color-mix(in srgb, var(--brand) 62%, transparent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 15%, transparent), 0 0 16px -6px color-mix(in srgb, var(--brand) 55%, transparent) !important;
+}
+.st-msettings .st-mgbar .st-vtabs { border-radius: 999px !important; }
+.st-mwelcome-card {
+  background: color-mix(in srgb, var(--surface) 68%, transparent) !important;
+  border: 1px solid var(--hairline) !important; border-radius: 22px !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .45) inset, 0 24px 60px -30px rgba(0, 0, 0, .4) !important;
+}
+.st-meyebrow { font-family: ui-monospace, monospace; letter-spacing: .16em !important; text-transform: uppercase; color: var(--brand-ink) !important; }
+
+/* ---------- 画布节点 / 分镜框 / 缩放器 / 小地图 ---------- */
+.st-node {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .58), rgba(255, 255, 255, 0) 46%),
+    color-mix(in srgb, var(--surface) 78%, transparent) !important;
+  border: 1px solid var(--hairline) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .5) inset, 0 8px 22px -12px rgba(20, 30, 60, .28) !important;
+  backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
+  transition: border-color .18s var(--ios-ease), box-shadow .18s var(--ios-ease), transform .18s var(--ios-ease);
+}
+html.dark .st-node {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, 0) 44%),
+    rgba(14, 18, 32, .82) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .07) inset, 0 10px 26px -12px rgba(0, 0, 0, .8) !important;
+}
+.st-node:hover {
+  border-color: color-mix(in srgb, var(--brand) 48%, transparent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 10%, transparent), 0 0 26px -10px color-mix(in srgb, var(--brand) 55%, transparent), 0 12px 28px -14px rgba(0, 0, 0, .4) !important;
+}
+.st-node.st-sel {
+  border-color: color-mix(in srgb, var(--brand) 78%, transparent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent), 0 0 32px -8px color-mix(in srgb, var(--brand) 70%, transparent) !important;
+}
+.st-node.st-gen {
+  border-color: color-mix(in srgb, var(--brand-2) 60%, transparent) !important;
+  animation: st-node-gen 1.8s ease-in-out infinite;
+}
+@keyframes st-node-gen {
+  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 16%, transparent), 0 0 20px -10px var(--brand); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-2) 22%, transparent), 0 0 30px -6px var(--brand-2); }
+}
+.st-node .st-thumb { border-radius: 9px !important; margin-bottom: 7px !important; }
+.st-node .st-t { font-size: 12.5px !important; font-weight: 640 !important; letter-spacing: -.008em; }
+.st-node .st-m { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9.5px !important; color: var(--ink3) !important; }
+.st-node .st-pill {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9px !important;
+  letter-spacing: .04em; border-radius: 6px !important; padding: 1px 7px !important;
+}
+.st-node .st-pill.st-done { color: var(--ok) !important; border-color: color-mix(in srgb, var(--ok) 40%, transparent) !important; background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.st-node .st-pill.st-run { color: var(--brand-ink) !important; border-color: color-mix(in srgb, var(--brand) 45%, transparent) !important; background: color-mix(in srgb, var(--brand) 10%, transparent); }
+/* 分镜框（季/集）*/
+.st-frame {
+  border: 1px dashed color-mix(in srgb, var(--brand) 34%, transparent) !important;
+  border-radius: 18px !important;
+  background: color-mix(in srgb, var(--brand) 3.5%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 5%, transparent);
+}
+.st-frame .st-fl {
+  background: color-mix(in srgb, var(--bg) 70%, var(--surface)) !important;
+  border: 1px solid color-mix(in srgb, var(--brand) 26%, transparent);
+  border-radius: 999px; padding: 2px 10px !important;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: 9.5px !important; letter-spacing: .06em; color: var(--brand-ink) !important;
+  box-shadow: 0 0 16px -8px color-mix(in srgb, var(--brand) 60%, transparent);
+}
+/* 缩放器 / 小地图：HUD 胶丸 */
+.st-zoomer {
+  background: color-mix(in srgb, var(--surface) 72%, transparent) !important;
+  border: 1px solid var(--hairline) !important;
+  border-radius: 999px !important; padding: 4px 6px !important;
+  backdrop-filter: blur(22px) saturate(160%) !important; -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .4) inset, 0 12px 28px -14px rgba(0, 0, 0, .35) !important;
+}
+.st-zoomer button { width: 26px !important; height: 26px !important; border-radius: 999px !important; }
+.st-zoomer button:hover { background: var(--brand-soft) !important; color: var(--brand-ink) !important; }
+.st-zoomer .st-z {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace !important;
+  font-size: 10px !important; letter-spacing: .02em; padding: 0 7px !important; color: var(--ink2) !important;
+}
+.st-mini {
+  background: color-mix(in srgb, var(--surface) 72%, transparent) !important;
+  border: 1px solid var(--hairline) !important; border-radius: 14px !important;
+  backdrop-filter: blur(20px) saturate(160%) !important; -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .4) inset, 0 14px 30px -16px rgba(0, 0, 0, .4) !important;
+}
+html.dark .st-mini { background: rgba(10, 13, 24, .74) !important; }
+.st-mini .st-vp { border-color: color-mix(in srgb, var(--brand) 85%, transparent) !important; box-shadow: 0 0 10px -2px color-mix(in srgb, var(--brand) 70%, transparent); }
+.st-mini .st-d.st-run { background: var(--brand-2) !important; box-shadow: 0 0 6px var(--brand-2); }
+
+/* ---------- 设置页结构卡（st-cset / st-ccard）科技细节 ---------- */
+.st-cset-hd {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 7%, transparent), transparent 62%);
+  position: relative;
+}
+.st-cset-hd::after {
+  content: ''; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 55%, transparent), transparent 70%);
+  opacity: .6; pointer-events: none;
+}
+.st-cset-ico {
+  border-radius: 9px !important;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 30%, transparent), 0 0 14px -4px var(--brand);
+  background: linear-gradient(135deg, var(--brand), var(--brand-2)) !important;
+}
+.st-cset-ico.llm { background: linear-gradient(135deg, #4f6bff, #38bdf8) !important; }
+.st-cset-ico.dt { background: linear-gradient(135deg, #6366f1, #a78bfa) !important; }
+.st-cset-quota { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px !important; letter-spacing: .04em; }
+.st-ccard {
+  transition: border-color .18s var(--ios-ease), box-shadow .18s var(--ios-ease), background .18s var(--ios-ease);
+}
+.st-ccard:hover {
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--hairline)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 10%, transparent), 0 0 22px -12px color-mix(in srgb, var(--brand) 55%, transparent);
+}
+.st-ccard-name { font-size: 13px !important; font-weight: 680 !important; letter-spacing: -.01em; }
+.st-ccard-meta, .st-ccard-url { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px !important; }
+.st-ccard-act .st-btn { border-radius: 999px !important; font-weight: 600; }
+.st-cfields label, .st-cfield > label { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px !important; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--brand-ink) 68%, var(--ink3)) !important; }
+
+/* 减少动效：生成节点呼吸与面板状态灯不动 */
+@media (prefers-reduced-motion: reduce) {
+  .st-node.st-gen, .st-sheet .st-hd::before { animation: none !important; }
+}
