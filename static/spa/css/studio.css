@@ -1,25 +1,6 @@
-/* studio v10 · 视觉层（自 prototype/studio-v10.html 逐条移植，作用域 .st-app）
-   令牌：昼在 .st-app，夜在 html.dark .st-app（应用主题变量名为 dark）
-   皮肤：与应用其余 elui 页面同一语言——柔阴影分层、软描边、大圆角、悬浮浮起、焦点泛光 */
-.st-app{
-    --bg:#f6f6f4; --dot:#e3e3dd; --sf:#fff; --sf2:#f0f0ec; --ink:#1a1a18; --ink2:#6d6d67; --ink3:#9a9a93;
-    --line:#e4e4dd; --line2:#c8c8c0; --acc:#3f52e0; --acc-soft:#e9ecfd; --ok:#2f9e6e; --bad:#d43d3d; --warn:#b98a2e;
-    /* 软描边：卡片/输入用，避免到处硬 1px 线 */
-    --line-soft:color-mix(in srgb,var(--line) 68%,transparent);
-    /* 三级阴影：静置极轻、悬浮一层、浮层（浮卡/面板/对话框）一层 */
-    --shadow-sm:0 1px 2px rgba(28,28,22,.05);
-    --shadow:0 1px 2px rgba(28,28,22,.05),0 10px 24px -12px rgba(28,28,22,.20);
-    --shadow-lg:0 2px 6px -2px rgba(28,28,22,.08),0 20px 44px -18px rgba(28,28,22,.26);
-    /* 圆角阶：控件 10 / 卡片 16 / 面板 18 / 胶囊 99 */
-    --r-sm:10px; --r:16px; --r-lg:18px; --r-xl:22px;
-    --ease:cubic-bezier(.4,0,.2,1);
-  }
-  html.dark .st-app{ --bg:#141413; --dot:#232320; --sf:#1d1d1b; --sf2:#262623; --ink:#eceae3; --ink2:#a2a099; --ink3:#6e6c65;
-    --line:#2c2c28; --line2:#403f3a; --acc:#8b98ff; --acc-soft:#23264a; --ok:#4cc48e; --bad:#e06060; --warn:#d9a441;
-    --shadow-sm:0 1px 2px rgba(0,0,0,.4);
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 26px -12px rgba(0,0,0,.62);
-    --shadow-lg:0 2px 6px -2px rgba(0,0,0,.5),0 22px 48px -18px rgba(0,0,0,.72);
-  }
+/* studio · 视觉层（作用域 .st-app）
+   设计令牌唯一来源：static/spa/css/tokens.css（浅/深/别名/EP 映射都在那里）
+   本文件只写布局与皮肤规则，不再定义主题变量 */
   /* 注意：reset 必须用 :where() 清零特异性，否则 (0,3,0) 会压过所有组件规则的 padding */
   .st-app :where(:not(.mc-chat):not(.mc-chat *)){box-sizing:border-box;margin:0;padding:0}
   /* studio 视图隐藏全局状态条并回收其网格行（原型 studio 页无此条；rail 末行即打卡条） */
@@ -504,30 +485,6 @@
 .st-btn.busy { opacity: .6; pointer-events: none; }
 
 /* ===== iOS 化 · 科技感视觉层（后置覆盖：令牌 + 玻璃拟态 + 分段控件 + 胶囊按钮） ===== */
-.st-app {
-  /* iOS 浅色令牌 */
-  --bg: #f2f2f7; --dot: #e5e5ea; --sf: rgba(255, 255, 255, .78); --sf2: rgba(120, 120, 128, .12);
-  --ink: #1c1c1e; --ink2: rgba(60, 60, 67, .72); --ink3: rgba(60, 60, 67, .45);
-  --line: rgba(60, 60, 67, .14); --line2: rgba(60, 60, 67, .26);
-  --acc: #007aff; --acc-soft: rgba(0, 122, 255, .14); --ok: #34c759; --bad: #ff3b30; --warn: #ff9500;
-  --seg: rgba(120, 120, 128, .16); --seg-on: #ffffff; --seg-ink: rgba(60, 60, 67, .7);
-  --glass: rgba(255, 255, 255, .62); --hairline: rgba(60, 60, 67, .12);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .04);
-  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 12px 32px -12px rgba(0, 0, 0, .16);
-  --shadow-lg: 0 2px 8px -2px rgba(0, 0, 0, .08), 0 28px 64px -20px rgba(0, 0, 0, .24);
-}
-html.dark .st-app {
-  /* iOS 深色令牌 */
-  --bg: #000000; --dot: #1c1c1e; --sf: rgba(28, 28, 30, .66); --sf2: rgba(120, 120, 128, .2);
-  --ink: #f5f5f7; --ink2: rgba(235, 235, 245, .68); --ink3: rgba(235, 235, 245, .4);
-  --line: rgba(255, 255, 255, .1); --line2: rgba(255, 255, 255, .2);
-  --acc: #0a84ff; --acc-soft: rgba(10, 132, 255, .2); --ok: #30d158; --bad: #ff453a; --warn: #ff9f0a;
-  --seg: rgba(120, 120, 128, .24); --seg-on: rgba(255, 255, 255, .16); --seg-ink: rgba(235, 235, 245, .72);
-  --glass: rgba(10, 10, 12, .55); --hairline: rgba(255, 255, 255, .09);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .5);
-  --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 16px 40px -16px rgba(0, 0, 0, .7);
-  --shadow-lg: 0 2px 8px -2px rgba(0, 0, 0, .6), 0 32px 72px -24px rgba(0, 0, 0, .85);
-}
 /* 环境光晕：科技感底光（蓝 + 品牌橙，极低透明度） */
 .st-app {
   background:
@@ -628,19 +585,6 @@ html.dark .st-app {
 .st-cfg-app .st-cfg-wrap { flex: 1; min-height: 0; overflow-y: auto; }
 
 /* ===== 内部页面风格统一（iOS 层延伸到弹层/EP 控件/内部面板） ===== */
-/* Element Plus 全局主题变量（el-dialog 等 teleport 到 body，需挂在 html 上） */
-html {
-  --el-color-primary: #007aff; --el-color-primary-light-3: #3395ff; --el-color-primary-light-5: #66aeff;
-  --el-color-primary-light-7: #99c7ff; --el-color-primary-light-8: #b3d5ff; --el-color-primary-light-9: #cce4ff;
-  --el-color-primary-dark-2: #0062cc;
-  --el-border-radius-base: 10px; --el-border-radius-small: 8px;
-  --el-fill-color-light: rgba(120, 120, 128, .12);
-}
-html.dark {
-  --el-color-primary: #0a84ff; --el-color-primary-light-3: #3395ff; --el-color-primary-light-5: #66aeff;
-  --el-color-primary-light-7: #99c7ff; --el-color-primary-light-8: #b3d5ff; --el-color-primary-light-9: #cce4ff;
-  --el-color-primary-dark-2: #0062cc;
-}
 /* EP 主按钮跟随系统蓝；弹层大圆角 + 玻璃 */
 .el-button--primary { background: var(--el-color-primary); border-color: var(--el-color-primary); }
 .el-dialog { border-radius: 20px; overflow: hidden; }
@@ -769,7 +713,6 @@ html.dark {
 
 /* ===== 01 轮：Element Plus 弹层（dialog / form / tab / button）全面 iOS 化 ===== */
 /* 关键：EP 的 .el-dialog__header.show-close 等规则优先级 (0,2,0)，必须同或更高，且后置加载。 */
-html:root { --el-dialog-padding-primary: 22px; }
 .el-dialog {
   border-radius: 20px !important; border: 1px solid var(--hairline) !important;
   box-shadow: 0 32px 80px -24px rgba(0, 0, 0, .5) !important;
@@ -852,35 +795,6 @@ html.dark .el-dialog { background: #1c1c1e !important; }
 .el-dialog .el-collapse-item__content { font-size: 13px; padding-bottom: 0; }
 
 /* ===== 01 轮：旧外壳 / 非 studio 页面也统一 iOS 视觉（:root 层覆盖） ===== */
-:root {
-  --bg: #f2f2f7; --bg-2: #e9e9ef; --surface: rgba(255, 255, 255, .86);
-  --surface-2: rgba(120, 120, 128, .12); --surface-hover: rgba(120, 120, 128, .16); --panel: #ffffff;
-  --line: rgba(60, 60, 67, .14); --line-strong: rgba(60, 60, 67, .24); --line-soft: rgba(60, 60, 67, .08);
-  --ink: #1c1c1e; --ink-2: rgba(60, 60, 67, .82); --muted: rgba(60, 60, 67, .6); --faint: rgba(60, 60, 67, .4);
-  --brand: #007aff; --brand-2: #3395ff; --brand-ink: #0062cc; --brand-soft: rgba(0, 122, 255, .12); --brand-ring: rgba(0, 122, 255, .2);
-  --teal: #30b0a0; --violet: #5e5ce6; --ok: #34c759; --warn: #ff9500; --err: #ff3b30;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, .05); --shadow-2: 0 10px 28px -12px rgba(0, 0, 0, .18); --shadow-3: 0 24px 60px -24px rgba(0, 0, 0, .35);
-  --r-xs: 8px; --r-sm: 12px; --r-md: 16px; --r-lg: 20px; --r-xl: 24px;
-  --el-color-primary: #007aff; --el-color-primary-light-3: #3395ff; --el-color-primary-light-5: #66aeff;
-  --el-color-primary-light-7: #99c7ff; --el-color-primary-light-8: #b3d5ff; --el-color-primary-light-9: #e5efff; --el-color-primary-dark-2: #0062cc;
-  --el-bg-color: #ffffff; --el-bg-color-page: #f2f2f7; --el-fill-color-blank: #ffffff;
-  --el-fill-color-light: rgba(120, 120, 128, .12); --el-border-color: rgba(60, 60, 67, .2); --el-border-color-light: rgba(60, 60, 67, .14); --el-border-color-lighter: rgba(60, 60, 67, .08);
-  --el-text-color-primary: #1c1c1e; --el-text-color-regular: rgba(60, 60, 67, .82); --el-text-color-secondary: rgba(60, 60, 67, .6); --el-text-color-placeholder: rgba(60, 60, 67, .4);
-  --el-border-radius-base: 12px;
-}
-html.dark {
-  --bg: #000000; --bg-2: #0b0b0d; --surface: rgba(28, 28, 30, .82); --surface-2: rgba(120, 120, 128, .22); --surface-hover: rgba(120, 120, 128, .3); --panel: #1c1c1e;
-  --line: rgba(255, 255, 255, .1); --line-strong: rgba(255, 255, 255, .2); --line-soft: rgba(255, 255, 255, .06);
-  --ink: #f5f5f7; --ink-2: rgba(235, 235, 245, .82); --muted: rgba(235, 235, 245, .6); --faint: rgba(235, 235, 245, .38);
-  --brand: #0a84ff; --brand-2: #3395ff; --brand-ink: #66b0ff; --brand-soft: rgba(10, 132, 255, .18); --brand-ring: rgba(10, 132, 255, .24);
-  --ok: #30d158; --warn: #ff9f0a; --err: #ff453a;
-  --butt: #1c1c1e; --tertiary: rgba(28, 28, 30, .75);
-  --el-color-primary: #0a84ff; --el-color-primary-light-3: #3395ff; --el-color-primary-light-5: #66aeff;
-  --el-color-primary-light-7: #99c7ff; --el-color-primary-light-8: #b3d5ff; --el-color-primary-light-9: #e5efff; --el-color-primary-dark-2: #0062cc;
-  --el-bg-color: #1c1c1e; --el-bg-color-page: #000000; --el-fill-color-blank: #1c1c1e;
-  --el-fill-color-light: rgba(120, 120, 128, .2); --el-border-color: rgba(255, 255, 255, .18); --el-border-color-light: rgba(255, 255, 255, .1); --el-border-color-lighter: rgba(255, 255, 255, .06);
-  --el-text-color-primary: #f5f5f7; --el-text-color-regular: rgba(235, 235, 245, .82); --el-text-color-secondary: rgba(235, 235, 245, .6); --el-text-color-placeholder: rgba(235, 235, 245, .38);
-}
 /* 旧外壳框架：侧栏 / 顶栏 / 状态栏改为玻璃拟态 */
 .ds-shell { background: var(--bg); color: var(--ink); }
 .ds-sidebar { background: rgba(255, 255, 255, .7); backdrop-filter: blur(24px) saturate(150%); -webkit-backdrop-filter: blur(24px) saturate(150%); border-right: 1px solid var(--line); }
@@ -948,10 +862,6 @@ html.dark .ds-statusbar { background: rgba(20, 20, 22, .6); }
 .st-app .mc-chat .el-input__wrapper, .st-app .mc-inputbar .el-button { min-height: 40px; height: 40px; }
 .st-app .mc-inputbar .el-button { padding: 0 16px; }
 
-/* ===== 02b: 分段控件令牌提到 :root（旧外壳页面不在 .st-app 内也要生效） ===== */
-:root { --seg: rgba(120, 120, 128, .16); --seg-on: #ffffff; --seg-ink: rgba(60, 60, 67, .72); --glass: rgba(255, 255, 255, .62); --hairline: rgba(60, 60, 67, .12); --acc: #007aff; --acc-soft: rgba(0, 122, 255, .14); }
-html.dark { --seg: rgba(120, 120, 128, .24); --seg-on: rgba(255, 255, 255, .16); --seg-ink: rgba(235, 235, 245, .72); --glass: rgba(10, 10, 12, .55); --hairline: rgba(255, 255, 255, .09); --acc: #0a84ff; --acc-soft: rgba(10, 132, 255, .2); }
-
 /* ===== 02c: 全局 el-tabs → iOS 分段胶囊（旧页面的 tabs 与弹框一致） ===== */
 .el-tabs__header { margin: 0 0 14px !important; }
 .el-tabs__nav-wrap::after { display: none !important; }
@@ -999,9 +909,6 @@ html.dark .el-select-dropdown { background: rgba(28, 28, 30, .92) !important; }
    - 旧外壳（/home /projects /new/* /项目详情）与 studio 走同一套 iOS 语言
    - Large-title 页头、分组 inset 卡片、胶囊筛选、系统蓝选中、暗色玻璃
    ========================================================================== */
-:root {
-  --pad-page: 26px 34px 64px; --topbar-h: 56px; --statusbar-h: 30px; --ios-ease: cubic-bezier(.32,.72,0,1);
-}
 html { font-synthesis: none; text-rendering: optimizeLegibility; }
 body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
   background: var(--bg); color: var(--ink); letter-spacing: -.005em; }
@@ -1211,85 +1118,6 @@ html.dark .ds-shell {
    - 卡片/弹层：双层边框高光 + 轻量深度，大圆角 20-22px
    - 选中/主操作：系统靛蓝 #3b6bff → 青 #22d3ee 渐变（灵动、科技）
    ========================================================================== */
-:root {
-  /* --- 浅色主题令牌（覆盖 855/952 行旧值）--- */
-  --bg: #eef1f8;
-  --bg-2: #e2e7f3;
-  --surface: rgba(255, 255, 255, .72);
-  --surface-2: rgba(226, 232, 246, .72);
-  --surface-hover: rgba(255, 255, 255, .92);
-  --panel: rgba(255, 255, 255, .86);
-  --glass: rgba(255, 255, 255, .56);
-  --hairline: rgba(120, 132, 168, .18);
-  --line: rgba(120, 132, 168, .16);
-  --line-strong: rgba(120, 132, 168, .28);
-  --line-soft: rgba(120, 132, 168, .1);
-  --ink: #171a26;
-  --ink-2: rgba(28, 33, 52, .78);
-  --muted: rgba(28, 33, 52, .58);
-  --faint: rgba(28, 33, 52, .38);
-  --brand: #3b6bff;
-  --brand-2: #22d3ee;
-  --brand-ink: #2a55e8;
-  --brand-soft: rgba(59, 107, 255, .12);
-  --brand-ring: rgba(59, 107, 255, .2);
-  --seg: rgba(120, 132, 168, .16);
-  --seg-on: #ffffff;
-  --seg-ink: rgba(28, 33, 52, .68);
-  --acc: #3b6bff;
-  --acc-soft: rgba(59, 107, 255, .14);
-  --ok: #18a56e; --warn: #e08a12; --err: #e5484d;
-  --shadow-1: 0 1px 2px rgba(28, 40, 80, .05);
-  --shadow-2: 0 12px 32px -14px rgba(28, 40, 80, .22);
-  --shadow-3: 0 28px 72px -26px rgba(28, 40, 80, .34);
-  --r-xs: 8px; --r-sm: 12px; --r-md: 16px; --r-lg: 20px; --r-xl: 24px;
-  --ios-ease: cubic-bezier(.32, .72, 0, 1);
-  --el-color-primary: #3b6bff; --el-color-primary-light-3: #6188ff; --el-color-primary-light-5: #8aa6ff;
-  --el-color-primary-light-7: #b3c4ff; --el-color-primary-light-8: #c9d5ff; --el-color-primary-light-9: #e5ebff; --el-color-primary-dark-2: #2a55e8;
-  --el-bg-color: #ffffff; --el-bg-color-page: #eef1f8; --el-fill-color-blank: #ffffff;
-  --el-fill-color-light: rgba(120, 132, 168, .12);
-  --el-border-color: rgba(120, 132, 168, .26); --el-border-color-light: rgba(120, 132, 168, .16); --el-border-color-lighter: rgba(120, 132, 168, .1);
-  --el-text-color-primary: #171a26; --el-text-color-regular: rgba(28, 33, 52, .78); --el-text-color-secondary: rgba(28, 33, 52, .58); --el-text-color-placeholder: rgba(28, 33, 52, .38);
-}
-html.dark {
-  /* --- 深色深空令牌 --- */
-  --bg: #06070d;
-  --bg-2: #0b0d18;
-  --surface: rgba(22, 25, 38, .74);
-  --surface-2: rgba(34, 38, 56, .72);
-  --surface-hover: rgba(48, 54, 78, .8);
-  --panel: rgba(22, 25, 38, .88);
-  --glass: rgba(10, 12, 20, .58);
-  --hairline: rgba(140, 156, 210, .16);
-  --line: rgba(140, 156, 210, .14);
-  --line-strong: rgba(140, 156, 210, .26);
-  --line-soft: rgba(140, 156, 210, .08);
-  --ink: #eef1fb;
-  --ink-2: rgba(222, 228, 248, .8);
-  --muted: rgba(200, 208, 236, .62);
-  --faint: rgba(190, 200, 232, .42);
-  --brand: #5b7dff;
-  --brand-2: #36d6f0;
-  --brand-ink: #8fa8ff;
-  --brand-soft: rgba(91, 125, 255, .18);
-  --brand-ring: rgba(91, 125, 255, .26);
-  --seg: rgba(120, 136, 190, .22);
-  --seg-on: rgba(255, 255, 255, .16);
-  --seg-ink: rgba(222, 228, 248, .74);
-  --acc: #5b7dff;
-  --acc-soft: rgba(91, 125, 255, .2);
-  --ok: #35d39a; --warn: #ffb03a; --err: #ff5c63;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, .5);
-  --shadow-2: 0 16px 40px -18px rgba(0, 0, 0, .75);
-  --shadow-3: 0 32px 80px -24px rgba(0, 0, 0, .85);
-  --el-color-primary: #5b7dff; --el-color-primary-light-3: #7d99ff; --el-color-primary-light-5: #a0b4ff;
-  --el-color-primary-light-7: #c3d0ff; --el-color-primary-light-8: #d5deff; --el-color-primary-light-9: #e9eeff; --el-color-primary-dark-2: #4a6ae6;
-  --el-bg-color: #161a26; --el-bg-color-page: #06070d; --el-fill-color-blank: #161a26;
-  --el-fill-color-light: rgba(120, 136, 190, .18);
-  --el-border-color: rgba(140, 156, 210, .28); --el-border-color-light: rgba(140, 156, 210, .16); --el-border-color-lighter: rgba(140, 156, 210, .08);
-  --el-text-color-primary: #eef1fb; --el-text-color-regular: rgba(222, 228, 248, .8); --el-text-color-secondary: rgba(200, 208, 236, .62); --el-text-color-placeholder: rgba(190, 200, 232, .42);
-}
-
 /* ---------- 全局背景：深空光晕（浅）/ 星云（深） ---------- */
 body {
   background:

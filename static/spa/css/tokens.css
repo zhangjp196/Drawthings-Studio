@@ -1,0 +1,148 @@
+/* ============================================================================
+   Drawthings Studio · 设计令牌唯一来源（tokens.css）
+   浅色 = 霜白 Vision；深色 = html.dark 深空。所有页面（旧外壳 / studio）共享同一套值；
+   旧变量名（--sf/--acc/--ink2…）只做别名，不再各自定义深浅两套。
+   改动任何颜色/圆角/阴影只改这一个文件。
+   ========================================================================== */
+:root {
+  /* ---- 表面 / 玻璃 ---- */
+  --bg: #eef1f8;
+  --bg-2: #e2e7f3;
+  --surface: rgba(255, 255, 255, .72);
+  --surface-2: rgba(226, 232, 246, .72);
+  --surface-hover: rgba(255, 255, 255, .92);
+  --panel: rgba(255, 255, 255, .86);
+  --glass: rgba(255, 255, 255, .56);
+  --hairline: rgba(120, 132, 168, .18);
+  --line: rgba(120, 132, 168, .16);
+  --line-strong: rgba(120, 132, 168, .28);
+  --line-soft: rgba(120, 132, 168, .1);
+  /* ---- 文字 ---- */
+  --ink: #171a26;
+  --ink-2: rgba(28, 33, 52, .78);
+  --muted: rgba(28, 33, 52, .58);
+  --faint: rgba(28, 33, 52, .38);
+  /* ---- 品牌 / 语义 ---- */
+  --brand: #3b6bff;
+  --brand-2: #22d3ee;
+  --brand-ink: #2a55e8;
+  --brand-soft: rgba(59, 107, 255, .12);
+  --brand-ring: rgba(59, 107, 255, .2);
+  --teal: #0d9f96;
+  --violet: #7a5cf0;
+  --ok: #18a56e;
+  --warn: #e08a12;
+  --err: #e5484d;
+  /* ---- 分段控件 ---- */
+  --seg: rgba(120, 132, 168, .16);
+  --seg-on: #ffffff;
+  --seg-ink: rgba(28, 33, 52, .68);
+  /* ---- 深度 / 圆角 / 尺寸 ---- */
+  --shadow-1: 0 1px 2px rgba(28, 40, 80, .05);
+  --shadow-2: 0 12px 32px -14px rgba(28, 40, 80, .22);
+  --shadow-3: 0 28px 72px -26px rgba(28, 40, 80, .34);
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-xl: 24px;
+  --r: var(--r-md);
+  --pad-page: 26px 34px 64px;
+  --topbar-h: 56px;
+  --statusbar-h: 30px;
+  --ios-ease: cubic-bezier(.32, .72, 0, 1);
+  --ease: var(--ios-ease);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  /* ---- 旧 studio 别名（向后兼容，全部派生自上方规范变量） ---- */
+  --dot: var(--bg-2);
+  --ink1: var(--ink);
+  --sf: var(--surface);
+  --sf2: var(--surface-2);
+  --ink2: var(--ink-2);
+  --ink3: var(--faint);
+  --line2: var(--line-strong);
+  --acc: var(--brand);
+  --acc-soft: var(--brand-soft);
+  --bad: var(--err);
+  --shadow-sm: var(--shadow-1);
+  --shadow: var(--shadow-2);
+  --shadow-lg: var(--shadow-3);
+  /* ---- Element Plus 映射（浅色） ---- */
+  --el-color-primary: #3b6bff;
+  --el-color-primary-light-3: #6188ff;
+  --el-color-primary-light-5: #8aa6ff;
+  --el-color-primary-light-7: #b3c4ff;
+  --el-color-primary-light-8: #c9d5ff;
+  --el-color-primary-light-9: #e5ebff;
+  --el-color-primary-dark-2: #2a55e8;
+  --el-color-success: var(--ok);
+  --el-color-warning: var(--warn);
+  --el-color-danger: var(--err);
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: var(--bg);
+  --el-fill-color-blank: #ffffff;
+  --el-fill-color-light: rgba(120, 132, 168, .12);
+  --el-border-color: rgba(120, 132, 168, .26);
+  --el-border-color-light: rgba(120, 132, 168, .16);
+  --el-border-color-lighter: rgba(120, 132, 168, .1);
+  --el-text-color-primary: var(--ink);
+  --el-text-color-regular: var(--ink-2);
+  --el-text-color-secondary: var(--muted);
+  --el-text-color-placeholder: var(--faint);
+  --el-overlay-color: rgba(8, 12, 28, .55);
+  --el-border-radius-base: 12px;
+  --el-border-radius-small: 8px;
+  --el-card-border-radius: var(--r-md);
+  --el-dialog-border-radius: var(--r-xl);
+  --el-message-box-border-radius: var(--r-lg);
+  --el-font-family: var(--font);
+  --el-dialog-padding-primary: 22px;
+}
+
+html.dark {
+  --bg: #06070d;
+  --bg-2: #0b0d18;
+  --surface: rgba(22, 25, 38, .74);
+  --surface-2: rgba(34, 38, 56, .72);
+  --surface-hover: rgba(48, 54, 78, .8);
+  --panel: rgba(22, 25, 38, .88);
+  --glass: rgba(10, 12, 20, .58);
+  --hairline: rgba(140, 156, 210, .16);
+  --line: rgba(140, 156, 210, .14);
+  --line-strong: rgba(140, 156, 210, .26);
+  --line-soft: rgba(140, 156, 210, .08);
+  --ink: #eef1fb;
+  --ink-2: rgba(222, 228, 248, .8);
+  --muted: rgba(200, 208, 236, .62);
+  --faint: rgba(190, 200, 232, .42);
+  --brand: #5b7dff;
+  --brand-2: #36d6f0;
+  --brand-ink: #8fa8ff;
+  --brand-soft: rgba(91, 125, 255, .18);
+  --brand-ring: rgba(91, 125, 255, .26);
+  --seg: rgba(120, 136, 190, .22);
+  --seg-on: rgba(255, 255, 255, .16);
+  --seg-ink: rgba(222, 228, 248, .74);
+  --ok: #35d39a;
+  --warn: #ffb03a;
+  --err: #ff5c63;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .5);
+  --shadow-2: 0 16px 40px -18px rgba(0, 0, 0, .75);
+  --shadow-3: 0 32px 80px -24px rgba(0, 0, 0, .85);
+  --el-color-primary: #5b7dff;
+  --el-color-primary-light-3: #7d99ff;
+  --el-color-primary-light-5: #a0b4ff;
+  --el-color-primary-light-7: #c3d0ff;
+  --el-color-primary-light-8: #d5deff;
+  --el-color-primary-light-9: #e9eeff;
+  --el-color-primary-dark-2: #4a6ae6;
+  --el-bg-color: #161a26;
+  --el-bg-color-page: var(--bg);
+  --el-fill-color-blank: #161a26;
+  --el-fill-color-light: rgba(120, 136, 190, .18);
+  --el-border-color: rgba(140, 156, 210, .28);
+  --el-border-color-light: rgba(140, 156, 210, .16);
+  --el-border-color-lighter: rgba(140, 156, 210, .08);
+  --el-overlay-color: rgba(0, 0, 0, .62);
+}
