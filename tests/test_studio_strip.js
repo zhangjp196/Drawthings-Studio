@@ -43,7 +43,7 @@ test('strip compiles, registers and declares the v10 emits', () => {
   assert.doesNotThrow(() => ctx.Vue.compile(comp.template), 'template must compile');
   assert.equal(
     JSON.stringify(comp.emits),
-    JSON.stringify(['new', 'theme', 'add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project']),
+    JSON.stringify(['new', 'add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project']),
   );
   // 顶层就是原型 .strip，复用 studio.css，不引入私有类名
   assert.match(comp.template.trim(), /^<div class="st-strip">/);
@@ -52,14 +52,30 @@ test('strip compiles, registers and declares the v10 emits', () => {
   assert.ok(comp.template.includes('class="st-goal"'));
   assert.ok(comp.template.includes('class="st-bar"'));
   assert.ok(comp.template.includes('class="st-btn st-pri st-exportbtn"'));
-  assert.equal((comp.template.match(/class="st-ib"/g) || []).length, 5, '夜昼 + 落章/检索/沉浸 + more summary');
+  assert.equal((comp.template.match(/class="st-ib"/g) || []).length, 4, '落章/检索/沉浸 + more summary');
   assert.ok(comp.template.includes('st-vtab'), 'view tabs missing');
+});
+
+test('strip keeps row 1 global and moves project context into row 2', () => {
+  const tpl = makeCtx().Views.studioStrip.template;
+  const r1End = tpl.indexOf('<div class="st-strip-r2"');
+  assert.ok(r1End > 0, 'row 2 missing');
+  const r1 = tpl.slice(tpl.indexOf('<div class="st-strip-r1">'), r1End);
+  const r2 = tpl.slice(r1End);
+  assert.ok(r1.includes('<top-tabs />'), 'row 1 must keep global navigation');
+  assert.ok(r1.includes('st-newbtn'), 'row 1 must keep the global new-project action');
+  assert.ok(!r1.includes('st-proj'), 'project context must not live in row 1');
+  assert.ok(!r1.includes('st-backbtn'), 'back button must not live in row 1');
+  assert.ok(r2.includes('st-backbtn'), 'row 2 must own the back button');
+  assert.ok(r2.includes('class="st-proj"'), 'row 2 must own the active project context');
+  assert.ok(r2.includes('st-vtabs'), 'row 2 must keep workspace view tabs');
+  assert.ok(r2.includes('st-exportbtn'), 'row 2 must keep project actions');
 });
 
 test('strip emits from its five controls', () => {
   const ctx = makeCtx();
   const tpl = ctx.Views.studioStrip.template;
-  for (const ev of ['new', 'theme', 'add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project']) {
+  for (const ev of ['new', 'add-chapter', 'palette', 'zen', 'back', 'view', 'bible', 'export', 'delete-project']) {
     assert.ok(tpl.includes(`$emit('${ev}'`), `missing emit ${ev}`);
   }
   // 图标按钮的 SVG（落章 / 检索 / 沉浸）
@@ -72,7 +88,7 @@ test('strip emits from its five controls', () => {
   }
   assert.ok(!tpl.includes('灵感'), '灵感入口应已移除');
   assert.ok(!tpl.includes('running') && !/\.st-b|class="st-b"/.test(tpl.replace(/st-bar/g, '')), '工单角标应已移除');
-  assert.equal((tpl.match(/class="ic" viewBox="0 0 16 16"/g) || []).length, 10);
+  assert.equal((tpl.match(/class="ic" viewBox="0 0 16 16"/g) || []).length, 9);
 });
 
 test('strip shows title, kind mark, goal progress and word count', () => {

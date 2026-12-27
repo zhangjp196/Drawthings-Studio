@@ -65,7 +65,10 @@ def _sqlite_pragma(dbapi_conn, _record):
     cur.close()
 
 
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+# 后台任务每次 commit 后都会立刻序列化 job/run 对象并广播快照；默认的
+# expire_on_commit 会在读取属性时再发一组 SELECT，等于每次进度更新多查两遍库。
+# 本项目的 id/时间戳均在写入前显式赋值，不需要提交后自动过期；确需强刷新时仍用 db.refresh()。
+SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 Base = declarative_base()
 
 
@@ -587,6 +590,15 @@ def _indexes():
         "CREATE INDEX IF NOT EXISTS idx_jobs_status ON generation_jobs(status)",
         "CREATE INDEX IF NOT EXISTS idx_project_jobs_project ON project_jobs(project_id)",
         "CREATE INDEX IF NOT EXISTS idx_project_jobs_status ON project_jobs(status)",
+        # 任务中心全局/按项目/按作品倒序查询，以及 active=1 状态筛选
+        "CREATE INDEX IF NOT EXISTS idx_project_jobs_created ON project_jobs(created_at)",
+        "CREATE INDEX IF NOT EXISTS idx_generation_jobs_created ON generation_jobs(created_at)",
+        "CREATE INDEX IF NOT EXISTS idx_project_jobs_project_created ON project_jobs(project_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS idx_generation_jobs_micro_created ON generation_jobs(micro_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS idx_project_jobs_status_created ON project_jobs(status, created_at)",
+        "CREATE INDEX IF NOT EXISTS idx_generation_jobs_status_created ON generation_jobs(status, created_at)",
+        "CREATE INDEX IF NOT EXISTS idx_project_jobs_status_updated ON project_jobs(status, updated_at)",
+        "CREATE INDEX IF NOT EXISTS idx_generation_jobs_status_updated ON generation_jobs(status, updated_at)",
         # 列表页：kind/status 过滤 + created_at/updated_at 排序的覆盖索引（避免全表扫描 + 排序）
         "CREATE INDEX IF NOT EXISTS idx_projects_kind_status_created ON projects(kind, status, created_at)",
         "CREATE INDEX IF NOT EXISTS idx_projects_kind_status_updated ON projects(kind, status, updated_at)",
@@ -597,6 +609,11 @@ def _indexes():
         # 微创作列表按 updated_at 排序；作品集预览按会话聚合最近消息
         "CREATE INDEX IF NOT EXISTS idx_micro_works_updated ON micro_works(updated_at)",
         "CREATE INDEX IF NOT EXISTS idx_micro_messages_session_id ON micro_messages(session_id, id)",
+        # 详情页高频子资源
+        "CREATE INDEX IF NOT EXISTS idx_chapter_versions_chapter ON chapter_versions(chapter_id, id)",
+        "CREATE INDEX IF NOT EXISTS idx_canvas_ideas_project ON canvas_ideas(project_id, id)",
+        "CREATE INDEX IF NOT EXISTS idx_bible_entries_project ON bible_entries(project_id, id)",
+        "CREATE INDEX IF NOT EXISTS idx_assets_message_url ON assets(message_id, url)",
     ]
     with engine.connect() as conn:
         for s in stmts:
@@ -604,36 +621,42 @@ def _indexes():
                 conn.execute(text(s))
             except Exception:
                 pass  # 旧库可能尚无该表/列：跳过该索引，不影响启动
+        try:
+            conn.exec_driver_sql("PRAGMA optimize")
+        except Exception:
+            pass
         conn.commit()
 
 
 def _migrate_seasons():
     """多季迁移：旧项目（有章节但无季）自动建「第 1 季」并把其全部章节归入。幂等。"""
-    from models import Project, Season
+    from models import Chapter, Project, Season
 
     db = SessionLocal()
     try:
-        for p in db.query(Project).all():
-            seasons = db.query(Season).filter(Season.project_id == p.id).all()
-            if not seasons:
-                # 仅在确有章节时才建第 1 季（空项目不必预建）
-                from models import Chapter
-
-                has_ch = db.query(Chapter).filter(Chapter.project_id == p.id).count() > 0
-                if not has_ch:
-                    continue
-                s1 = Season(
-                    id=uuid_hex12(),
-                    project_id=p.id,
-                    number=1,
-                    title="",
-                    created_at=_now_iso(),
-                    updated_at=_now_iso(),
-                )
-                db.add(s1)
-                db.flush()
-                for ch in db.query(Chapter).filter(Chapter.project_id == p.id).all():
-                    ch.season_id = s1.id
+        # 只取确实没有季的项目；正常已迁移数据库这里返回空，不再逐项目 N+1 查询。
+        missing = (
+            db.query(Project)
+            .outerjoin(Season, Season.project_id == Project.id)
+            .filter(Season.id.is_(None))
+            .all()
+        )
+        for p in missing:
+            chapters = db.query(Chapter).filter(Chapter.project_id == p.id).all()
+            if not chapters:
+                continue
+            s1 = Season(
+                id=uuid_hex12(),
+                project_id=p.id,
+                number=1,
+                title="",
+                created_at=_now_iso(),
+                updated_at=_now_iso(),
+            )
+            db.add(s1)
+            db.flush()
+            for ch in chapters:
+                ch.season_id = s1.id
         db.commit()
     finally:
         db.close()

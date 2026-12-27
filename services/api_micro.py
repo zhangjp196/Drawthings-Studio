@@ -4,11 +4,8 @@
 会话推理与生成在 `services/micro_agent.py`；共享基础设施取 `services/api_common.py`。
 """
 
-import asyncio
 import json
-import logging
 import uuid
-from functools import partial
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -17,10 +14,9 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from config_store import ConfigStore
-from db import SessionLocal, get_db
+from db import get_db
 from i18n import L
 from models import Asset, GenerationJob, MicroMessage, MicroSession, MicroWork
-from services import events as E
 from services import jobs, task_manager
 from services.api_common import (
     MEDIA_DIR,
@@ -34,8 +30,7 @@ from services.api_common import (
     _lang,
     _llm_view,
 )
-from services.api_tasks import micro_job_snapshot
-from services.drawthings import MAX_SIDE_LIMIT, MAX_VIDEO_SECONDS, extract_last_frame
+from services.drawthings import MAX_SIDE_LIMIT, MAX_VIDEO_SECONDS
 from services.media_files import (
     cleanup_message_media,
     export_pdf,
@@ -47,16 +42,17 @@ from services.media_files import (
 )
 from services.micro_agent import (
     is_novel_work,
-    is_video_path,
-    llm_score_media,
     norm_score_mode,
     norm_work_kind,
-    run_micro_chat,
-    run_regenerate,
 )
-from services.micro_parts import dump_parts, load_parts
+from services.micro_parts import load_parts
 from services.pipeline import _now
-from services.pipeline_common import run_sync
+from services.task_micro import (
+    run_micro_chat_job,
+    run_micro_regenerate_job,
+    run_micro_score_job,
+)
+from services.task_snapshots import micro_job_snapshot
 
 router = APIRouter(prefix="/api/micro", tags=["micro"])
 
@@ -321,8 +317,16 @@ def micro_works_gallery(request: Request, work_id: str, db: Session = Depends(ge
     """作品（= 该作品下所有会话里助手生成的媒体：图/视频）。按生成时间倒序。"""
     work = _work_or_404(db, work_id, _lang(request))
     sess_title = {s.id: s.title for s in work.sessions}
+    # 画廊只消费消息摘要/媒体字段；不要实例化整条 MicroMessage（parts/images 可能很大）。
     msgs = (
-        db.query(MicroMessage)
+        db.query(
+            MicroMessage.id.label("id"),
+            MicroMessage.session_id.label("session_id"),
+            MicroMessage.media_url.label("media_url"),
+            MicroMessage.prompt.label("prompt"),
+            MicroMessage.content.label("content"),
+            MicroMessage.created_at.label("created_at"),
+        )
         .join(MicroSession, MicroMessage.session_id == MicroSession.id)
         .filter(
             MicroSession.micro_id == work_id,
@@ -407,10 +411,11 @@ def micro_jobs(
 ):
     """生成任务列表（Job）：可按 active=1 只看运行中；用于可观测与「停止生成」。"""
     _work_or_404(db, work_id, _lang(request))
+    jobs.reap_stale(db, GenerationJob)
     q = db.query(GenerationJob).filter(GenerationJob.micro_id == work_id)
     if active:
         q = q.filter(GenerationJob.status == "running")
-    jobs = q.order_by(GenerationJob.created_at.desc()).limit(min(max(limit, 1), 100)).all()
+    rows = q.order_by(GenerationJob.created_at.desc()).limit(min(max(limit, 1), 100)).all()
     return {
         "jobs": [
             {
@@ -427,9 +432,9 @@ def micro_jobs(
                 "updated_at": j.updated_at or "",
                 "finished_at": j.finished_at or "",
             }
-            for j in jobs
+            for j in rows
         ],
-        "total": len(jobs),
+        "total": len(rows),
     }
 
 
@@ -803,7 +808,7 @@ async def micro_chat(request: Request, work_id: str, session_id: str, db: Sessio
     )
     task_manager.spawn(
         job.id,
-        _run_micro_chat_job(
+        run_micro_chat_job(
             job.id,
             work_id,
             session_id,
@@ -816,149 +821,6 @@ async def micro_chat(request: Request, work_id: str, session_id: str, db: Sessio
         ),
     )
     return {"job_id": job.id, "session_id": session_id, "assistant_id": assistant_id, "user_index": user_idx}
-
-
-def _history_limit(llm_cfg) -> int:
-    """上下文越长，一次多取一些历史；最终仍由 trim_history 按 token 预算裁剪。"""
-    context = int(getattr(llm_cfg, "context_length", 0) or 0)
-    if context <= 0:
-        return 20
-    return min(200, max(20, context // 100))
-
-
-def _history_for(db: Session, session_id: str, before_index: int, limit: int = 20) -> list[dict]:
-    """取某条消息之前最近 N 条历史（附图转回磁盘路径，供多模态入图）。"""
-    rows = (
-        db.query(MicroMessage)
-        .filter(MicroMessage.session_id == session_id, MicroMessage.index < before_index)
-        .order_by(MicroMessage.index.desc())
-        .limit(limit)
-        .all()
-    )
-    history = []
-    for r in reversed(rows):
-        imgs = []
-        if r.images:
-            try:
-                for u in json.loads(r.images):
-                    p = MEDIA_DIR / str(u).rsplit("/", 1)[-1].split("?")[0]
-                    if p.exists():
-                        imgs.append(str(p))
-            except (ValueError, TypeError):
-                pass
-        history.append({"role": r.role, "content": r.content, "images": imgs})
-    return history
-
-
-def _job_inputs(db: Session, job_id: str, work_id: str, session_id: str = ""):
-    """后台任务输入（control/job/work/session）；任一缺失则清理并返回 None（调用方直接返回）。"""
-    control = jobs.get(job_id)
-    job = db.get(GenerationJob, job_id)
-    work = db.get(MicroWork, work_id)
-    session = db.get(MicroSession, session_id) if session_id else None
-    if control is None or job is None or work is None or (session_id and session is None):
-        jobs.pop(job_id)
-        db.close()
-        return None
-    return control, job, work, session
-
-
-def _make_job_updater(db: Session, job: GenerationJob, work: MicroWork):
-    """任务状态更新器：写库 + 广播快照（任务中心实时刷新）。"""
-
-    def _job(status=None, note=None, error=None, media=None, finished=False):
-        try:
-            if status:
-                job.status = status
-            if note is not None:
-                job.note = str(note)[:500]
-            if error is not None:
-                job.error = str(error)[:2000]
-            if media:
-                job.media = str(media)[:10]
-            job.updated_at = _now()
-            if finished:
-                job.finished_at = _now()
-            db.commit()
-        except Exception:
-            try:
-                db.rollback()
-            except Exception:
-                pass
-        task_manager.publish_job(micro_job_snapshot(job, work))
-
-    return _job
-
-
-def _finish_job(_job, control, sink) -> None:
-    """结束任务：取消优先，其次错误，否则完成。"""
-    if control.cancelled:
-        _job(status="cancelled", note="已取消", finished=True)
-    elif sink is not None and sink.error:
-        _job(status="error", error=sink.error, finished=True)
-    else:
-        _job(status="done", note="完成", finished=True)
-
-
-async def _run_micro_chat_job(
-    job_id: str,
-    work_id: str,
-    session_id: str,
-    assistant_id: int,
-    user_idx: int,
-    message: str,
-    image_paths: list[str],
-    quoted_ref: str,
-    lang: str,
-) -> None:
-    """后台执行一轮微创作对话（独立会话；事件经 SSE 广播）。"""
-    db = SessionLocal()
-    inputs = _job_inputs(db, job_id, work_id, session_id)
-    if inputs is None:
-        return
-    control, job, work, session = inputs
-    _job = _make_job_updater(db, job, work)
-    cs = ConfigStore(db)
-    llm_cfg = cs.get_llm(work.llm_config_id or "")
-    dt_cfg = cs.get_drawthing(work.drawthings_config_id) if work.drawthings_config_id else None
-
-    def _on_event(event, data) -> None:
-        d = data or {}
-        if event == E.TOOL:
-            _job(note=d.get("label", ""), media=d.get("media", ""))
-        elif event == E.TOOL_STATUS:
-            _job(note=d.get("message", ""))
-        elif event == E.MEDIA:
-            _job(note="已生成", media=d.get("media", ""))
-
-    sink = task_manager.EventSink(job_id, on_event=_on_event)
-    try:
-        await run_micro_chat(
-            sink,
-            db=db,
-            session=session,
-            work=work,
-            llm_cfg=llm_cfg,
-            dt_cfg=dt_cfg,
-            img_paths=image_paths,
-            user_message=message,
-            history=_history_for(db, session_id, user_idx, limit=_history_limit(llm_cfg)),
-            assistant_idx=user_idx + 1,
-            lang=lang,
-            cancel_event=control.event,
-            assistant_id=assistant_id,
-            quoted_ref=quoted_ref,
-        )
-        _finish_job(_job, control, sink)
-        task_manager.publish(job_id, E.DONE, {"cancelled": control.cancelled})
-    except asyncio.CancelledError:
-        raise
-    except Exception as e:
-        _job(status="error", error=str(e), finished=True)
-        task_manager.publish(job_id, E.ERROR, {"message": L(lang, f"对话失败：{e}", f"Chat failed: {e}")})
-    finally:
-        jobs.pop(job_id)
-        db.close()
 
 
 @router.post("/{work_id}/{session_id}/regenerate")
@@ -1029,7 +891,7 @@ async def micro_regenerate(request: Request, work_id: str, session_id: str, db: 
     )
     task_manager.spawn(
         job.id,
-        _run_micro_regenerate_job(
+        run_micro_regenerate_job(
             job.id,
             work_id,
             session_id,
@@ -1049,82 +911,6 @@ async def micro_regenerate(request: Request, work_id: str, session_id: str, db: 
         ),
     )
     return {"job_id": job.id, "session_id": session_id, "assistant_id": assistant_id}
-
-
-async def _run_micro_regenerate_job(
-    job_id: str,
-    work_id: str,
-    session_id: str,
-    assistant_id: int,
-    kind: str,
-    prompt: str,
-    width: int,
-    height: int,
-    seconds: int,
-    ref_url: str,
-    generation_options: dict,
-    negative_prompt: str | None,
-    improve: bool,
-    score: int,
-    note: str,
-    lang: str,
-) -> None:
-    """后台执行一次重跑（跳过 LLM，按参数直接生成）。"""
-    db = SessionLocal()
-    inputs = _job_inputs(db, job_id, work_id, session_id)
-    if inputs is None:
-        return
-    control, job, work, session = inputs
-    _job = _make_job_updater(db, job, work)
-    cs = ConfigStore(db)
-    llm_cfg = cs.get_llm(work.llm_config_id or "")
-    dt_cfg = cs.get_drawthing(work.drawthings_config_id) if work.drawthings_config_id else None
-
-    def _on_event(event, data) -> None:
-        d = data or {}
-        if event == E.TOOL:
-            _job(note=d.get("label", ""), media=d.get("media", ""))
-        elif event == E.TOOL_STATUS:
-            _job(note=d.get("message", ""))
-        elif event == E.MEDIA:
-            _job(note="已生成", media=d.get("media", ""))
-
-    sink = task_manager.EventSink(job_id, on_event=_on_event)
-    try:
-        await run_regenerate(
-            sink,
-            db=db,
-            session=session,
-            work=work,
-            dt_cfg=dt_cfg,
-            assistant_id=assistant_id,
-            kind=kind,
-            prompt=prompt,
-            width=width,
-            height=height,
-            seconds=seconds,
-            ref_url=ref_url,
-            generation_options=generation_options,
-            negative_prompt=negative_prompt,
-            lang=lang,
-            cancel_event=control.event,
-            llm_cfg=llm_cfg,
-            improve=improve,
-            score=score,
-            note=note,
-        )
-        _finish_job(_job, control, sink)
-        task_manager.publish(job_id, E.DONE, {"cancelled": control.cancelled})
-    except asyncio.CancelledError:
-        raise
-    except Exception as e:
-        _job(status="error", error=str(e), finished=True)
-        task_manager.publish(
-            job_id, E.ERROR, {"message": L(lang, f"重跑失败：{e}", f"Re-generate failed: {e}")}
-        )
-    finally:
-        jobs.pop(job_id)
-        db.close()
 
 
 @router.post("/{work_id}/{session_id}/score")
@@ -1155,68 +941,6 @@ async def micro_score(request: Request, work_id: str, session_id: str, db: Sessi
     )
     task_manager.spawn(
         job.id,
-        _run_micro_score_job(job.id, work_id, session_id, url, kind, str(body.get("prompt") or ""), lang),
+        run_micro_score_job(job.id, work_id, session_id, url, kind, str(body.get("prompt") or ""), lang),
     )
     return {"job_id": job.id, "url": url}
-
-
-async def _run_micro_score_job(
-    job_id: str, work_id: str, session_id: str, url: str, kind: str, prompt: str, lang: str
-) -> None:
-    """后台评分：抽末帧（视频）→ LLM 打分 → 写回内容块 → 广播 media_score。"""
-    db = SessionLocal()
-    inputs = _job_inputs(db, job_id, work_id)
-    if inputs is None:
-        return
-    control, job, work, _ = inputs
-    _job = _make_job_updater(db, job, work)
-    try:
-        llm_cfg = ConfigStore(db).get_llm(work.llm_config_id or "")
-        p = media_path_from_url(url)
-        if p is None or llm_cfg is None:
-            raise ValueError(L(lang, "媒体或 LLM 配置已失效", "Media or LLM config no longer available"))
-        img = str(p)
-        if kind == "video" or is_video_path(img):
-            # 抽帧要跑 OpenCV 解码 / ffmpeg（自身最长 60s 超时），放线程池，避免阻塞事件循环
-            frame = await run_sync(partial(extract_last_frame, img))
-            if not frame:
-                raise ValueError(
-                    L(
-                        lang,
-                        "无法提取视频末帧用于评分（需安装 ffmpeg）",
-                        "Cannot extract a video frame to score (ffmpeg required)",
-                    )
-                )
-            img = frame
-        score, note = await llm_score_media(
-            llm_cfg, img, lang, mode=getattr(work, "score_mode", "image"), prompt=prompt
-        )
-        # 写回该会话内对应内容块（按媒体 url 匹配）
-        changed = False
-        for m in db.query(MicroMessage).filter(MicroMessage.session_id == session_id).all():
-            if not m.parts:
-                continue
-            blocks = load_parts(m.parts)
-            hit = False
-            for b in blocks:
-                if b.get("type") == "tool" and b.get("url") == url:
-                    b["score"] = score
-                    b["score_note"] = note
-                    hit = True
-            if hit:
-                m.parts = dump_parts(blocks)
-                changed = True
-        if changed:
-            db.commit()
-        _job(status="done", note=f"{score}", finished=True)
-        task_manager.publish(job_id, E.MEDIA_SCORE, {"url": url, "media": kind, "score": score, "note": note})
-        task_manager.publish(job_id, E.DONE, {"score": score, "note": note})
-    except asyncio.CancelledError:
-        raise
-    except Exception as e:
-        logging.getLogger("drawthings").warning("微创作评分失败：%s", e, exc_info=True)
-        _job(status="error", error=str(e), finished=True)
-        task_manager.publish(job_id, E.ERROR, {"message": L(lang, f"评分失败：{e}", f"Scoring failed: {e}")})
-    finally:
-        jobs.pop(job_id)
-        db.close()

@@ -3,77 +3,105 @@ window.Views = window.Views || {};
 Views.projects = {
   components: { 'create-form-comic': Views.createFormComic, 'create-form-drama': Views.createFormDrama, 'create-form-novel': Views.createFormNovel },
   template: `
-    <div class="page">
-      <div class="ds-page-head">
-        <div>
-          <h1>{{ kindTitle }}</h1>
-          <p class="ds-page-sub">{{ I18N.t('proj.total', total) }}</p>
-        </div>
-        <div class="ds-page-actions">
-          <div class="ds-segment">
-            <button type="button" :class="{ on: f.kind === 'comic' }" @click="switchKind('comic')"><ds-icon name="image" /> {{ I18N.t('nav.studioComic') }}</button>
-            <button type="button" :class="{ on: f.kind === 'drama' }" @click="switchKind('drama')"><ds-icon name="video" /> {{ I18N.t('nav.studioDrama') }}</button>
-            <button type="button" :class="{ on: f.kind === 'novel' }" @click="switchKind('novel')"><ds-icon name="novel" /> {{ I18N.t('nav.studioNovel') }}</button>
+    <div class="page proj-page">
+      <div class="proj-console">
+        <aside class="proj-query">
+          <div class="pq-head">
+            <span class="pq-code"><i></i>PROJECT MATRIX / {{ f.kind.toUpperCase() }}</span>
+            <h1>{{ kindTitle }}</h1>
+            <p class="ds-page-sub">{{ I18N.t('proj.total', total) }}</p>
           </div>
-          <el-button type="primary" @click="openNew">{{ I18N.t('wb.newProject') }}</el-button>
-        </div>
-      </div>
 
-      <el-card class="filter-card" shadow="never">
-        <div class="filter-row">
-          <el-input v-model="f.q" :placeholder="I18N.t('proj.searchPh')" clearable style="width: 220px"
-                    @input="onSearch" @keyup.enter="apply" @clear="apply" />
-          <el-select v-model="f.kind" :placeholder="I18N.t('proj.type')" style="width: 120px" @change="apply">
-            <el-option :label="I18N.t('proj.comic')" value="comic" />
-            <el-option :label="I18N.t('proj.drama')" value="drama" />
-            <el-option :label="I18N.t('proj.novel')" value="novel" />
-          </el-select>
-          <el-select v-model="f.status" :placeholder="I18N.t('proj.status')" clearable style="width: 140px" @change="apply">
-            <el-option :label="I18N.t('proj.all')" value="" />
-            <el-option v-for="(v, k) in statusLabels" :key="k" :label="v" :value="k" />
-          </el-select>
-          <el-select v-model="f.sort" style="width: 130px" @change="apply">
-            <el-option :label="I18N.t('proj.sortNew')" value="desc" />
-            <el-option :label="I18N.t('proj.sortOld')" value="asc" />
-            <el-option :label="I18N.t('proj.sortActive')" value="active" />
-            <el-option :label="I18N.t('proj.sortName')" value="name" />
-            <el-option :label="I18N.t('proj.sortWords')" value="words" />
-          </el-select>
-          <el-select v-model="f.size" style="width: 110px" @change="apply">
-            <el-option v-for="n in [10, 20, 50]" :key="n" :label="I18N.t('proj.perPage', n)" :value="n" />
-          </el-select>
-          <el-button @click="reset">{{ I18N.t('proj.reset') }}</el-button>
-        </div>
-      </el-card>
-
-      <div class="proj-grid" v-if="rows.length">
-        <div class="proj-card" v-for="row in rows" :key="row.id" @click="open(row)">
-          <div class="pc-thumb">
-            <img v-if="row.first_image_url" :src="row.first_image_url" :alt="row.title || ''"
-                 loading="lazy" decoding="async">
-            <span v-else class="pc-ph"><ds-icon :name="kindIcon(row.kind)" /></span>
-          </div>
-          <div class="pc-body">
-            <div class="pc-tags">
-              <el-tag size="small" :type="kindTag(row.kind)" effect="light">
-                {{ kindLabel(row.kind) }}
-              </el-tag>
-              <el-tag size="small" :type="statusTag(row.status)" effect="light">{{ statusLabels[row.status] || row.status }}</el-tag>
-            </div>
-            <div class="pc-title">{{ row.title || row.origin }}</div>
-            <div class="pc-meta muted">{{ row.chapter_count }} · {{ (row.updated_at || '').slice(0, 10) }}</div>
-            <div class="pc-actions" @click.stop>
-              <el-button size="small" @click="askRename(row)">{{ I18N.t('proj.rename') }}</el-button>
-              <el-popconfirm :title="I18N.t('proj.delConfirm')" @confirm="del(row)">
-                <template #reference><el-button size="small" type="danger" plain>{{ I18N.t('proj.delete') }}</el-button></template>
-              </el-popconfirm>
+          <div class="pq-block">
+            <div class="pq-label">TYPE / 03</div>
+            <div class="pq-types">
+              <button type="button" class="pq-type" :class="{ on: f.kind === 'comic' }" @click="switchKind('comic')">
+                <ds-icon name="image" /><span>{{ I18N.t('nav.studioComic') }}</span><i>01</i>
+              </button>
+              <button type="button" class="pq-type" :class="{ on: f.kind === 'drama' }" @click="switchKind('drama')">
+                <ds-icon name="video" /><span>{{ I18N.t('nav.studioDrama') }}</span><i>02</i>
+              </button>
+              <button type="button" class="pq-type" :class="{ on: f.kind === 'novel' }" @click="switchKind('novel')">
+                <ds-icon name="novel" /><span>{{ I18N.t('nav.studioNovel') }}</span><i>03</i>
+              </button>
             </div>
           </div>
-        </div>
-      </div>
-      <el-empty v-else :description="I18N.t('proj.empty')" />
 
-      <el-pagination v-if="totalPages > 1" class="pager" background layout="prev, pager, next" :total="total" :page-size="f.size" :current-page="f.page" @current-change="p => { f.page = p; load(); }" />
+          <div class="pq-block pq-filters">
+            <div class="pq-label">QUERY / FILTER</div>
+            <el-input v-model="f.q" :placeholder="I18N.t('proj.searchPh')" clearable
+                      @input="onSearch" @keyup.enter="apply" @clear="apply" />
+            <div class="pq-pair">
+              <el-select v-model="f.status" :placeholder="I18N.t('proj.status')" clearable @change="apply">
+                <el-option :label="I18N.t('proj.all')" value="" />
+                <el-option v-for="(v, k) in statusLabels" :key="k" :label="v" :value="k" />
+              </el-select>
+              <el-select v-model="f.sort" @change="apply">
+                <el-option :label="I18N.t('proj.sortNew')" value="desc" />
+                <el-option :label="I18N.t('proj.sortOld')" value="asc" />
+                <el-option :label="I18N.t('proj.sortActive')" value="active" />
+                <el-option :label="I18N.t('proj.sortName')" value="name" />
+                <el-option :label="I18N.t('proj.sortWords')" value="words" />
+              </el-select>
+            </div>
+            <div class="pq-pair">
+              <el-select v-model="f.size" @change="apply">
+                <el-option v-for="n in [10, 20, 50]" :key="n" :label="I18N.t('proj.perPage', n)" :value="n" />
+              </el-select>
+              <el-button @click="reset">{{ I18N.t('proj.reset') }}</el-button>
+            </div>
+          </div>
+
+          <el-button type="primary" class="pq-new" @click="openNew">{{ I18N.t('wb.newProject') }}</el-button>
+          <div class="pq-foot">
+            <span>RESULT PAGE</span>
+            <b>{{ f.page }} / {{ totalPages }}</b>
+          </div>
+        </aside>
+
+        <section class="proj-results">
+          <header class="proj-results-hd">
+            <div>
+              <span class="pr-code"><i></i>ASSET GRID / {{ f.kind.toUpperCase() }}</span>
+              <h2>{{ kindTitle }}</h2>
+            </div>
+            <div class="pr-meta">{{ I18N.t('proj.total', total) }}</div>
+          </header>
+
+          <div class="proj-grid" v-if="rows.length">
+            <article class="proj-card" v-for="(row, idx) in rows" :key="row.id" @click="open(row)">
+              <div class="pc-thumb">
+                <span class="pc-index">{{ String((f.page - 1) * f.size + idx + 1).padStart(2, '0') }}</span>
+                <img v-if="row.first_image_url" :src="row.first_image_url" :alt="row.title || ''"
+                     loading="lazy" decoding="async">
+                <span v-else class="pc-ph"><ds-icon :name="kindIcon(row.kind)" /></span>
+              </div>
+              <div class="pc-body">
+                <div class="pc-tags">
+                  <el-tag size="small" :type="kindTag(row.kind)" effect="light">
+                    {{ kindLabel(row.kind) }}
+                  </el-tag>
+                  <el-tag size="small" :type="statusTag(row.status)" effect="light">{{ statusLabels[row.status] || row.status }}</el-tag>
+                </div>
+                <div class="pc-title">{{ row.title || row.origin }}</div>
+                <div class="pc-meta muted">
+                  <span>CH / {{ row.chapter_count }}</span>
+                  <span>{{ (row.updated_at || '').slice(0, 10) }}</span>
+                </div>
+                <div class="pc-actions" @click.stop>
+                  <el-button size="small" @click="askRename(row)">{{ I18N.t('proj.rename') }}</el-button>
+                  <el-popconfirm :title="I18N.t('proj.delConfirm')" @confirm="del(row)">
+                    <template #reference><el-button size="small" type="danger" plain>{{ I18N.t('proj.delete') }}</el-button></template>
+                  </el-popconfirm>
+                </div>
+              </div>
+            </article>
+          </div>
+          <el-empty v-else :description="I18N.t('proj.empty')" />
+
+          <el-pagination v-if="totalPages > 1" class="pager" background layout="prev, pager, next" :total="total" :page-size="f.size" :current-page="f.page" @current-change="p => { f.page = p; load(); }" />
+        </section>
+      </div>
 
       <!-- 新建弹框：漫画 / 短剧完全分开，各自独立组件 -->
       <el-dialog v-model="newComicDlg" :title="I18N.t('proj.newDlgComic')" width="560px">

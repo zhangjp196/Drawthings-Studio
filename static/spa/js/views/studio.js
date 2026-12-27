@@ -13,12 +13,11 @@ Views.studio = {
     'studio-dialog': Views.studioDialog,
   },
   template: `
-    <div class="st-app">
-      <studio-rail ref="railRef" :selected="sel.id" :kind="sel.line" @open="openProject" @new="newProject"
-        @theme="toggleNight" />
+    <div class="st-app st-studio-app">
+      <studio-rail ref="railRef" :selected="sel.id" :kind="sel.line" @open="openProject" @new="newProject" />
       <div class="st-col">
         <studio-strip :project="project" :detail="detail" :line="sel.line" :view="view"
-          @new="newProject" @theme="toggleNight"
+          @new="newProject"
           @add-chapter="addChapter" @palette="palOpen = true" @zen="openZen(null)" @back="goProjects"
           @view="setView" @bible="openSheet('bible')" @export="openPreview" @delete-project="delProject" />
         <div class="st-work">
@@ -34,6 +33,73 @@ Views.studio = {
             @close="closeSheet" @mutated="load" @zen="openZen" @gen="gen" @review="review" />
         </div>
       </div>
+
+      <aside class="st-insp" aria-label="Project inspector">
+        <div class="st-insp-hd">
+          <span class="st-insp-live"><i></i>{{ StUI.t('实时检查器', 'Live inspector') }}</span>
+          <span class="st-insp-code">INSP / 01</span>
+        </div>
+
+        <template v-if="project">
+          <section class="st-insp-identity">
+            <span class="st-insp-kicker">{{ insp.kindLabel }} // ACTIVE</span>
+            <h2>{{ project.title || project.origin || StUI.t('未命名项目', 'Untitled project') }}</h2>
+            <div class="st-insp-tags">
+              <span>{{ insp.lineUnit }}</span>
+              <span>{{ String(project.id || '').slice(0, 8) || 'LOCAL' }}</span>
+            </div>
+          </section>
+
+          <section class="st-insp-block">
+            <div class="st-insp-block-hd">
+              <span>{{ StUI.t('完成度', 'Completion') }}</span>
+              <b>{{ insp.pct }}%</b>
+            </div>
+            <div class="st-insp-progress"><i :style="{ width: insp.pct + '%' }"></i></div>
+            <div class="st-insp-stats">
+              <div><b>{{ insp.seasons }}</b><span>{{ StUI.t('季 / 集', 'Seasons') }}</span></div>
+              <div><b>{{ insp.chapters }}</b><span>{{ StUI.t('章 / 片段', 'Units') }}</span></div>
+              <div><b>{{ insp.done }}</b><span>{{ StUI.t('已完成', 'Done') }}</span></div>
+            </div>
+          </section>
+
+          <section class="st-insp-block">
+            <div class="st-insp-block-hd">
+              <span>{{ StUI.t('流水线', 'Pipeline') }}</span>
+              <small>LOCAL / 4 STAGE</small>
+            </div>
+            <div class="st-insp-stages">
+              <div v-for="stg in insp.stages" :key="stg.key" class="st-insp-stage" :class="'is-' + stg.state">
+                <i></i><span>{{ stg.label }}</span><b>{{ stg.value }}</b>
+              </div>
+            </div>
+          </section>
+
+          <section class="st-insp-block">
+            <div class="st-insp-block-hd">
+              <span>{{ StUI.t('快捷操作', 'Quick ops') }}</span>
+              <small>⌘K</small>
+            </div>
+            <div class="st-insp-ops">
+              <button type="button" @click="openSheet('bible')">{{ StUI.t('设定集', 'Bible') }}</button>
+              <button type="button" @click="tidy">{{ StUI.t('自动排布', 'Auto tidy') }}</button>
+              <button type="button" @click="openPreview">{{ StUI.t('成稿预览', 'Preview') }}</button>
+              <button type="button" @click="openZen(null)">{{ StUI.t('沉浸写作', 'Focus') }}</button>
+            </div>
+          </section>
+        </template>
+
+        <section v-else class="st-insp-empty">
+          <span class="st-insp-empty-code">NO PROJECT / 000</span>
+          <b>{{ StUI.t('等待选择项目', 'Awaiting project') }}</b>
+          <p>{{ StUI.t('从左侧项目索引选择一个作品，或新建项目开始。', 'Choose a project from the explorer or create a new one.') }}</p>
+        </section>
+
+        <div class="st-insp-foot">
+          <span><i></i> LOCAL / SSE</span>
+          <span>v0.4.10</span>
+        </div>
+      </aside>
 
       <div v-if="palOpen" class="st-mask st-on" @click="palOpen = false"></div>
       <studio-zen ref="zenRef" v-if="zenChapter" :chapter="zenChapter" @save="saveZen" @close="zenChapter = null" />
@@ -141,25 +207,63 @@ Views.studio = {
     const chapters = computed(() => (detail.value ? detail.value.chapters || [] : []));
     const seasons = computed(() => (detail.value ? detail.value.seasons || [] : []));
     const bible = computed(() => (detail.value ? detail.value.bible || [] : []));
+    const insp = computed(() => {
+      const line = sel.value.line || (project.value && project.value.kind) || 'novel';
+      const chs = chapters.value || [];
+      const done = chs.filter((c) => c.status === 'done').length;
+      const words = line === 'novel' ? chs.reduce((sum, c) => sum + String(c.content || '').length, 0) : 0;
+      const goal = Number(StUI.state.cfg.goal) || 0;
+      const pct = line === 'novel'
+        ? (goal ? Math.min(100, Math.round((words / goal) * 100)) : 0)
+        : (chs.length ? Math.round((done / chs.length) * 100) : 0);
+      const kindLabel = line === 'comic' ? T('漫画线', 'Comic line')
+        : line === 'drama' ? T('短剧线', 'Drama line') : T('小说线', 'Novel line');
+      const lineUnit = line === 'novel' ? T('章 / 季', 'CH / S')
+        : line === 'drama' ? T('集 / 片段', 'EP / CLIP') : T('季 / 章', 'S / CH');
+      const hasScore = chs.some((c) => Number(c.score) > 0 || Number(c.review_score) > 0);
+      const allDone = chs.length > 0 && done === chs.length;
+      const stages = [
+        { key: 'outline', label: T('大纲', 'Outline'), state: chs.length ? 'done' : 'idle', value: chs.length ? 'OK' : '--' },
+        {
+          key: 'create',
+          label: line === 'novel' ? T('写作', 'Draft') : T('生成', 'Render'),
+          state: done ? (allDone ? 'done' : 'run') : (chs.length ? 'run' : 'idle'),
+          value: `${done}/${chs.length}`,
+        },
+        { key: 'review', label: T('评审', 'Review'), state: hasScore ? 'done' : 'idle', value: hasScore ? 'ON' : '--' },
+        { key: 'export', label: T('成稿', 'Export'), state: allDone ? 'run' : 'idle', value: allDone ? 'READY' : '--' },
+      ];
+      return {
+        kindLabel, lineUnit, pct,
+        seasons: seasons.value.length, chapters: chs.length, done, words, stages,
+      };
+    });
 
     async function loadProjects() {
       const lines = [['novel', '/api/novels'], ['comic', '/api/comics'], ['drama', '/api/dramas']];
-      const all = [];
-      for (const [line, u] of lines) {
+      const groups = await Promise.all(lines.map(async ([line, u]) => {
         try {
-          const r = await API.get(`${u}?size=100`);
-          ((r && r.projects) || []).forEach((p) => all.push(Object.assign({}, p, { kind: line, line })));
-        } catch (e) { /* 单线失败不阻塞壳 */ }
-      }
-      projects.value = all;
+          // 与左栏共用同一 URL：API 层并发去重 + 8s 短缓存，首屏不再三线各拉两遍。
+          const r = await API.get(`${u}?size=100&sort=desc`);
+          return ((r && r.projects) || []).map((p) => Object.assign({}, p, { kind: line, line }));
+        } catch (e) { return []; }  // 单线失败不阻塞壳
+      }));
+      projects.value = groups.flat();
     }
 
+    let loadSeq = 0;
     async function load() {
-      if (!sel.value.id) { detail.value = null; return; }
+      const line = sel.value.line;
+      const id = sel.value.id;
+      if (!id) { loadSeq += 1; detail.value = null; return; }
+      const seq = ++loadSeq;
       const before = {};
       chapters.value.forEach((c) => { before[c.season_id + ':' + c.index] = (c.content || '').length; });
       try {
-        detail.value = await API.get(`${base(sel.value.line)}/${sel.value.id}`);
+        const next = await API.get(`${base(line)}/${id}`);
+        // 快速切换项目时旧请求可能后返回：只允许最新选择落地，防数据串项目。
+        if (seq !== loadSeq || sel.value.line !== line || sel.value.id !== id) return;
+        detail.value = next;
         let delta = 0;
         (detail.value.chapters || []).forEach((c) => {
           const k = c.season_id + ':' + c.index;
@@ -172,26 +276,30 @@ Views.studio = {
           const c = (detail.value.chapters || []).find((x) => x.index === Number(em[1]));
           if (c) openChapter(c);
         }
-        // 生成中的章：状态从 running 回来时清掉进度环
+        // 生成中的章：只清理当前项目的过期进度环，保留其他项目仍在后台运行的任务。
+        const prefix = `ch:${id}:`;
         Object.keys(StUI.state.gen).forEach((k) => {
-          const idx = +String(k).replace('ch:', '');
+          if (!k.startsWith(prefix)) return;
+          const idx = +k.slice(prefix.length);
           const c = (detail.value.chapters || []).find((x) => x.index === idx);
           if (!c || (c.status !== 'running' && c.status !== 'gen')) delete StUI.state.gen[k];
         });
       } catch (e) {
+        if (seq !== loadSeq || sel.value.line !== line || sel.value.id !== id) return;
         detail.value = null;
         StUI.toast(e.message);
       }
     }
 
     async function boot() {
-      await loadProjects();
+      const hadSel = !!sel.value.id;
+      await Promise.all([loadProjects(), hadSel ? load() : Promise.resolve()]);
       if (!sel.value.id && projects.value.length) {
         const first = projects.value[0];
         sel.value = { line: first.line, id: first.id };
         writeSel();
+        await load();
       }
-      await load();
     }
 
     function openProject(p) {
@@ -357,7 +465,9 @@ Views.studio = {
       const c = payload && payload.chapter;
       if (!c) return;
       const kind = (payload.kind || 'generate');
-      const key = 'ch:' + c.index;
+      const projectId = sel.value.id;
+      const line = sel.value.line;
+      const key = `ch:${projectId}:${c.index}`;
       StUI.state.gen[key] = 0;
       let pct = 0;
       const timer = setInterval(() => {                     // 无细粒度进度时给个匀速观感
@@ -365,7 +475,7 @@ Views.studio = {
         if (StUI.state.gen[key] != null && StUI.state.gen[key] < 90) StUI.state.gen[key] = pct;
       }, 400);
       try {
-        const url = `${base(sel.value.line)}/${sel.value.id}/tasks`;
+        const url = `${base(line)}/${projectId}/tasks`;
         const body = { step: 'generate', season_id: c.season_id, indices: [c.index], mode: kind };
         await window.Tasks.run(url, body, {
           onEvent: (ev) => {
@@ -451,11 +561,6 @@ Views.studio = {
       } catch (e) { StUI.toast(e.message); }
     }
 
-    function toggleNight() {
-      const dark = document.documentElement.classList.contains('dark');
-      Theme.set(dark ? 'light' : 'dark');
-    }
-
     function onKey(e) {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); palOpen.value = !palOpen.value; return; }
@@ -484,12 +589,12 @@ Views.studio = {
     onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
     return {
-      StUI, sel, detail, project, chapters, seasons, bible, projects,
+      StUI, sel, detail, project, chapters, seasons, bible, projects, insp,
       sheetMode, sheetChapter, zenChapter, palOpen, dlg, view,
       railRef, canvasRef, zenRef,
       load, openProject, newProject, goProjects, goMicro, goSettings, setView, openPreview, openSheet, closeSheet, openChapter,
       openZen, saveZen, dlgDone, addChapter, savePos, renameSeason, tidy,
-      outline, gen, review, delProject, paletteJump, paletteAction, toggleNight, saveVersion,
+      outline, gen, review, delProject, paletteJump, paletteAction, saveVersion,
     };
   },
 };

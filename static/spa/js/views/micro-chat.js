@@ -186,6 +186,9 @@ Views.microChat = {
       scrollBottom(true);
     }
     let alive = true;   // onBeforeUnmount 后置 false：防止 nextTick 回调在卸载后建 observer
+    let runSeq = 0;     // 每次任务/切会话递增，隔离旧任务的 UI 回调
+    let uiRun = 0;
+    const isLiveRun = (seq, sid) => alive && uiRun === seq && props.sid === sid;
     function setupObserver() {
       if (!window.ResizeObserver) return;
       nextTick(() => {
@@ -215,7 +218,7 @@ Views.microChat = {
       return true;
     });
 
-    // 助手回复实时秒表：从 0 开始，输出过程中每 100ms 刷新，完成后由落库的 duration 定格
+    // 助手回复实时秒表：从 0 开始，输出过程中每 250ms 刷新，完成后由落库的 duration 定格
     const streamElapsed = ref(0);
     let timer = null;
     function startTimer() {
@@ -224,7 +227,7 @@ Views.microChat = {
       streamElapsed.value = 0;
       timer = setInterval(() => {
         streamElapsed.value = ((Date.now() - t0) / 1000).toFixed(1);
-      }, 100);
+      }, 250);
     }
     function stopTimer() {
       if (timer) { clearInterval(timer); timer = null; }
@@ -276,10 +279,15 @@ Views.microChat = {
     // 提取 send/rerun 共同的逻辑：提交后台任务 → SSE 事件分发 → 结束清理
     async function runTask(url, payload, handlers = {}) {
       let failed = false;
+      const taskSid = props.sid;
+      const myRun = ++runSeq;
+      uiRun = myRun;
       try {
         const r = await Tasks.run(url, payload, {
-          onJobId: (id) => { activeJob.value = { id }; },
+          onJobId: (id) => { if (isLiveRun(myRun, taskSid)) activeJob.value = { id }; },
           onEvent: (ev, d) => {
+            if (ev === EVENTS.ERROR) failed = true;
+            if (!isLiveRun(myRun, taskSid)) return;
             if (ev === EVENTS.TOKEN && handlers.onToken) {
               handlers.onToken(d);
             } else if (ev === EVENTS.TOOL) {
@@ -294,27 +302,30 @@ Views.microChat = {
             } else if (ev === EVENTS.TOOL_ERROR) {
               onToolError(d);
             } else if (ev === EVENTS.ERROR) {
-              failed = true;
               onError(d);
             }
           },
         });
         if (r.status === 'cancelled') return false;
         if (failed) {
-          status.value = I18N.t('mw.errRetry');
+          if (isLiveRun(myRun, taskSid)) status.value = I18N.t('mw.errRetry');
           return false;
         }
         return true;
       } catch (e) {
-        onError({ message: e.message });
-        status.value = I18N.t('mw.errRetry');
+        if (isLiveRun(myRun, taskSid)) {
+          onError({ message: e.message });
+          status.value = I18N.t('mw.errRetry');
+        }
         return false;
       } finally {
-        stopTimer();
-        busy.value = false;
-        streaming.value = false;
-        activeJob.value = null;
-        checkJob();
+        if (isLiveRun(myRun, taskSid)) {
+          stopTimer();
+          busy.value = false;
+          streaming.value = false;
+          activeJob.value = null;
+          checkJob();
+        }
       }
     }
 
@@ -341,10 +352,11 @@ Views.microChat = {
       scrollBottom(true);
 
       const refUrl = quoted.value ? quoted.value.url : '';
+      const taskSid = props.sid;
       const ok = await runTask(`/api/micro/${props.id}/${props.sid}/chat`,
         { message, images: shot, ref_url: refUrl },
         { onToken: (d) => { pushText(d.text); status.value = ''; stickBottom(); } });
-      if (ok) {
+      if (ok && alive && props.sid === taskSid) {
         quoted.value = null;  // 引用已用于本轮生成，成功后清除
         // 落库完成：由父组件重新拉取持久化历史（含左侧列表/标题同步）
         emit('sent');
@@ -365,6 +377,7 @@ Views.microChat = {
       pinned = true;
       scrollBottom(true);
 
+      const taskSid = props.sid;
       const ok = await runTask(`/api/micro/${props.id}/${props.sid}/regenerate`, {
         prompt: b.prompt, negative_prompt: b.negative_prompt ?? null, media: b.media || 'image',
         width: b.width || 0, height: b.height || 0, seconds: b.seconds || 0,
@@ -372,7 +385,7 @@ Views.microChat = {
         generation_options: b.generation_options || {},
         improve: !!opts.improve, score: b.score || 0, note: b.score_note || '',
       });
-      if (ok) {
+      if (ok && alive && props.sid === taskSid) {
         emit('sent');  // 落库完成：父组件刷新持久化历史
       }
     }
@@ -393,12 +406,15 @@ Views.microChat = {
     // ---------- 生成任务（Job）：可观测 / 可取消（不依赖本连接的 AbortController） ----------
     const activeJob = ref(null);
     async function checkJob() {
+      const workId = props.id;
+      const sid = props.sid;
       if (!props.hasSession) { activeJob.value = null; return; }
       try {
-        const r = await API.get(`/api/micro/${props.id}/jobs?active=1`);
-        activeJob.value = (r.jobs || []).find(j => j.session_id === props.sid) || null;
+        const r = await API.get(`/api/micro/${workId}/jobs?active=1`);
+        if (!alive || props.id !== workId || props.sid !== sid) return;
+        activeJob.value = (r.jobs || []).find(j => j.session_id === sid) || null;
       } catch (e) {
-        activeJob.value = null;
+        if (alive && props.id === workId && props.sid === sid) activeJob.value = null;
       }
     }
     async function stopJob() {
@@ -460,6 +476,7 @@ Views.microChat = {
     // 切换会话：中断进行中的流并重置流式状态（不再静默卡住）
     watch(() => props.sid, () => {
       // 切换会话不再中断后台任务：任务继续跑，回来时用 checkJob() 显示进度 / 结果
+      uiRun = ++runSeq; // 让旧会话任务后续回调失效，不能改动新会话 UI
       stopTimer();
       busy.value = false;
       streaming.value = false;
@@ -486,6 +503,7 @@ Views.microChat = {
     });
     onBeforeUnmount(() => {
       alive = false;
+      uiRun = ++runSeq;
       stopTimer();
       if (ro) { ro.disconnect(); ro = null; }
       const el = chatBox.value;

@@ -1247,7 +1247,7 @@ class DramaPipeline:
             out = [{"title": first[:40] or "导入片段", "summary": chunk.strip()[:300]}]
         return out
 
-    async def import_chapters_preview(
+    async def import_clips_preview(
         self,
         db,
         project: Project,
@@ -1259,7 +1259,7 @@ class DramaPipeline:
         item_cb=None,
         cancel_event=None,
     ) -> list[dict]:
-        """文档 → 拆章预览（**不落库**）：返回 [{title, summary}]；每解析出一章经 item_cb 实时回调。"""
+        """文档 → 拆片段预览（**不落库**）：返回 [{title, summary}]；每解析一段经 item_cb 实时回调。"""
         from .doc_text import extract_text, split_chunks
 
         text = extract_text(filename, data, lang)
@@ -1282,10 +1282,8 @@ class DramaPipeline:
                     await item_cb(item, len(items))
         return items
 
-    def apply_imported_chapters(
-        self, db, project: Project, season: Season, chapters, lang: str = "zh"
-    ) -> int:
-        """把用户确认后的章节追加到所选季末尾（保留已有章节与媒体），返回写入数量。"""
+    def apply_imported_clips(self, db, project: Project, season: Season, chapters, lang: str = "zh") -> int:
+        """把用户确认后的片段追加到所选集末尾（保留已有片段与媒体），返回写入数量。"""
         items: list[tuple[str, str]] = []
         for raw in chapters or []:
             if not isinstance(raw, dict):

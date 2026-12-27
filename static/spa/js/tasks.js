@@ -52,6 +52,10 @@ window.Tasks = (function () {
     b.texts.length = 0;
     if (b.raf) { cancelRaf(b.raf); b.raf = 0; }
     const p = pending.get(jobId);
+    if (!p) {
+      tokenBuf.delete(jobId);
+      return;
+    }
     if (p && p.onEvent) {
       try { p.onEvent('token', { text }, jobId); } catch (e) { console.error(e); }
     }
@@ -93,6 +97,9 @@ window.Tasks = (function () {
       if (p && msg.job.status && msg.job.status !== 'running') settle(p, msg.job);
     } else if (msg.type === 'event') {
       const jid = msg.job;
+      // 只有本页有等待中的任务才处理细粒度事件；别页启动的任务不应在本页留下
+      // 空 token 缓冲，也不应触发无意义回调。
+      if (!pending.has(jid)) return;
       // token 合并；其它事件到达前先 flush，保证事件顺序不被打乱
       if (msg.event === 'token') {
         queueToken(jid, (msg.data && msg.data.text) || '');

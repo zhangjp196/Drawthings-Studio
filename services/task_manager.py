@@ -25,11 +25,21 @@ log = logging.getLogger("drawthings.tasks")
 _subscribers: set[asyncio.Queue] = set()
 _tasks: dict[str, asyncio.Task] = {}
 # 预编码的 SSE 帧缓存：同一条广播只 json.dumps 一次，多个订阅者共享
-# id → 帧字符串；deque 满时旧帧自然淘汰，内存上限 == 事件历史窗口。
+# id → 帧字符串；按插入顺序淘汰，内存上限 == 2 倍事件历史窗口。
 _frame_cache: dict[int, str] = {}
 
 
-def _frame(msg: dict) -> str:
+def _remember_frame(mid: int, frame: str) -> None:
+    _frame_cache[mid] = frame
+    # seq 单调递增且字典保持插入顺序：超限时从最旧帧逐个 O(1) 淘汰，
+    # 不在每帧上排序整个缓存（高频生成时原实现会变成 O(n log n)）。
+    limit = _EVENT_HISTORY_MAX * 2
+    while len(_frame_cache) > limit:
+        _frame_cache.pop(next(iter(_frame_cache)), None)
+
+
+def sse_frame(msg: dict) -> str:
+    """返回消息对应的 SSE 帧；同序号只序列化一次，供所有订阅连接共享。"""
     mid = int(msg.get("id", 0))
     if mid:
         hit = _frame_cache.get(mid)
@@ -38,11 +48,7 @@ def _frame(msg: dict) -> str:
     payload = _json.dumps(msg, ensure_ascii=False)
     frame = f"id: {mid}\ndata: {payload}\n\n" if mid else f"data: {payload}\n\n"
     if mid:
-        _frame_cache[mid] = frame
-        if len(_frame_cache) > _EVENT_HISTORY_MAX * 2:
-            # 只保留最近一段，避免淘汰历史后缓存无界增长
-            for old in sorted(_frame_cache)[: len(_frame_cache) - _EVENT_HISTORY_MAX]:
-                _frame_cache.pop(old, None)
+        _remember_frame(mid, frame)
     return frame
 
 
@@ -100,7 +106,7 @@ def _broadcast(msg: dict) -> None:
     _event_seq += 1
     msg = {**msg, "id": str(_event_seq)}
     _event_history.append(msg)
-    _frame(dict(msg))  # 预热缓存：首个订阅者省一次 json.dumps
+    sse_frame(msg)  # 预热缓存：所有订阅者省掉重复 json.dumps
     for q in tuple(_subscribers):
         try:
             q.put_nowait(msg)
@@ -181,12 +187,42 @@ class EventSink:
         self.error = ""  # 最近一次错误文案（任务结束时用于落库）
         self.done = False
         self._on_event = on_event  # 可选：同步回调（用于把事件摘要写进任务 note）
+        self._token_parts: list[str] = []
+        self._token_timer = None
+
+    def _flush_token_text(self) -> None:
+        if not self._token_parts:
+            return
+        text = "".join(self._token_parts)
+        self._token_parts.clear()
+        publish(self.job_id, E.TOKEN, {"text": text})
+
+    def _flush_tokens_later(self) -> None:
+        self._token_timer = None
+        self._flush_token_text()
+
+    def flush(self) -> None:
+        """立即冲刷已缓存 token（非 token 事件/任务收尾前调用，保证顺序与尾字不丢）。"""
+        if self._token_timer is not None:
+            self._token_timer.cancel()
+            self._token_timer = None
+        self._flush_token_text()
 
     async def put(self, item) -> None:
         event, data = item if isinstance(item, tuple) else (item, None)
+        d = data or {}
+        if event == E.TOKEN:
+            text = str(d.get("text") or "")
+            if not text:
+                return
+            self._token_parts.append(text)
+            if self._token_timer is None:
+                self._token_timer = asyncio.get_running_loop().call_later(0.03, self._flush_tokens_later)
+            return
+        # 任意非 token 事件前先冲刷，确保 token → tool/media/error/done 的因果顺序
+        self.flush()
         if event == E.EOF:
             return
-        d = data or {}
         if event in (E.ERROR, E.TOOL_ERROR):
             msg = str(d.get("message") or "")
             if msg:
@@ -213,6 +249,7 @@ __all__ = [
     "running",
     "shutdown",
     "spawn",
+    "sse_frame",
     "subscribe",
     "unsubscribe",
 ]

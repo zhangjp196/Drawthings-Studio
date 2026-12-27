@@ -26,6 +26,11 @@
       <div class="st-app st-micro-app">
         <aside class="st-mrail">
           <div class="st-mbrand">
+            <span class="st-mlogo">M</span>
+            <div class="st-mbrand-txt">
+              <b>{{ T('微创作', 'Micro') }}</b>
+              <small>MICRO LAB / LOCAL</small>
+            </div>
             <button type="button" class="st-backbtn" :title="T('返回工作台', 'Back to workspace')" @click="goHome">
               <svg class="ic" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
             </button>
@@ -67,24 +72,29 @@
         <main class="st-mmain">
           <template v-if="hasWork">
             <header class="st-mtop">
-              <top-tabs />
-              <div class="st-mtop-main">
-                <span class="st-mkindtag" :class="kindClass(work)">{{ workKindLabel(work) }}</span>
-                <h1 class="st-mtitle">{{ work.title || T('未命名作品', 'Untitled') }}</h1>
-                <span class="st-mtop-meta">{{ sessions.length }} {{ T('会话', 'sessions') }}</span>
+              <div class="st-mtop-sys">
+                <top-tabs />
+                <span class="st-mtop-sysmeta">MICRO WORKSPACE // FREE CREATE</span>
               </div>
-              <div class="st-vtabs">
-                <button type="button" class="st-vtab" :class="{ 'st-on': tab === 'chat' }" @click="setTab('chat')">{{ T('对话', 'Chat') }}</button>
-                <button type="button" class="st-vtab" :class="{ 'st-on': tab === 'works' }" @click="setTab('works')">{{ T('作品', 'Works') }}</button>
-                <button type="button" class="st-vtab" :class="{ 'st-on': tab === 'set' }" @click="setTab('set')">{{ T('作品设置', 'Work settings') }}</button>
+              <div class="st-mtop-cmd">
+                <div class="st-mtop-main">
+                  <span class="st-mkindtag" :class="kindClass(work)">{{ workKindLabel(work) }}</span>
+                  <h1 class="st-mtitle">{{ work.title || T('未命名作品', 'Untitled') }}</h1>
+                  <span class="st-mtop-meta">{{ sessions.length }} {{ T('会话', 'sessions') }}</span>
+                </div>
+                <div class="st-vtabs">
+                  <button type="button" class="st-vtab" :class="{ 'st-on': tab === 'chat' }" @click="setTab('chat')">{{ T('对话', 'Chat') }}</button>
+                  <button type="button" class="st-vtab" :class="{ 'st-on': tab === 'works' }" @click="setTab('works')">{{ T('作品', 'Works') }}</button>
+                  <button type="button" class="st-vtab" :class="{ 'st-on': tab === 'set' }" @click="setTab('set')">{{ T('作品设置', 'Work settings') }}</button>
+                </div>
+                <span class="st-mtop-gap"></span>
+                <button type="button" class="st-btn" @click="openGlobalSettings">
+                  <svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4"/></svg>{{ T('全局设置', 'Global settings') }}
+                </button>
+                <button type="button" class="st-btn st-pri" @click="openNewSession">
+                  <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>{{ T('新建会话', 'New session') }}
+                </button>
               </div>
-              <span style="flex:1"></span>
-              <button type="button" class="st-btn" @click="openGlobalSettings">
-                <svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4"/></svg>{{ T('全局设置', 'Global settings') }}
-              </button>
-              <button type="button" class="st-btn" @click="openNewSession">
-                <svg class="ic" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>{{ T('新建会话', 'New session') }}
-              </button>
             </header>
 
             <div class="st-mbody">
@@ -297,6 +307,10 @@
       const sessions = ref([]);
       const msgs = ref([]);
       const tab = ref('chat');
+      let worksSeq = 0;
+      let workSeq = 0;
+      let sessionSeq = 0;
+      let gallerySeq = 0;
 
       const hasWork = computed(() => !!work.value);
       const isNovel = computed(() => !!work.value && work.value.work_kind === 'novel');
@@ -319,26 +333,39 @@
       function openGlobalSettings() { window.dispatchEvent(new CustomEvent('st-open-settings')); }
 
       async function loadWorks() {
+        const seq = ++worksSeq;
         try {
           const r = await API.get('/api/micro?page=1&size=100');
+          if (seq !== worksSeq) return;
           works.value = (r && r.works) || [];
           if (r && r.llm_configs) llms.value = r.llm_configs;
           if (r && r.drawthing_configs) dts.value = r.drawthing_configs;
-        } catch (e) { StUI.toast((e && e.message) || String(e)); }
+        } catch (e) { if (seq === worksSeq) StUI.toast((e && e.message) || String(e)); }
       }
       async function loadSession() {
-        if (!activeId.value || !activeSid.value) { msgs.value = []; return; }
+        const workId = activeId.value;
+        const sid = activeSid.value;
+        const seq = ++sessionSeq;
+        if (!workId || !sid) { msgs.value = []; return; }
         try {
-          const d = await API.get(`/api/micro/${activeId.value}/${activeSid.value}`);
+          const d = await API.get(`/api/micro/${workId}/${sid}`);
+          if (seq !== sessionSeq || activeId.value !== workId || activeSid.value !== sid) return;
           if (d.sessions) sessions.value = d.sessions;
           if (d.work) work.value = d.work;
           msgs.value = ((d && d.messages) || []).map(normalizeMsg);
-        } catch (e) { StUI.toast((e && e.message) || String(e)); }
+        } catch (e) {
+          if (seq === sessionSeq && activeId.value === workId && activeSid.value === sid) {
+            StUI.toast((e && e.message) || String(e));
+          }
+        }
       }
       async function loadWork() {
-        if (!activeId.value) { work.value = null; sessions.value = []; msgs.value = []; return; }
+        const id = activeId.value;
+        const seq = ++workSeq;
+        if (!id) { work.value = null; sessions.value = []; msgs.value = []; return; }
         try {
-          const d = await API.get(`/api/micro/${activeId.value}`);
+          const d = await API.get(`/api/micro/${id}`);
+          if (seq !== workSeq || activeId.value !== id) return;
           work.value = d.work;
           sessions.value = d.sessions || [];
           if (d.llm_configs) llms.value = d.llm_configs;
@@ -347,8 +374,11 @@
             activeSid.value = sessions.value.length ? sessions.value[0].id : '';
           }
           if (activeSid.value) await loadSession(); else msgs.value = [];
+          if (seq !== workSeq || activeId.value !== id) return;
           syncCfg();
-        } catch (e) { StUI.toast((e && e.message) || String(e)); }
+        } catch (e) {
+          if (seq === workSeq && activeId.value === id) StUI.toast((e && e.message) || String(e));
+        }
       }
       async function openWork(id) {
         activeId.value = id;
@@ -367,7 +397,7 @@
         tab.value = 'chat';
         await loadSession();
       }
-      async function onSent() { await loadWork(); await loadWorks(); }
+      async function onSent() { await Promise.all([loadWork(), loadWorks()]); }
 
       function setTab(t) {
         tab.value = t;
@@ -420,15 +450,13 @@
               drawthings_config_id: newForm.wkind === 'novel' ? '' : newForm.dt,
             });
             modal.value = null;
-            await loadWorks();
-            if (r && r.id) await openWork(r.id);
+            await Promise.all([loadWorks(), r && r.id ? openWork(r.id) : Promise.resolve()]);
             StUI.toast(T('作品已创建', 'Work created'), 'ok');
           } else if (m.kind === 'new-session') {
             const r = await API.post(`/api/micro/${activeId.value}/sessions`, { title: m.value || '' });
             modal.value = null;
             activeSid.value = (r && r.id) || '';
-            await loadWork();
-            await loadWorks();
+            await Promise.all([loadWork(), loadWorks()]);
           } else if (m.kind === 'rename-session') {
             await API.post(`/api/micro/${activeId.value}/${m.sid}/rename`, { title: m.value || '' });
             modal.value = null;
@@ -437,8 +465,7 @@
             await API.post(`/api/micro/${activeId.value}/${m.sid}/delete`);
             modal.value = null;
             if (activeSid.value === m.sid) activeSid.value = '';
-            await loadWork();
-            await loadWorks();
+            await Promise.all([loadWork(), loadWorks()]);
           } else if (m.kind === 'delete-work') {
             await API.post(`/api/micro/${m.wid}/delete`);
             modal.value = null;
@@ -449,8 +476,7 @@
             await API.post(`/api/micro/${activeId.value}/works/delete`, { ids: gallerySel.value });
             modal.value = null;
             gallerySel.value = [];
-            await loadGallery();
-            await loadWork();
+            await Promise.all([loadGallery(), loadWork()]);
           }
         } catch (e) {
           StUI.toast((e && e.message) || String(e));
@@ -471,12 +497,17 @@
       const galleryAllSelected = computed(() => allItemIds.value.length > 0 && allItemIds.value.every((id) => gallerySel.value.includes(id)));
       watch(galleryKind, () => { gallerySel.value = []; });
       async function loadGallery() {
-        if (!activeId.value) return;
+        const id = activeId.value;
+        const seq = ++gallerySeq;
+        if (!id) return;
         try {
-          const r = await API.get(`/api/micro/${activeId.value}/works`);
+          const r = await API.get(`/api/micro/${id}/works`);
+          if (seq !== gallerySeq || activeId.value !== id) return;
           galleryWorks.value = (r && r.works) || [];
           gallerySel.value = [];
-        } catch (e) { StUI.toast((e && e.message) || String(e)); }
+        } catch (e) {
+          if (seq === gallerySeq && activeId.value === id) StUI.toast((e && e.message) || String(e));
+        }
       }
       function isGallerySel(id) { return gallerySel.value.includes(id); }
       function toggleGalleryOne(id) {
@@ -528,10 +559,12 @@
       async function fetchModels() {
         const c = dts.value.find((x) => x.id === cfg.dt);
         if (!c || !c.base_url) { dtModels.value = []; return; }
+        const configId = cfg.dt;
         try {
           const r = await API.get('/api/dt-models?base_url=' + encodeURIComponent(c.base_url));
+          if (cfg.dt !== configId) return;
           dtModels.value = (r && r.models) || [];
-        } catch (e) { dtModels.value = []; }
+        } catch (e) { if (cfg.dt === configId) dtModels.value = []; }
       }
       function syncDtFields() {
         const w = work.value;
@@ -581,8 +614,7 @@
             score_mode: cfg.score_mode, auto_score: cfg.auto_score ? 1 : 0,
           });
           StUI.toast(T('设置已保存', 'Settings saved'), 'ok');
-          await loadWork();
-          await loadWorks();
+          await Promise.all([loadWork(), loadWorks()]);
         } catch (e) { StUI.toast((e && e.message) || String(e)); } finally { cfgBusy.value = false; }
       }
 
@@ -598,9 +630,12 @@
       }
 
       async function boot() {
-        await loadWorks();
-        if (activeId.value) await loadWork();
-        else if (works.value.length) await openWork(works.value[0].id);
+        if (activeId.value) {
+          await Promise.all([loadWorks(), loadWork()]);
+        } else {
+          await loadWorks();
+          if (works.value.length) await openWork(works.value[0].id);
+        }
         // 深链：#works / #set / #new
         const h = (typeof location !== 'undefined' && location.hash) || '';
         if (h === '#works') setTab('works');

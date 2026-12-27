@@ -85,3 +85,47 @@ def test_slow_subscriber_drops_oldest_and_keeps_latest_job_snapshot():
         assert last["type"] == "job" and last["job"]["status"] == "done"
     finally:
         tm.unsubscribe(q)
+
+
+def test_event_sink_batches_tokens_and_flushes_before_other_events():
+    async def main():
+        tm.clear_history()
+        q = tm.subscribe()
+        sink = tm.EventSink("job-batch")
+        try:
+            await sink.put((E.TOKEN, {"text": "你"}))
+            await sink.put((E.TOKEN, {"text": "好"}))
+            assert q.empty(), "连续 token 应先合批，不逐条广播"
+            await sink.put((E.TOOL, {"id": "t1", "label": "generate"}))
+            first = q.get_nowait()
+            second = q.get_nowait()
+            assert first["event"] == E.TOKEN and first["data"] == {"text": "你好"}
+            assert second["event"] == E.TOOL
+            await sink.put((E.TOKEN, {"text": "尾"}))
+            await sink.put((E.DONE, {}))
+            tail = q.get_nowait()
+            done = q.get_nowait()
+            assert tail["event"] == E.TOKEN and tail["data"] == {"text": "尾"}
+            assert done["event"] == E.DONE
+        finally:
+            tm.unsubscribe(q)
+            tm.clear_history()
+
+    asyncio.run(main())
+
+
+def test_sse_frame_cache_is_reused_and_evicts_in_fifo_order(monkeypatch):
+    tm.clear_history()
+    monkeypatch.setattr(tm, "_EVENT_HISTORY_MAX", 3)
+    try:
+        tm.publish_job({"id": "job-frame", "status": "running"})
+        msg = tm.events_since(0)[-1]
+        frame = tm.sse_frame(msg)
+        assert frame is tm._frame_cache[int(msg["id"])]
+        for i in range(6):
+            tm.publish("job-frame", E.PROGRESS, {"current": i})
+        ids = list(tm._frame_cache)
+        assert len(ids) == 6  # 2 × 历史窗口，超出按插入顺序淘汰最旧帧
+        assert ids == sorted(ids)
+    finally:
+        tm.clear_history()

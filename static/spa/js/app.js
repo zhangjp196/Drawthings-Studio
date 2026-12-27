@@ -39,11 +39,12 @@
             <span class="ds-brand-mark"><img src="/static/spa/brand-icon.svg" alt="" aria-hidden="true" style="display:block;width:100%;height:100%;border-radius:inherit" /></span>
             <span class="ds-brand-text">
               <span class="ds-brand-name">Drawthings Studio</span>
+              <span class="ds-brand-tag">LOCAL WORKSTATION</span>
             </span>
           </router-link>
 
           <nav class="ds-nav">
-            <router-link v-for="n in navs" :key="n.to" :to="n.to"
+            <router-link v-for="(n, i) in navs" :key="n.to" :to="n.to" :data-index="String(i + 1).padStart(2, '0')"
                          class="ds-nav-item" :class="{ active: n.match() }" :title="I18N.t(n.key)">
               <span class="ds-nav-ico"><ds-icon :name="n.ico" /></span>
               <span class="ds-nav-label">{{ I18N.t(n.key) }}</span>

@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 
@@ -40,4 +41,54 @@ test('index.html 加载顺序：top-tabs 在 app.js 之前', () => {
   const iT = html.indexOf('top-tabs.js');
   const iA = html.indexOf('js/app.js');
   assert.ok(iT > -1 && iT < iA, 'top-tabs.js 应在 app.js 之前加载');
+});
+
+test('top-tabs 提供全局三态主题切换并实时同步 Theme', () => {
+  const src = read('static/spa/js/views/top-tabs.js');
+  assert.ok(src.includes('Theme.current'), '应读取全局主题');
+  assert.ok(src.includes('Theme.set'), '应写入全局主题');
+  assert.ok(src.includes('Theme.onChange'), '应监听全局主题变化');
+  for (const id of ["'light'", "'system'", "'dark'"]) {
+    assert.ok(src.includes(`id: ${id}`), `缺主题选项 ${id}`);
+  }
+  const studio = read('static/spa/js/views/studio.js');
+  assert.ok(!studio.includes('@theme='), 'studio 不应再绑定局部主题事件');
+
+  const store = new Map();
+  const ctx = {
+    console,
+    Date,
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+    },
+    document: {
+      documentElement: {
+        setAttribute() {},
+        classList: { toggle() {}, contains() { return false; } },
+      },
+      title: '',
+      createElement: () => ({ setAttribute() {}, style: {}, children: [] }),
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    VueRouter: { useRoute: () => ({ path: '/' }) },
+    router: { push() {} },
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(read('static/vendor/vue.global.prod.js'), ctx);
+  vm.runInContext(read('static/spa/js/i18n.js'), ctx);
+  vm.runInContext(read('static/spa/js/studio-ui.js'), ctx);
+  vm.runInContext(read('static/spa/js/theme.js'), ctx);
+  vm.runInContext(read('static/spa/js/views/top-tabs.js'), ctx);
+
+  const api = ctx.Views.topTabs.setup();
+  assert.equal(api.theme.value, 'system');
+  assert.deepEqual(api.themes.value.map((x) => x.id), ['light', 'system', 'dark']);
+  api.setTheme('dark');
+  assert.equal(ctx.Theme.current(), 'dark');
+  assert.equal(api.theme.value, 'dark');
+  assert.equal(store.get('theme'), 'dark');
+  ctx.Theme.set('light');
+  assert.equal(api.theme.value, 'light');
 });

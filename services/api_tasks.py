@@ -18,6 +18,7 @@ from i18n import L
 from models import GenerationJob, MicroWork, Project, ProjectJob
 from services import jobs, task_manager
 from services.api_common import _lang
+from services.task_snapshots import micro_job_snapshot, project_job_snapshot
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
@@ -26,47 +27,6 @@ ACTIVE = ("running",)
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
-
-
-def project_job_snapshot(job: ProjectJob, project: Project | None = None) -> dict:
-    """项目任务快照（scope=comic/drama，按项目 kind 区分）。"""
-    title = ""
-    if project is not None:
-        title = project.title or project.origin or ""
-    return {
-        "id": job.id,
-        "scope": (project.kind if project is not None else "project") or "project",
-        "target_id": job.project_id,
-        "title": title,
-        "kind": job.kind or "",
-        "status": job.status or "",
-        "note": job.note or "",
-        "error": job.error or "",
-        "media": "",
-        "session_id": "",
-        "created_at": job.created_at or "",
-        "updated_at": job.updated_at or "",
-        "finished_at": job.finished_at or "",
-    }
-
-
-def micro_job_snapshot(job: GenerationJob, work: MicroWork | None = None) -> dict:
-    """微创作任务快照（scope=micro）。"""
-    return {
-        "id": job.id,
-        "scope": "micro",
-        "target_id": job.micro_id,
-        "title": (work.title or "") if work is not None else "",
-        "kind": job.kind or "",
-        "status": job.status or "",
-        "note": job.note or "",
-        "error": job.error or "",
-        "media": job.media or "",
-        "session_id": job.session_id or "",
-        "created_at": job.created_at or "",
-        "updated_at": job.updated_at or "",
-        "finished_at": job.finished_at or "",
-    }
 
 
 def _load_snapshots(
@@ -109,6 +69,9 @@ def active_snapshots(db: Session, limit: int = 50) -> list[dict]:
 def list_tasks(request: Request, active: int = 0, limit: int = 50, db: Session = Depends(get_db)):
     """全局任务列表：默认最近 50 条；active=1 只返回运行中。"""
     limit = min(max(int(limit or 50), 1), 200)
+    # 进程内句柄已丢失的超时 running 任务：及时收为 interrupted，避免 UI 永久转圈。
+    jobs.reap_stale(db, ProjectJob)
+    jobs.reap_stale(db, GenerationJob)
     pq = db.query(ProjectJob)
     mq = db.query(GenerationJob)
     if active:

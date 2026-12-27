@@ -3,23 +3,44 @@ window.Views = window.Views || {};
 Views.home = {
   template: `
     <div class="page home-page">
-      <div class="wb-head">
-        <h1>{{ I18N.t('nav.workspace') }}</h1>
-        <p class="muted">{{ I18N.t('wb.sub') }}</p>
-      </div>
-      <div class="wb-actions">
-        <button type="button" class="wb-action primary" @click="goNew">{{ I18N.t('wb.newProject') }}</button>
-        <el-radio-group v-model="newKind" size="small">
-          <el-radio-button value="comic">{{ I18N.t('proj.comic') }}</el-radio-button>
-          <el-radio-button value="drama">{{ I18N.t('proj.drama') }}</el-radio-button>
-          <el-radio-button value="novel">{{ I18N.t('proj.novel') }}</el-radio-button>
-        </el-radio-group>
-        <router-link to="/micro" class="wb-action">{{ I18N.t('wb.newMicro') }}</router-link>
-        <button type="button" class="wb-action" @click="window.dispatchEvent(new CustomEvent('st-open-settings'))">{{ I18N.t('wb.settings') }}</button>
-      </div>
-        <section class="ds-section">
+      <div class="home-console">
+        <aside class="home-deck">
+          <div class="home-deck-code"><i></i>NODE 01 / LOCAL CONTROL</div>
+          <div class="wb-head">
+            <h1>{{ I18N.t('nav.workspace') }}</h1>
+            <p class="muted">{{ I18N.t('wb.sub') }}</p>
+          </div>
+          <div class="wb-actions">
+            <button type="button" class="wb-action primary" @click="goNew">{{ I18N.t('wb.newProject') }}</button>
+            <el-radio-group v-model="newKind" size="small">
+              <el-radio-button value="comic">{{ I18N.t('proj.comic') }}</el-radio-button>
+              <el-radio-button value="drama">{{ I18N.t('proj.drama') }}</el-radio-button>
+              <el-radio-button value="novel">{{ I18N.t('proj.novel') }}</el-radio-button>
+            </el-radio-group>
+            <router-link to="/micro" class="wb-action">{{ I18N.t('wb.newMicro') }}</router-link>
+            <button type="button" class="wb-action" @click="openSettings">{{ I18N.t('wb.settings') }}</button>
+          </div>
+
+          <div class="home-lanes">
+            <div class="home-lanes-hd"><span>PRODUCTION LINES</span><b>03</b></div>
+            <router-link to="/projects?kind=comic" class="home-lane comic">
+              <span class="hl-code">01</span><span class="hl-name">{{ I18N.t('nav.studioComic') }}</span><i>→</i>
+            </router-link>
+            <router-link to="/projects?kind=drama" class="home-lane drama">
+              <span class="hl-code">02</span><span class="hl-name">{{ I18N.t('nav.studioDrama') }}</span><i>→</i>
+            </router-link>
+            <router-link to="/projects?kind=novel" class="home-lane novel">
+              <span class="hl-code">03</span><span class="hl-name">{{ I18N.t('nav.studioNovel') }}</span><i>→</i>
+            </router-link>
+          </div>
+        </aside>
+
+        <section class="home-feed ds-section">
           <div class="ds-section-head">
-            <h2 class="ds-section-title">{{ I18N.t('wb.recent') }}</h2>
+            <div>
+              <span class="home-feed-code">RECENT / ACTIVE</span>
+              <h2 class="ds-section-title">{{ I18N.t('wb.recent') }}</h2>
+            </div>
             <router-link to="/projects" class="ds-section-link">{{ I18N.t('home.allProjects') }} <ds-icon name="arrow" /></router-link>
           </div>
           <div v-if="loading" class="loading"><el-skeleton :rows="2" animated /></div>
@@ -48,7 +69,6 @@ Views.home = {
           </el-empty>
           <el-empty v-else :description="I18N.t('wb.empty')" :image-size="80" />
         </section>
-
       </div>
     </div>
   `,
@@ -83,10 +103,13 @@ Views.home = {
       if (p.kind === 'novel') return router.push('/novel/' + p.id);
       router.push(p.kind === 'comic' ? '/comic/' + p.id : '/drama/' + p.id);
     }
+    function openSettings() {
+      window.dispatchEvent(new CustomEvent('st-open-settings'));
+    }
     const kindIcon = (k) => (k === 'novel' ? 'novel' : k === 'comic' ? 'comic' : 'drama');
     const kindTag = (k) => (k === 'novel' ? 'warning' : k === 'comic' ? 'primary' : 'success');
     const kindLabel = (k) => I18N.t(k === 'novel' ? 'proj.novel' : k === 'comic' ? 'proj.comic' : 'proj.drama');
     onMounted(load);
-    return { projects, loading, loadErr, newKind, goNew, open, retry, kindIcon, kindTag, kindLabel };
+    return { projects, loading, loadErr, newKind, goNew, open, openSettings, retry, kindIcon, kindTag, kindLabel };
   },
 };

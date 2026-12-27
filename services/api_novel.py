@@ -11,23 +11,18 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from config import data_dir
 from config_store import ConfigStore
-from db import SessionLocal, get_db
+from db import get_db
 from i18n import L
-from models import BibleEntry, CanvasIdea, Chapter, ChapterVersion, Project, ProjectJob, Season
-from services import events as E
+from models import BibleEntry, CanvasIdea, Chapter, ChapterVersion, Project, ProjectJob
 from services import jobs, task_manager
 from services.api_common import _clamp_page, _json_body, _lang, _llm_view, _project_view
-from services.api_tasks import project_job_snapshot
-from services.jobs import JobCancelled
 from services.media_files import export_text
 from services.pipeline import _now
-from services.pipeline_novel import NovelPipeline
+from services.runtime import novel
+from services.task_novel import run_novel_action
 
 router = APIRouter(prefix="/api/novels", tags=["novel"])
-
-novel = NovelPipeline(data_dir)  # 小说线独立单例（不经 comic/drama 门面）
 
 
 def _novel_project(db: Session, project_id: str, lang: str) -> Project:
@@ -85,23 +80,21 @@ def projects_list(
     page, size = _clamp_page(page, size)
     rows, total = novel.list_projects(db, q.strip(), status or None, sort, size, (page - 1) * size)
     page_ids = [p.id for p in rows]
-    counts: dict = {}
-    words: dict = {}
+    stats: dict = {}
     if page_ids:
-        counts = dict(
-            db.query(Chapter.project_id, func.count(Chapter.id))
+        stats = {
+            pid: (int(count or 0), int(words or 0))
+            for pid, count, words in db.query(
+                Chapter.project_id,
+                func.count(Chapter.id),
+                func.coalesce(func.sum(func.length(Chapter.content)), 0),
+            )
             .filter(Chapter.project_id.in_(page_ids))
             .group_by(Chapter.project_id)
             .all()
-        )
-        words = dict(
-            db.query(Chapter.project_id, func.coalesce(func.sum(func.length(Chapter.content)), 0))
-            .filter(Chapter.project_id.in_(page_ids))
-            .group_by(Chapter.project_id)
-            .all()
-        )
+        }
     return {
-        "projects": [_project_view(p, counts.get(p.id, 0), words.get(p.id, 0)) for p in rows],
+        "projects": [_project_view(p, *stats.get(p.id, (0, 0))) for p in rows],
         "total": total,
         "page": page,
         "size": size,
@@ -575,113 +568,8 @@ async def project_tasks(request: Request, project_id: str, db: Session = Depends
     db.add(job)
     db.commit()
     jobs.register(job.id)
-    task_manager.spawn(job.id, _run_novel_action(job.id, project.id, season.id, body, lang))
+    task_manager.spawn(job.id, run_novel_action(job.id, project.id, season.id, body, lang))
     return {"job_id": job.id, "kind": step}
-
-
-def _make_job_updater(db: Session, job: ProjectJob, project: Project):
-    """任务状态更新器：写库 + 广播快照（任务中心实时刷新）。"""
-
-    def _job(status=None, note=None, error=None, finished=False):
-        try:
-            if status:
-                job.status = status
-            if note is not None:
-                job.note = str(note)[:500]
-            if error is not None:
-                job.error = str(error)[:2000]
-            job.updated_at = _now()
-            if finished:
-                job.finished_at = _now()
-            db.commit()
-        except Exception:
-            try:
-                db.rollback()
-            except Exception:
-                pass
-        task_manager.publish_job(project_job_snapshot(job, project))
-
-    return _job
-
-
-async def _run_novel_action(job_id: str, project_id: str, season_id: str, body: dict, lang: str) -> None:
-    """后台执行正文生成，事件经 task_manager 广播。
-
-    任务持有独立数据库会话（请求结束不关闭它），结束时统一落库 done/error/cancelled。"""
-    db = SessionLocal()
-    control = jobs.get(job_id)
-    job = db.get(ProjectJob, job_id)
-    project = db.get(Project, project_id)
-    season = db.get(Season, season_id)
-    if job is None or control is None or project is None or season is None:
-        if job is not None:
-            job.status = "error"
-            job.error = "任务上下文已失效"
-            job.updated_at = _now()
-            job.finished_at = _now()
-            try:
-                db.commit()
-            except Exception:
-                db.rollback()
-            task_manager.publish_job(project_job_snapshot(job, project))
-        jobs.pop(job_id)
-        db.close()
-        return
-
-    _job = _make_job_updater(db, job, project)
-
-    def progress_cb(current: int, total: int):
-        _job(note=f"{current}/{total}")
-        task_manager.publish(job_id, E.PROGRESS, {"current": current, "total": total, "title": ""})
-
-    def chapter_cb(ch):
-        # 单章正文完成 → 回传正文/状态，前端逐个刷新
-        task_manager.publish(
-            job_id,
-            E.CHAPTER,
-            {
-                "index": ch.index,
-                "title": ch.title or "",
-                "summary": ch.summary or "",
-                "content": ch.content or "",
-                "status": ch.status,
-                "error": ch.error or "",
-            },
-        )
-
-    try:
-        raw = body.get("indices")
-        indices = [int(x) for x in raw] if raw else None  # 省略/空 = 只生成尚无正文的章
-        await novel.step_generate(
-            db,
-            project,
-            season,
-            lang=lang,
-            indices=indices,
-            progress_cb=progress_cb,
-            chapter_cb=chapter_cb,
-            cancel_event=control.event,
-        )
-        if control.cancelled:
-            _job(status="cancelled", note="已取消", finished=True)
-            task_manager.publish(job_id, E.DONE, {"status": "", "cancelled": True})
-        else:
-            fresh = db.get(Project, project_id)
-            _job(status="done", note="完成", finished=True)
-            task_manager.publish(job_id, E.DONE, {"status": fresh.status if fresh else ""})
-    except JobCancelled:
-        _job(status="cancelled", note="已取消", finished=True)
-        task_manager.publish(job_id, E.DONE, {"status": "", "cancelled": True})
-    except Exception as e:
-        _job(status="error", error=str(e), finished=True)
-        task_manager.publish(
-            job_id,
-            E.ERROR,
-            {"message": L(lang, f"生成正文失败：{e}", f"Chapter text generation failed: {e}")},
-        )
-    finally:
-        jobs.pop(job_id)
-        db.close()
 
 
 # ---------------- 导出 ----------------

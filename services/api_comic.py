@@ -4,7 +4,6 @@
 - 与另一类型完全独立：services/api_drama.py
 - 设计约定：漫画 / 短剧刻意分成两条重复的独立线（便于分开开发维护），请勿合并 / 勿抽共享基座（见 AGENTS.md）"""
 
-import json as _json
 import uuid
 from pathlib import Path
 
@@ -14,10 +13,9 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from config_store import ConfigStore
-from db import SessionLocal, get_db
+from db import get_db
 from i18n import L
 from models import BibleEntry, CanvasIdea, Chapter, ChapterVersion, Project, ProjectJob, Season
-from services import events as E
 from services import jobs, task_manager
 from services.api_common import (
     MAX_IMAGE_UPLOAD,
@@ -35,12 +33,16 @@ from services.api_common import (
     _overlay_opts,
     _project_view,
 )
-from services.api_tasks import project_job_snapshot
 from services.doc_text import ALLOWED_EXTS, MAX_DOC_BYTES, imports_dir
 from services.drawthings import MAX_SIDE_LIMIT, MAX_VIDEO_SECONDS
-from services.jobs import JobCancelled
 from services.pipeline import _now, chars_from_raw
 from services.runtime import pipeline
+from services.task_comic import (
+    run_document_import,
+    run_project_action,
+    run_single_generate,
+    run_single_score,
+)
 
 router = APIRouter(prefix="/api/comics", tags=["comic"])
 
@@ -119,23 +121,21 @@ def projects_list(
     )
     # 只统计当前页项目的章节数：此前按全表 GROUP BY，项目越多越慢（每页仅 10 条却扫全库）。
     page_ids = [p.id for p in rows]
-    counts: dict = {}
-    words: dict = {}
+    stats: dict = {}
     if page_ids:
-        counts = dict(
-            db.query(Chapter.project_id, func.count(Chapter.id))
+        stats = {
+            pid: (int(count or 0), int(words or 0))
+            for pid, count, words in db.query(
+                Chapter.project_id,
+                func.count(Chapter.id),
+                func.coalesce(func.sum(func.length(Chapter.content)), 0),
+            )
             .filter(Chapter.project_id.in_(page_ids))
             .group_by(Chapter.project_id)
             .all()
-        )
-        words = dict(
-            db.query(Chapter.project_id, func.coalesce(func.sum(func.length(Chapter.content)), 0))
-            .filter(Chapter.project_id.in_(page_ids))
-            .group_by(Chapter.project_id)
-            .all()
-        )
+        }
     return {
-        "projects": [_project_view(p, counts.get(p.id, 0), words.get(p.id, 0)) for p in rows],
+        "projects": [_project_view(p, *stats.get(p.id, (0, 0))) for p in rows],
         "total": total,
         "page": page,
         "size": size,
@@ -481,209 +481,8 @@ async def project_tasks(request: Request, project_id: str, db: Session = Depends
     db.add(job)
     db.commit()
     jobs.register(job.id)
-    task_manager.spawn(job.id, _run_project_action(job.id, project.id, season.id, step, body, lang))
+    task_manager.spawn(job.id, run_project_action(job.id, project.id, season.id, step, body, lang))
     return {"job_id": job.id, "kind": step}
-
-
-def _finish_project_job(db: Session, job: ProjectJob, status: str, error: str = "") -> None:
-    job.status = status
-    if error:
-        job.error = error[:2000]
-    job.updated_at = _now()
-    job.finished_at = _now()
-    try:
-        db.commit()
-    except Exception:
-        try:
-            db.rollback()
-        except Exception:
-            pass
-
-
-def _make_job_updater(db: Session, job: ProjectJob, project: Project):
-    """任务状态更新器：写库 + 广播快照（任务中心实时刷新）。"""
-
-    def _job(status=None, note=None, error=None, finished=False):
-        try:
-            if status:
-                job.status = status
-            if note is not None:
-                job.note = str(note)[:500]
-            if error is not None:
-                job.error = str(error)[:2000]
-            job.updated_at = _now()
-            if finished:
-                job.finished_at = _now()
-            db.commit()
-        except Exception:
-            try:
-                db.rollback()
-            except Exception:
-                pass
-        task_manager.publish_job(project_job_snapshot(job, project))
-
-    return _job
-
-
-async def _run_project_action(
-    job_id: str, project_id: str, season_id: str, step: str, body: dict, lang: str
-) -> None:
-    """后台执行逐章推进（生成画面 / 章节规划 / 批量评分），事件经 task_manager 广播。
-
-    任务持有独立数据库会话（请求结束不关闭它），结束时统一落库 done/error/cancelled。
-    """
-    db = SessionLocal()
-    control = jobs.get(job_id)
-    job = db.get(ProjectJob, job_id)
-    project = db.get(Project, project_id)
-    season = db.get(Season, season_id)
-    if job is None or control is None or project is None or season is None:
-        if job is not None:
-            _finish_project_job(db, job, "error", "任务上下文已失效")
-            task_manager.publish_job(project_job_snapshot(job, project))
-        jobs.pop(job_id)
-        db.close()
-        return
-
-    cancel_event = control.event
-    _job = _make_job_updater(db, job, project)
-
-    async def progress_cb(current: int, total: int, title: str):
-        _job(note=f"{current}/{total} {title or ''}".strip())
-        task_manager.publish(job_id, E.PROGRESS, {"current": current, "total": total, "title": title or ""})
-
-    async def chapter_cb(ch):
-        # 生成画面：单章两步完成 → 回传提示词/描述/分辨率/媒体/状态，前端逐个刷新（后续章节仍参考它）
-        task_manager.publish(
-            job_id,
-            E.CHAPTER,
-            {
-                "index": ch.index,
-                "description": ch.description or "",
-                "prompt": ch.prompt or "",
-                "negative_prompt": getattr(ch, "negative_prompt", "") or "",
-                "width": ch.width or 0,
-                "height": ch.height or 0,
-                "media_url": _media_url(ch.media_path or ""),
-                "status": ch.status,
-                "error": ch.error or "",
-                "score": ch.score or 0,
-                "score_note": ch.score_note or "",
-            },
-        )
-
-    async def score_cb(ch, score, note, rd):
-        # 自动评分事件：score 为 None 时 note 携带阶段（scoring/redo）；为数字时是评分结果
-        note = note or ""
-        phase = str(note) if score is None else "result"
-        if note == "stopped":
-            phase = "stopped"  # 低于阈值停止生成（score 仍为该章分数）
-        task_manager.publish(
-            job_id,
-            E.SCORE,
-            {
-                "index": ch.index,
-                "title": ch.title or "",
-                "score": score,
-                "note": "" if (score is None or note == "stopped") else note,
-                "phase": phase,
-                "redo": rd,
-            },
-        )
-
-    async def plan_cb(ch):
-        # 章节规划：单章规划完成 → 回传标题/摘要/状态，前端逐个补入
-        task_manager.publish(
-            job_id,
-            E.CHAPTER,
-            {"index": ch.index, "title": ch.title or "", "summary": ch.summary or "", "status": ch.status},
-        )
-
-    try:
-        if step == "chapters":
-            raw = body.get("indices")
-            indices = [int(x) for x in raw] if raw else None  # 省略/空 = 全季重规划
-            await pipeline.comic.step_chapters_stream(
-                db,
-                project,
-                season,
-                lang=lang,
-                count_min=int(body.get("count_min") or 0),
-                count_max=int(body.get("count_max") or 0),
-                indices=indices,
-                mode=str(body.get("mode") or "replan"),  # replan=重做 / append=新增
-                progress_cb=progress_cb,
-                chapter_done_cb=plan_cb,
-                cancel_event=cancel_event,
-            )
-        elif step == "score":
-            # LLM 批量评分：逐章评分（季内），单章失败不阻塞后续章节（error 阶段事件单独提示）
-            raw = body.get("indices")
-            indices = [int(x) for x in raw] if raw else None  # 省略/空 = 全季
-            chapters = pipeline.comic._season_chapters(db, project, season)
-            targets = (
-                list(enumerate(chapters))
-                if indices is None
-                else [(i, chapters[i]) for i in indices if 0 <= i < len(chapters)]
-            )
-            for pos, (i, ch) in enumerate(targets, start=1):
-                control.check()  # 取消则抛 JobCancelled
-                await progress_cb(pos, len(targets), ch.title)
-                await score_cb(ch, None, "scoring", 0)
-                try:
-                    score, note = await pipeline.comic.llm_score_chapter(db, project, season, i, lang)
-                except ValueError as e:
-                    task_manager.publish(
-                        job_id,
-                        E.SCORE,
-                        {
-                            "index": ch.index,
-                            "title": ch.title or "",
-                            "score": None,
-                            "note": str(e),
-                            "phase": "error",
-                            "redo": 0,
-                        },
-                    )
-                    continue
-                await score_cb(ch, score, note, 0)
-                await chapter_cb(ch)
-        else:
-            raw = body.get("indices")
-            indices = [int(x) for x in raw] if raw else None  # 省略/空 = 全部
-            await pipeline.comic.step_generate(
-                db,
-                project,
-                season,
-                indices=indices,
-                lang=lang,
-                progress_cb=progress_cb,
-                chapter_done_cb=chapter_cb,
-                score_cb=score_cb,
-                cancel_event=cancel_event,
-            )
-        fresh = db.get(Project, project_id)
-        if control.cancelled:
-            _job(status="cancelled", note="已取消", finished=True)
-            task_manager.publish(job_id, E.DONE, {"status": "", "cancelled": True})
-        else:
-            _job(status="done", note="完成", finished=True)
-            task_manager.publish(job_id, E.DONE, {"status": fresh.status if fresh else ""})
-    except JobCancelled:
-        _job(status="cancelled", note="已取消", finished=True)
-        task_manager.publish(job_id, E.DONE, {"status": "", "cancelled": True})
-    except Exception as e:
-        if step == "chapters":
-            msg, msg_en = "规划章节失败：", "Planning chapters failed: "
-        elif step == "score":
-            msg, msg_en = "批量评分失败：", "Batch scoring failed: "
-        else:
-            msg, msg_en = "生成画面失败：", "Generation failed: "
-        _job(status="error", error=str(e), finished=True)
-        task_manager.publish(job_id, E.ERROR, {"message": L(lang, msg + str(e), msg_en + str(e))})
-    finally:
-        jobs.pop(job_id)
-        db.close()
 
 
 @router.get("/{project_id}/jobs")
@@ -793,66 +592,8 @@ async def project_import_doc(
     db.add(job)
     db.commit()
     jobs.register(job.id)
-    task_manager.spawn(job.id, _run_import(job.id, project.id, season.id, str(dest), filename, lang))
+    task_manager.spawn(job.id, run_document_import(job.id, project.id, season.id, str(dest), filename, lang))
     return {"job_id": job.id, "filename": filename}
-
-
-async def _run_import(
-    job_id: str, project_id: str, season_id: str, path: str, filename: str, lang: str
-) -> None:
-    """后台解析文档：逐块调 LLM 拆章，逐章广播 import_item，结果写入 job.result。"""
-    db = SessionLocal()
-    control = jobs.get(job_id)
-    job = db.get(ProjectJob, job_id)
-    project = db.get(Project, project_id)
-    season = db.get(Season, season_id)
-    if job is None or control is None or project is None or season is None:
-        if job is not None:
-            _finish_project_job(db, job, "error", "任务上下文已失效")
-            task_manager.publish_job(project_job_snapshot(job, project))
-        jobs.pop(job_id)
-        db.close()
-        return
-    _job = _make_job_updater(db, job, project)
-
-    async def progress_cb(current: int, total: int, title: str):
-        _job(note=f"{current}/{total} {title or ''}".strip())
-        task_manager.publish(job_id, E.PROGRESS, {"current": current, "total": total, "title": title or ""})
-
-    async def item_cb(item: dict, index: int):
-        task_manager.publish(
-            job_id,
-            E.IMPORT_ITEM,
-            {"index": index, "title": item.get("title", ""), "summary": item.get("summary", "")},
-        )
-
-    try:
-        data = Path(path).read_bytes()
-        items = await pipeline.comic.import_chapters_preview(
-            db,
-            project,
-            season,
-            filename,
-            data,
-            lang=lang,
-            progress_cb=progress_cb,
-            item_cb=item_cb,
-            cancel_event=control.event,
-        )
-        job.result = _json.dumps({"filename": filename, "chapters": items}, ensure_ascii=False)
-        _job(status="done", note=f"{len(items)} 章", finished=True)
-        task_manager.publish(job_id, E.DONE, {"count": len(items)})
-    except JobCancelled:
-        _job(status="cancelled", note="已取消", finished=True)
-        task_manager.publish(job_id, E.DONE, {"status": "", "cancelled": True})
-    except Exception as e:
-        _job(status="error", error=str(e), finished=True)
-        task_manager.publish(
-            job_id, E.ERROR, {"message": L(lang, f"解析文档失败：{e}", f"Failed to parse the document: {e}")}
-        )
-    finally:
-        jobs.pop(job_id)
-        db.close()
 
 
 @router.post("/{project_id}/import-apply")
@@ -920,84 +661,9 @@ async def project_gen_single(request: Request, project_id: str, index: int, db: 
     jobs.register(job.id)
     task_manager.spawn(
         job.id,
-        _run_single_generate(job.id, project.id, season.id, index, str(body.get("extra_prompt") or ""), lang),
+        run_single_generate(job.id, project.id, season.id, index, str(body.get("extra_prompt") or ""), lang),
     )
     return {"job_id": job.id, "index": index}
-
-
-async def _run_single_generate(
-    job_id: str, project_id: str, season_id: str, index: int, extra_prompt: str, lang: str
-) -> None:
-    """后台生成单章：完成后广播 chapter / done（或 error）。"""
-    db = SessionLocal()
-    control = jobs.get(job_id)
-    job = db.get(ProjectJob, job_id)
-    project = db.get(Project, project_id)
-    season = db.get(Season, season_id)
-    if job is None or control is None or project is None or season is None:
-        if job is not None:
-            _finish_project_job(db, job, "error", "任务上下文已失效")
-            task_manager.publish_job(project_job_snapshot(job, project))
-        jobs.pop(job_id)
-        db.close()
-        return
-    _job = _make_job_updater(db, job, project)
-
-    async def chapter_cb(ch):
-        task_manager.publish(
-            job_id,
-            E.CHAPTER,
-            {
-                "index": ch.index,
-                "description": ch.description or "",
-                "prompt": ch.prompt or "",
-                "negative_prompt": getattr(ch, "negative_prompt", "") or "",
-                "width": ch.width or 0,
-                "height": ch.height or 0,
-                "media_url": _media_url(ch.media_path or ""),
-                "status": ch.status,
-                "error": ch.error or "",
-                "score": ch.score or 0,
-                "score_note": ch.score_note or "",
-            },
-        )
-
-    try:
-        await pipeline.comic.step_generate(
-            db,
-            project,
-            season,
-            indices=[index],
-            lang=lang,
-            cancel_event=control.event,
-            extra_prompt=extra_prompt,
-            chapter_done_cb=chapter_cb,
-        )
-        if control.cancelled:
-            _job(status="cancelled", note="已取消", finished=True)
-            task_manager.publish(job_id, E.DONE, {"status": "", "cancelled": True})
-        else:
-            _job(status="done", note="完成", finished=True)
-            task_manager.publish(job_id, E.DONE, {"status": ""})
-    except JobCancelled:
-        _job(status="cancelled", note="已取消", finished=True)
-        task_manager.publish(job_id, E.DONE, {"status": "", "cancelled": True})
-    except Exception as e:
-        _job(status="error", error=str(e), finished=True)
-        task_manager.publish(
-            job_id,
-            E.ERROR,
-            {
-                "message": L(
-                    lang,
-                    f"【生成第{index + 1}章】失败：{e}",
-                    f"[Generate chapter {index + 1}] failed: {e}",
-                )
-            },
-        )
-    finally:
-        jobs.pop(job_id)
-        db.close()
 
 
 @router.post("/{project_id}/chapters/{index}/score")
@@ -1031,76 +697,8 @@ async def project_chapter_score(request: Request, project_id: str, index: int, d
     db.add(job)
     db.commit()
     jobs.register(job.id)
-    task_manager.spawn(job.id, _run_single_score(job.id, project.id, season.id, index, lang))
+    task_manager.spawn(job.id, run_single_score(job.id, project.id, season.id, index, lang))
     return {"job_id": job.id, "index": index}
-
-
-async def _run_single_score(job_id: str, project_id: str, season_id: str, index: int, lang: str) -> None:
-    """后台单章评分：广播 score（scoring → result/error）与 done。"""
-    db = SessionLocal()
-    control = jobs.get(job_id)
-    job = db.get(ProjectJob, job_id)
-    project = db.get(Project, project_id)
-    season = db.get(Season, season_id)
-    if job is None or control is None or project is None or season is None:
-        if job is not None:
-            _finish_project_job(db, job, "error", "任务上下文已失效")
-            task_manager.publish_job(project_job_snapshot(job, project))
-        jobs.pop(job_id)
-        db.close()
-        return
-    _job = _make_job_updater(db, job, project)
-    try:
-        chapters = pipeline.comic._season_chapters(db, project, season)
-        ch = chapters[index]
-        task_manager.publish(
-            job_id,
-            E.SCORE,
-            {
-                "index": index,
-                "title": ch.title or "",
-                "score": None,
-                "note": "scoring",
-                "phase": "scoring",
-                "redo": 0,
-            },
-        )
-        score, note = await pipeline.comic.llm_score_chapter(db, project, season, index, lang)
-        task_manager.publish(
-            job_id,
-            E.SCORE,
-            {
-                "index": index,
-                "title": ch.title or "",
-                "score": score,
-                "note": note,
-                "phase": "result",
-                "redo": 0,
-            },
-        )
-        _job(status="done", note="完成", finished=True)
-        task_manager.publish(job_id, E.DONE, {"status": ""})
-    except ValueError as e:
-        task_manager.publish(
-            job_id,
-            E.SCORE,
-            {
-                "index": index,
-                "title": "",
-                "score": None,
-                "note": str(e),
-                "phase": "error",
-                "redo": 0,
-            },
-        )
-        _job(status="error", error=str(e), finished=True)
-        task_manager.publish(job_id, E.ERROR, {"message": L(lang, str(e), str(e))})
-    except Exception as e:
-        _job(status="error", error=str(e), finished=True)
-        task_manager.publish(job_id, E.ERROR, {"message": L(lang, f"评分失败：{e}", f"Scoring failed: {e}")})
-    finally:
-        jobs.pop(job_id)
-        db.close()
 
 
 @router.post("/{project_id}/edit/{index}")

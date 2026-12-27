@@ -89,8 +89,15 @@
       const viewport = ref({ x: 60, y: 60, zoom: 1 });
       const stageEl = ref(null);
       const miniEl = ref(null);
+      // 生成进度用普通快照 + 仅「活跃键集合」版本触发重算：
+      // 百分比变化只就地更新节点 data，不重建整张 nodes/edges 数组。
+      let genState = Object.create(null);
+      for (const k of Object.keys(StUI.state.gen)) genState[k] = StUI.state.gen[k];
+      let lastGenKeySig = Object.keys(genState).sort().join('|');
+      const genVersion = ref(0);
 
       const key = computed(() => (props.project ? props.project.id : ''));
+      const genKeyFor = (index) => `ch:${key.value}:${index}`;
 
       // 默认位置：不落库时按季序/章序铺开（8 行一列，列距 210；与 tidy 同规则）
       const ciOf = computed(() => {
@@ -161,7 +168,7 @@
               meta: metaOf(c, props.line),
               done: c.status === 'done',
               score: scoreOf(c),
-              gen: StUI.state.gen['ch:' + c.index] != null ? StUI.state.gen['ch:' + c.index] : null,
+              gen: genState[genKeyFor(c.index)] != null ? genState[genKeyFor(c.index)] : null,
               chapter: c,
             },
           });
@@ -176,7 +183,8 @@
           for (let i = 0; i < ms.length - 1; i++) {
             const a = ms[i];
             const b = ms[i + 1];
-            const run = StUI.state.gen['ch:' + a.index] != null || StUI.state.gen['ch:' + b.index] != null;
+            void genVersion.value; // 仅生成键集合变化时重算连线，百分比跳动不触发
+            const run = genState[genKeyFor(a.index)] != null || genState[genKeyFor(b.index)] != null;
             out.push({
               id: `e:${a.index}-${b.index}`,
               source: 'ch:' + a.index,
@@ -224,7 +232,12 @@
 
       // 小地图几何
       const mini = computed(() => {
-        const all = props.chapters.map((c) => ({ ...positionOf(c), done: c.status === 'done', gen: StUI.state.gen['ch:' + c.index] != null }));
+        void genVersion.value;
+        const all = props.chapters.map((c) => ({
+          ...positionOf(c),
+          done: c.status === 'done',
+          gen: genState[genKeyFor(c.index)] != null,
+        }));
         if (!all.length) return null;
         const x0 = Math.min(...all.map((c) => c.x)) - 50;
         const y0 = Math.min(...all.map((c) => c.y)) - 50;
@@ -285,16 +298,39 @@
         }
       }
 
-      // 生成进度就地刷新节点数据（浅监听）：StUI.state.gen 每个键都可能更新，
-      // gen 对象只有一层键值，watch 回调在值变化时触发，避免 deep 遍历所有节点数据。
-      watch(() => StUI.state.gen, () => {
+      function syncGenToNodes() {
         if (!vf || !vf.getNodes) return;
         vf.getNodes.value.forEach((n) => {
           if (n.type !== 'chapter') return;
-          const pct = StUI.state.gen[n.id] != null ? StUI.state.gen[n.id] : null;
+          const id = n.id || '';
+          const idx = Number(id.slice(id.lastIndexOf(':') + 1));
+          const pct = genState[genKeyFor(idx)] != null ? genState[genKeyFor(idx)] : null;
           if (n.data && n.data.gen !== pct) n.data.gen = pct;
         });
-      });
+      }
+
+      // 显式遍历键值，才能在一层响应式 Map/object 的子键变化时也触发；
+      // 回调用普通快照刷新节点，避免 computed(nodes/edges) 被高频进度打散重建。
+      watch(
+        () => {
+          const src = StUI.state.gen;
+          let sig = '';
+          for (const k of Object.keys(src)) sig += `${k}\u0001${src[k]}\u0002`;
+          return sig;
+        },
+        () => {
+          const src = StUI.state.gen;
+          const next = Object.create(null);
+          for (const k of Object.keys(src)) next[k] = src[k];
+          genState = next;
+          const keySig = Object.keys(next).sort().join('|');
+          if (keySig !== lastGenKeySig) {
+            lastGenKeySig = keySig;
+            genVersion.value += 1;
+          }
+          syncGenToNodes();
+        },
+      );
 
       watch(key, () => {
         const v = viewports.get(key.value);
@@ -326,6 +362,13 @@
           @node-click="onNodeClick" @node-double-click="onNodeDblClick"
           @node-drag-stop="onNodeDragStop" @viewport-change-end="onViewportChange"
         />
+
+        <div v-if="project" class="st-stage-hud" aria-hidden="true">
+          <span class="st-hud-live"></span>
+          <span>FLOW CANVAS</span>
+          <span>{{ chapters.length }} NODES</span>
+          <span>{{ seasons.length }} GROUPS</span>
+        </div>
 
         <!-- 空项目 -->
         <div v-if="project && !chapters.length" class="st-blank" style="display:block">

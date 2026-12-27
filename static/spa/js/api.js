@@ -11,7 +11,9 @@ window.API = {
   _cache: new Map(),      // key → {t, data}
   _inflight: new Map(),   // key → Promise（同 URL 并发只发一次）
   _cacheable(u) {
-    return /^\/api\/(choices|configs|settings|llm\/models|dt-models)(\?|$)/.test(u);
+    if (/^\/api\/(choices|configs|settings|llm\/models|dt-models)(\?|$)/.test(u)) return true;
+    // 项目列表按查询参数分页/排序；详情、画廊与子资源必须实时读取，避免任务收尾后读到旧快照。
+    return /^\/api\/(comics|dramas|novels|micro)\?/.test(u);
   },
   invalidate(prefix) {
     if (prefix) {
@@ -48,7 +50,11 @@ window.API = {
     try {
       r = await fetch(url, opt);
     } catch (e) {
-      if (e && e.name === 'AbortError') throw new Error(API._t('common.timeout'));
+      if (e && e.name === 'AbortError') {
+        const err = new Error(API._t('common.timeout'));
+        err.isTimeout = true;
+        throw err;
+      }
       throw new Error(API._t('common.netError', (e && e.message) || ''));
     } finally {
       if (timer) clearTimeout(timer);
@@ -86,7 +92,8 @@ window.API = {
         data = await API.req('GET', u, undefined, false, timeout);
       } catch (e) {
         // 冗余：GET 幂等，仅对网络/超时类失败（无 HTTP 状态）自动重试一次，缓解瞬时抖动
-        if (e && !e.status) {
+        // 超时不重试：否则默认 5 分钟请求会静默等待两轮（10 分钟）才报错。
+        if (e && !e.status && !e.isTimeout) {
           await new Promise((r) => setTimeout(r, 400));
           data = await API.req('GET', u, undefined, false, timeout);
         } else {

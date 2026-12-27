@@ -46,8 +46,9 @@ window.ViewLoader = (function () {
   async function load(bundle) {
     const files = BUNDLES[bundle];
     if (!files) throw new Error('未知视图包：' + bundle);
-    // 顺序加载：视图脚本在求值时引用已注册的 Views.*（如 project-comic 的 components 表）
-    for (const f of files) await loadFile(f);
+    // 动态脚本统一 async=false：浏览器并行下载、严格按插入顺序执行，
+    // 既满足视图脚本的依赖顺序，也消除逐文件串行等待造成的网络瀑布。
+    await Promise.all(files.map((f) => loadFile(f)));
   }
 
   // 返回 Vue Router 异步组件工厂

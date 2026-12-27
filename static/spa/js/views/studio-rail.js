@@ -17,10 +17,18 @@ Views.studioRail = {
   template: `
     <aside class="st-rail">
       <div class="st-hd">
-        <span style="margin-left:auto;font-size:11px;color:var(--ink3)">{{ greet }}</span>
+        <span class="st-logo"><img src="/static/spa/brand-icon.svg" alt="" aria-hidden="true" /></span>
+        <span class="st-rail-id">
+          <b>DRAWTHINGS</b>
+          <small>PROJECT EXPLORER / 01</small>
+        </span>
+        <span class="st-rail-greet">{{ greet }}</span>
       </div>
 
-      <div class="st-sec">{{ t.projects }}</div>
+      <div class="st-sec">
+        <span>{{ t.projects }}</span>
+        <span class="st-rail-count">{{ projects.length }}</span>
+      </div>
 
       <div class="st-plist">
         <div v-for="p in rows" :key="p.kind + ':' + p.id" class="st-prow" :class="{ 'st-on': selected === p.id }" role="button" tabindex="0" @click="openRow(p)" @keydown.enter.prevent="openRow(p)" @keydown.space.prevent="openRow(p)">

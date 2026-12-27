@@ -20,7 +20,6 @@ os.environ.setdefault("PYDANTIC_DISABLE_PLUGINS", "__all__")
 
 import asyncio
 import hashlib
-import json
 import logging
 from contextlib import asynccontextmanager
 
@@ -590,7 +589,7 @@ async def sse_events(request: Request):
             replay = task_manager.events_since(last_id)
             for msg in replay:
                 sent = max(sent, int(msg["id"]))
-                yield f"id: {msg['id']}\ndata: {json.dumps(msg, ensure_ascii=False)}\n\n"
+                yield task_manager.sse_frame(msg)
             # 补发期间有新事件进 queue；先看完再进入等待。
             while True:
                 try:
@@ -602,11 +601,7 @@ async def sse_events(request: Request):
                     continue
                 if event_id:
                     sent = event_id
-                yield (
-                    f"id: {event_id}\ndata: {json.dumps(msg, ensure_ascii=False)}\n\n"
-                    if event_id
-                    else f"data: {json.dumps(msg, ensure_ascii=False)}\n\n"
-                )
+                yield task_manager.sse_frame(msg)
             while True:
                 if await request.is_disconnected():
                     break
@@ -622,9 +617,7 @@ async def sse_events(request: Request):
                     continue  # 已在历史补发阶段发过
                 if event_id:
                     sent = event_id
-                    yield f"id: {event_id}\ndata: {json.dumps(msg, ensure_ascii=False)}\n\n"
-                else:
-                    yield f"data: {json.dumps(msg, ensure_ascii=False)}\n\n"
+                yield task_manager.sse_frame(msg)
         finally:
             task_manager.unsubscribe(queue)
 

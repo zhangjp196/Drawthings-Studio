@@ -6,8 +6,33 @@ window.Views = window.Views || {};
 Views.configs = {
   template: `
     <div class="st-app st-cfg-app">
-      <top-tabs />
-      <div class="st-cfg-wrap">
+      <header class="st-cfg-bar">
+        <top-tabs />
+        <div class="st-cfg-sysmeta">
+          <span>LOCAL CONTROL PLANE</span>
+          <b>CONFIG / 01</b>
+        </div>
+      </header>
+      <div class="st-cfg-shell">
+        <aside class="st-cfg-nav" aria-label="Configuration sections">
+          <div class="st-cfg-nav-head">
+            <span>CONTROL INDEX</span>
+            <b>{{ String(sections.length).padStart(2, '0') }}</b>
+          </div>
+          <button v-for="(sec, idx) in sections" :key="sec.id" type="button" class="st-cfg-navitem"
+                  :class="{ 'st-on': activeSec === sec.id }" @click="scrollSection(sec.id)">
+            <span class="st-cfg-navnum">{{ String(idx + 1).padStart(2, '0') }}</span>
+            <span class="st-cfg-navtxt">
+              <b>{{ I18N.t(sec.label) }}</b>
+              <small>{{ I18N.t(sec.sub) }}</small>
+            </span>
+          </button>
+          <div class="st-cfg-navfoot">
+            <span><i></i> LOCAL SQLITE</span>
+            <span>SSE READY</span>
+          </div>
+        </aside>
+        <div class="st-cfg-wrap">
         <section class="st-cset" id="sec-basic">
           <header class="st-cset-hd"><span class="st-cset-ico">基</span><h3>{{ I18N.t('cfg.secBasic') }}</h3></header>
           <div class="st-cset-bd">
@@ -116,6 +141,7 @@ Views.configs = {
             <p v-if="orphanReport" class="st-chint">{{ orphanReport }}</p>
           </div>
         </section>
+        </div>
       </div>
 
       <el-dialog v-model="dlg" :title="editId ? I18N.t('cfg.dlgEdit') : I18N.t('cfg.dlgNew')" class="cfg-dialog ds-tabbed-dialog" width="760px">

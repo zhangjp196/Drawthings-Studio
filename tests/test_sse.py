@@ -14,6 +14,7 @@ class _Request:
 
 def test_sse_stream_forwards_task_events_and_heartbeat_format():
     async def scenario():
+        task_manager.clear_history()
         response = await main.sse_events(_Request())
         assert response.media_type == "text/event-stream"
         iterator = response.body_iterator
