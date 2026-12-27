@@ -1266,6 +1266,7 @@ Views.projectDrama = {
     return {
       data, tab, oSub, oOverallTab, chPane, isOverall, cur, curCh, selected, allSelected, scoreFilter, setScoreFilter, scoreFilterOptions, visibleChapters,
       seasons, seasonId, seasonArcText, seasonTitleText, seasonChars, seasonChapters, seasonDoneCount, epBeats, curRefKind, setBatchSeconds, seasonCompleted,
+      globalChars, globalMoveSeason, addGlobalChar, delGlobalChar, saveGlobalChars, moveGlobalToSeason, moveSeasonToGlobal, genGlobalCharDesc,
       selectSeason, addSeason, delSeason, curSeason, addSeasonChar, delSeasonChar, genSeasonCharDesc, uploadSeasonCharImage, removeSeasonCharImage,
       actBusy, busySave, busyGenAll, busyScoreAll, exporting, busyFirst, busySeasonFirst, genDescBusy, coverPrompt, seasonCoverPrompt, progress,
       coverGenDlg, ovlDlg, ovlBusy, pvItems, pvUrls, gotoChapter, pickChapter,
