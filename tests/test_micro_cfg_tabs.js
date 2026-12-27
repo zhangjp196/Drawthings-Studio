@@ -38,9 +38,10 @@ test('旧微创作页面已删除，路由指向新的 studio 工作台', () => 
     assert.equal(fs.existsSync(path.join(root, 'static/spa/js/views', old)), false, `${old} 应已删除`);
   }
   const router = read('static/spa/js/router.js');
-  assert.ok(router.includes("path: '/micro', component: Views.studioMicro"));
-  assert.ok(router.includes("path: '/micro/:id', component: Views.studioMicro: true".replace(': true', ', props: true')));
+  assert.ok(router.includes("path: '/micro', component: ViewLoader.component('micro', 'studioMicro')"));
+  assert.ok(router.includes("path: '/micro/:id', component: ViewLoader.component('micro', 'studioMicro'), props: true"));
   assert.ok(!router.includes('Views.microWork') && !router.includes('Views.micro,'), '旧微创作路由应已移除');
+  assert.ok(read('static/spa/js/view-loader.js').includes("micro: ['work-loras.js', 'micro-block.js', 'micro-chat.js', 'studio-micro.js']"), '微创作视图应进入懒加载清单');
   const shell = read('static/spa/js/views/studio.js');
   assert.ok(shell.includes("router.push('/micro')"), 'studio 微创作入口应进入新工作台');
 });

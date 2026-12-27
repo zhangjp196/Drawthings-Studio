@@ -344,8 +344,16 @@
     app.use(router);
     app.config.errorHandler = (err) => { reportError(err, 'vue'); };
     app.mount('#app');
-    // 移除首屏骨架（等首帧渲染完成，避免出现空白间隙）
-    Vue.nextTick(() => { const b = document.getElementById('boot'); if (b) b.remove(); });
+    // 移除首屏骨架：等懒加载的当前路由解析并完成首帧渲染后再移除，避免空白间隙
+    let bootRemoved = false;
+    function dropBoot() {
+      if (bootRemoved) return;
+      bootRemoved = true;
+      Vue.nextTick(() => { const b = document.getElementById('boot'); if (b) b.remove(); });
+    }
+    if (router && router.isReady) router.isReady().then(dropBoot, dropBoot);
+    else Vue.nextTick(dropBoot);
+    setTimeout(dropBoot, 6000); // 兜底：懒加载失败时也不让骨架永久遮挡
   }
   mount();
 

@@ -13,13 +13,16 @@ test('index.html: vue-flow 依赖 + studio 资源按序加载', () => {
   const s = read('static/spa/index.html');
   const order = [
     'vue-flow/style.css',
+    'tokens.css',
     'studio.css',
     '<script defer src="/static/vendor/vue.global.prod.js">',
     '<script defer src="/static/vendor/vue-flow/vue-flow-core.iife.js">',
     'studio-ui.js',
-    'studio-canvas.js',
-    'studio-preview.js',
-    'views/studio.js',
+    'views/configs.js',
+    'views/top-tabs.js',
+    'js/view-loader.js',
+    '/static/spa/js/router.js',
+    '/static/spa/js/app.js',
   ];
   let prev = -1;
   for (const k of order) {
@@ -28,6 +31,16 @@ test('index.html: vue-flow 依赖 + studio 资源按序加载', () => {
     assert.ok(i > prev, `${k} 顺序过前`);
     prev = i;
   }
+  // studio 视图脚本不再 eager：由 view-loader 的 studio 包按序加载
+  const ld = read('static/spa/js/view-loader.js');
+  const flow = ['studio-rail.js', 'studio-strip.js', 'studio-canvas.js', 'studio-preview.js', 'studio.js'];
+  let p2 = -1;
+  for (const k of flow) {
+    const i = ld.indexOf(`'${k}'`);
+    assert.ok(i > p2, `view-loader studio 包顺序错误：${k}`);
+    p2 = i;
+  }
+  assert.ok(!s.includes('views/studio.js') && !s.includes('views/studio-canvas.js'), 'studio 视图不应在 index.html 预载');
 });
 
 test('壳注册全部子组件（漏一个就整页空白）', () => {
@@ -96,4 +109,19 @@ test('studio 工作台 URL 深链：/?line=&project= 优先于 localStorage，�
   assert.ok(li > 0 && si > li, 'LINES 必须在 sel=ref(readSel()) 之前声明（否则 TDZ 导致深链被 catch 吞掉）');
   const ri = src.indexOf('function readQuerySel()');
   assert.ok(ri > li, 'readQuerySel 应可访问 LINES');
+});
+
+
+test('懒加载完整性：所有视图脚本都被 view-loader 的某个路由包覆盖（configs/top-tabs 为全局 eager 例外）', () => {
+  const ld = read('static/spa/js/view-loader.js');
+  const bundles = [...ld.matchAll(/'([\w-]+\.js)'/g)].map((m) => m[1]);
+  const inBundles = new Set(bundles);
+  const files = fs.readdirSync(path.join(root, 'static/spa/js/views')).filter((f) => f.endsWith('.js'));
+  for (const f of files) {
+    if (f === 'configs.js' || f === 'top-tabs.js') continue;
+    assert.ok(inBundles.has(f), `视图脚本未纳入任何懒加载包：${f}`);
+  }
+  const html = read('static/spa/index.html');
+  const eagerViews = [...html.matchAll(/js\/views\/([\w-]+\.js)/g)].map((m) => m[1]).sort();
+  assert.deepEqual(eagerViews, ['configs.js', 'top-tabs.js'], 'index.html 仅允许 configs/top-tabs 两个 eager 视图');
 });

@@ -51,7 +51,8 @@ test('chapter cards emit versions event', () => {
 
 test('canvas board registered in index.html and i18n keys present twice', () => {
   const html = read('static/spa/index.html');
-  assert.match(html, /views\/canvas-board\.js/);
+  assert.match(read('static/spa/js/view-loader.js'), /canvas-board\.js/);
+  assert.ok(!html.includes('views/canvas-board.js'), '视图脚本应由路由懒加载');
   const i18n = read('static/spa/js/i18n.js');
   for (const k of ['novel.tabCanvas', 'p.tabCanvas', 'd.tabCanvas']) {
     const hits = i18n.match(new RegExp(`'${k.replace('.', '\\.')}'`, 'g')) || [];
